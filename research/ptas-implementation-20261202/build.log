@@ -1,104 +1,104 @@
 Lean (version 4.33.1, x86_64-w64-windows-gnu, commit 819816b2e0a3bf405af45ae5c7af2491d8f5bee6, Release)
 lean -R . -o TournamentImplementationResearch.olean TournamentImplementationResearch.lean
-TournamentImplementationResearch.lean:2442:49: warning: This simp argument is unused:
+TournamentImplementationResearch.lean:2446:49: warning: This simp argument is unused:
   Fin.val_mk
 
 Hint: Omit it from the simp argument list.
   [apply] simp only
 
 Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
-TournamentImplementationResearch.lean:2462:50: warning: This simp argument is unused:
+TournamentImplementationResearch.lean:2466:50: warning: This simp argument is unused:
   Fin.val_mk
 
 Hint: Omit it from the simp argument list.
   [apply] simp only
 
 Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
-TournamentImplementationResearch.lean:2597:72: warning: This simp argument is unused:
+TournamentImplementationResearch.lean:2601:72: warning: This simp argument is unused:
   Fin.val_mk
 
 Hint: Omit it from the simp argument list.
   [apply] simp only [B_LL, B, Finset.mem_filter, Finset.mem_univ, true_and]
 
 Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
-TournamentImplementationResearch.lean:2632:74: warning: This simp argument is unused:
+TournamentImplementationResearch.lean:2636:74: warning: This simp argument is unused:
   Fin.val_mk
 
 Hint: Omit it from the simp argument list.
   [apply] simp only [B_RR, B, Finset.mem_filter, Finset.mem_univ, true_and]
 
 Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
-TournamentImplementationResearch.lean:2667:74: warning: This simp argument is unused:
+TournamentImplementationResearch.lean:2671:74: warning: This simp argument is unused:
   Fin.val_mk
 
 Hint: Omit it from the simp argument list.
   [apply] simp only [B_RL, B, Finset.mem_filter, Finset.mem_univ, true_and]
 
 Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
-TournamentImplementationResearch.lean:2771:62: warning: This simp argument is unused:
+TournamentImplementationResearch.lean:2775:62: warning: This simp argument is unused:
   Fin.val_mk
 
 Hint: Omit it from the simp argument list.
   [apply] simp only [x₀, u] at *
 
 Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
-TournamentImplementationResearch.lean:2773:62: warning: This simp argument is unused:
+TournamentImplementationResearch.lean:2777:62: warning: This simp argument is unused:
   Fin.val_mk
 
 Hint: Omit it from the simp argument list.
   [apply] simp only [y₀, u] at *
 
 Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
-TournamentImplementationResearch.lean:2775:27: warning: This simp argument is unused:
+TournamentImplementationResearch.lean:2779:27: warning: This simp argument is unused:
   Fin.val_mk
 
 Hint: Omit it from the simp argument list.
   [apply] simp only [x₀, y₀] at hrel
 
 Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
-TournamentImplementationResearch.lean:2798:17: warning: This simp argument is unused:
+TournamentImplementationResearch.lean:2802:17: warning: This simp argument is unused:
   Fin.val_mk
 
 Hint: Omit it from the simp argument list.
   [apply] simp only
 
 Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
-TournamentImplementationResearch.lean:2830:19: warning: This simp argument is unused:
+TournamentImplementationResearch.lean:2834:19: warning: This simp argument is unused:
   Fin.val_mk
 
 Hint: Omit it from the simp argument list.
   [apply] simp only at hlt_val
 
 Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
-TournamentImplementationResearch.lean:2843:75: warning: This simp argument is unused:
+TournamentImplementationResearch.lean:2847:75: warning: This simp argument is unused:
   Fin.val_mk
 
 Hint: Omit it from the simp argument list.
   [apply] simp only [Bin, B, Finset.mem_filter, Finset.mem_univ, true_and]
 
 Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
-TournamentImplementationResearch.lean:2847:46: warning: This simp argument is unused:
+TournamentImplementationResearch.lean:2851:46: warning: This simp argument is unused:
   Fin.val_mk
 
 Hint: Omit it from the simp argument list.
   [apply] simp only
 
 Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
-TournamentImplementationResearch.lean:2905:17: warning: This simp argument is unused:
+TournamentImplementationResearch.lean:2909:17: warning: This simp argument is unused:
   Fin.val_mk
 
 Hint: Omit it from the simp argument list.
   [apply] simp only
 
 Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
-TournamentImplementationResearch.lean:3384:61: warning: This simp argument is unused:
+TournamentImplementationResearch.lean:3388:61: warning: This simp argument is unused:
   Equiv.Perm.one_apply
 
 Hint: Omit it from the simp argument list.
   [apply] simp only [Finset.mem_filter, Finset.mem_univ, true_and, Fin.lt_def]
 
 Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
-TournamentImplementationResearch.lean:3449:26: warning: This simp argument is unused:
+TournamentImplementationResearch.lean:3453:26: warning: This simp argument is unused:
   wPair
 
 Hint: Omit it from the simp argument list.

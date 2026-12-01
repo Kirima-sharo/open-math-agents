@@ -78,5 +78,185 @@ true
 true
 true
 true
+'TournamentTM2Relabel.terminal_run' depends on axioms: [propext, Quot.sound]
+'TournamentTM2UnaryRecordRead.split_exact' depends on axioms: [propext, Quot.sound]
+'TournamentTM2UnaryRecordRead.read_exact' depends on axioms: [propext, Quot.sound]
+'TournamentTM2UnaryRecordRead.read_in_time' depends on axioms: [propext, Quot.sound]
+'TournamentTM2MatrixRead.frame_outside' depends on axioms: [propext]
+'TournamentUnaryRecordStorage.record_length' depends on axioms: [propext, Quot.sound]
+'TournamentUnaryRecordStorage.rank_length' depends on axioms: [propext, Classical.choice, Quot.sound]
+'TournamentUnaryRecordStorage.full_table_length' depends on axioms: [propext, Classical.choice, Quot.sound]
+'TournamentTM2UnaryCompare.compare_exact' depends on axioms: [propext, Classical.choice, Quot.sound]
+'TournamentTM2UnaryCompare.compare_bank_exact' depends on axioms: [propext, Classical.choice, Quot.sound]
+'TournamentTM2UnaryCompare.compare_in_time' depends on axioms: [propext, Classical.choice, Quot.sound]
+'TournamentTM2UnaryCompare.machine' depends on axioms: [propext, Classical.choice, Quot.sound]
+'TournamentTM2UnaryCompare.machine_compare' depends on axioms: [propext, Classical.choice, Quot.sound]
+'TournamentTM2CountedLoop.test_zero' depends on axioms: [propext, Classical.choice, Quot.sound]
+'TournamentTM2CountedLoop.test_succ' depends on axioms: [propext, Classical.choice, Quot.sound]
+'TournamentTM2CountedLoop.visits_length' depends on axioms: [propext]
+'TournamentTM2CountedLoop.elapsed_eq_sum' depends on axioms: [propext, Quot.sound]
+'TournamentTM2CountedLoop.loop_exact' depends on axioms: [propext, Classical.choice, Quot.sound]
+'TournamentTM2CountedLoop.loop_in_time' depends on axioms: [propext, Classical.choice, Quot.sound]
+'TournamentTM2CountedLoop.loop_uniform' depends on axioms: [propext, Classical.choice, Quot.sound]
+'TournamentTM2CountedLoop.checkpoint_exact' depends on axioms: [propext, Classical.choice, Quot.sound]
+'TournamentTM2CountedLoop.body_entry_exact' depends on axioms: [propext, Classical.choice, Quot.sound]
+'TournamentTM2CountedLoop.ProductExample.body_exact' depends on axioms: [propext, Classical.choice, Quot.sound]
+'TournamentTM2CountedLoop.ProductExample.product_exact' depends on axioms: [propext, Classical.choice, Quot.sound]
+'TournamentTM2CountedLoop.ProductExample.product_in_time' depends on axioms: [propext, Classical.choice, Quot.sound]
+'TournamentTM2RecordCopy.word_exact' depends on axioms: [propext, Classical.choice, Quot.sound]
+'TournamentTM2Arithmetic.frame_outside' depends on axioms: [propext]
+'TournamentTM2RecordReplace.split_exact' depends on axioms: [propext, Classical.choice, Quot.sound]
+'TournamentTM2RecordReplace.replace_exact' depends on axioms: [propext, Classical.choice, Quot.sound]
+'TournamentTM2RecordReplace.replace_in_time' depends on axioms: [propext, Classical.choice, Quot.sound]
+'TournamentTM2RankCompare.rank_compare_exact' depends on axioms: [propext, Classical.choice, Quot.sound]
+'TournamentTM2RankCompare.elapsed_le' depends on axioms: [propext, Classical.choice, Quot.sound]
+'TournamentTM2RankCompare.rank_compare_in_time' depends on axioms: [propext, Classical.choice, Quot.sound]
+'TournamentTM2RankCompare.machine_compare' depends on axioms: [propext, Classical.choice, Quot.sound]
+'TournamentTM2UnaryDivision.cells_outside' depends on axioms: [propext]
+'TournamentTM2UnaryDivision.subtract_exact' depends on axioms: [propext, Quot.sound]
+'TournamentTM2UnaryDivision.compare_exact' depends on axioms: [propext, Classical.choice, Quot.sound]
+'TournamentTM2UnaryDivision.scan_exact' depends on axioms: [propext, Classical.choice, Quot.sound]
+'TournamentTM2UnaryDivision.division_exact' depends on axioms: [propext, Classical.choice, Quot.sound]
+'TournamentTM2UnaryDivision.exactTime_le' depends on axioms: [propext, Classical.choice, Quot.sound]
+'TournamentTM2UnaryDivision.caller_in_time' depends on axioms: [propext, Classical.choice, Quot.sound]
+'TournamentTM2UnaryDivision.machine_divide' depends on axioms: [propext, Classical.choice, Quot.sound]
+'TournamentTM2UnaryDivision.ceil_formula' depends on axioms: [propext, Quot.sound]
+'TournamentTM2UnaryDivision.ceil_exact' depends on axioms: [propext, Classical.choice, Quot.sound]
+'TournamentTM2UnaryDivision.machine_ceil' depends on axioms: [propext, Classical.choice, Quot.sound]
+'TournamentTM2PairCost.pair_exact' depends on axioms: [propext, Classical.choice, Quot.sound]
+'TournamentTM2PairCost.elapsed_le' depends on axioms: [propext, Classical.choice, Quot.sound]
+'TournamentTM2PairCost.pair_in_time' depends on axioms: [propext, Classical.choice, Quot.sound]
+'TournamentTM2PairCost.permutation_pair_in_time' depends on axioms: [propext, Classical.choice, Quot.sound]
+'TournamentTM2PairCost.caller_permutation_pair_in_time' depends on axioms: [propext, Classical.choice, Quot.sound]
+'TournamentTM2AccuracyParameters.caller_exact' depends on axioms: [propext, Classical.choice, Quot.sound]
+'TournamentTM2AccuracyParameters.time_le' depends on axioms: [propext, Classical.choice, Quot.sound]
+'TournamentTM2AccuracyParameters.budget_le' depends on axioms: [propext, Classical.choice, Quot.sound]
+'TournamentTM2AccuracyParameters.encoded_in_time' depends on axioms: [propext, Classical.choice, Quot.sound]
+'TournamentTM2AccuracyParameters.machine_in_time' depends on axioms: [propext, Classical.choice, Quot.sound]
+'TournamentTM2AccuracyParameters.bank_outside' depends on axioms: [propext]
+'TournamentTM2RankingCost.total_contribution' depends on axioms: [propext, Classical.choice, Quot.sound]
+'TournamentTM2RankingCost.cost_exact' depends on axioms: [propext, Classical.choice, Quot.sound]
+'TournamentTM2RankingCost.exactTime_le' depends on axioms: [propext, Classical.choice, Quot.sound]
+'TournamentTM2RankingCost.cost_in_time' depends on axioms: [propext, Classical.choice, Quot.sound]
+'TournamentTM2RankingCost.caller_cost_in_time' depends on axioms: [propext, Classical.choice, Quot.sound]
+'TournamentTM2RankingCost.bound_in_word' depends on axioms: [propext, Classical.choice, Quot.sound]
+'TournamentTM2RankingCost.fixed_cost_in_input_time' depends on axioms: [propext, Classical.choice, Quot.sound]
+'TournamentTM2DensePrecision.cube_exact' depends on axioms: [propext, Classical.choice, Quot.sound]
+'TournamentTM2DensePrecision.scale_exact' depends on axioms: [propext, Quot.sound]
+'TournamentTM2DensePrecision.circuit_exact' depends on axioms: [propext, Classical.choice, Quot.sound]
+'TournamentTM2DensePrecision.dense_constant' depends on axioms: [propext, Quot.sound]
+'TournamentTM2DensePrecision.dense_time_bound' depends on axioms: [propext, Quot.sound]
+'TournamentTM2DensePrecision.dense_in_time' depends on axioms: [propext, Classical.choice, Quot.sound]
+'TournamentTM2DensePrecision.caller_dense_in_time' depends on axioms: [propext, Classical.choice, Quot.sound]
+'TournamentTM2ParsedAccuracy.accuracy_exact' depends on axioms: [propext, Classical.choice, Quot.sound]
+'TournamentTM2ParsedAccuracy.parse_accuracy_in_time' depends on axioms: [propext, Classical.choice, Quot.sound]
+'TournamentTM2ParsedAccuracy.fixed_parameter_polynomial' depends on axioms: [propext, Classical.choice, Quot.sound]
+'TournamentTM2ParsedDenseAccuracy.parse_dense_accuracy_in_time' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'TournamentTM2ParsedDenseAccuracy.fixed_parameter_polynomial' depends on axioms: [propext, Classical.choice, Quot.sound]
+'TournamentTM2ParsedDenseAccuracy.original_parameters' depends on axioms: [propext, Classical.choice, Quot.sound]
+'TournamentTM2CountRecord.emit_exact' depends on axioms: [propext, Quot.sound]
+'TournamentTM2CountRecord.pass_exact' depends on axioms: [propext, Classical.choice, Quot.sound]
+'TournamentTM2CountRecord.passTime_le' depends on axioms: [propext, Quot.sound]
+'TournamentTM2DegreeRecord.degrees_exact' depends on axioms: [propext, Classical.choice, Quot.sound]
+'TournamentTM2DegreeRecord.exactTime_le' depends on axioms: [propext, Classical.choice, Quot.sound]
+'TournamentTM2DegreeRecord.degrees_in_time' depends on axioms: [propext, Classical.choice, Quot.sound]
+'TournamentTM2DegreeRecord.caller_degrees_in_time' depends on axioms: [propext, Classical.choice, Quot.sound]
+'TournamentTM2DegreeRecord.degree_semantics' depends on axioms: [propext, Classical.choice, Quot.sound]
+'TournamentTM2DegreeRecord.record_length_le' depends on axioms: [propext, Classical.choice, Quot.sound]
+'TournamentTM2DegreeRecord.borda_from_degrees' depends on axioms: [propext]
+'TournamentTM2RankShift.shift_exact' depends on axioms: [propext, Classical.choice, Quot.sound]
+'TournamentTM2Relocate.relocate_exact' depends on axioms: [propext, Classical.choice, Quot.sound]
+'TournamentTM2Relocate.time_le' depends on axioms: [propext, Classical.choice, Quot.sound]
+'TournamentTM2Relocate.candidate_in_time' depends on axioms: [propext, Classical.choice, Quot.sound]
+'TournamentTM2Relocate.machine_candidate' depends on axioms: [propext, Classical.choice, Quot.sound]
+'TournamentTM2BordaRankRecord.delta_eq' depends on axioms: [propext]
+'TournamentTM2BordaRankRecord.ranks_exact' depends on axioms: [propext, Classical.choice, Quot.sound]
+'TournamentTM2BordaRankRecord.exactTime_le' depends on axioms: [propext, Classical.choice, Quot.sound]
+'TournamentTM2BordaRankRecord.caller_ranks_in_time' depends on axioms: [propext, Classical.choice, Quot.sound]
+'TournamentTM2BordaRankRecord.borda_in_time' depends on axioms: [propext, Classical.choice, Quot.sound]
+'TournamentTM2Borda.borda_exact' depends on axioms: [propext, Classical.choice, Quot.sound]
+'TournamentTM2Borda.elapsed_le' depends on axioms: [propext, Classical.choice, Quot.sound]
+'TournamentTM2Borda.borda_in_time' depends on axioms: [propext, Classical.choice, Quot.sound]
+'TournamentTM2Borda.caller_borda_in_time' depends on axioms: [propext, Classical.choice, Quot.sound]
+true
+true
+true
+true
+7
+6
+(55, 10)
+[some (Ordering.eq, 0, 0, 0, true, 2),
+ some (Ordering.lt, 0, 5, 0, true, 2),
+ some (Ordering.gt, 5, 0, 0, true, 2),
+ some (Ordering.eq, 3, 3, 0, true, 8),
+ some (Ordering.lt, 2, 7, 0, true, 6),
+ some (Ordering.gt, 7, 2, 0, true, 6),
+ some (Ordering.lt, 1, 30, 0, true, 4),
+ some (Ordering.gt, 30, 1, 0, true, 4)]
+(1, true)
+(16, true)
+(34, true)
+(73, true)
+true
+true
+[(3, 10), (2, 14), (1, 17), (0, 19)]
+(20, 71)
+true
+true
+some (Ordering.eq, true, 8, 8)
+some (Ordering.gt, true, 20, 48)
+some (Ordering.lt, true, 20, 48)
+some (Ordering.eq, true, 32, 48)
+some (Ordering.eq, true, 46, 88)
+some (Ordering.eq, true, 28, 88)
+[((3, 0, 0, true), 4, 0, true), ((9, 0, 3, true), 10, 1, true), ((59, 7, 0, true), 60, 7, true),
+  ((67, 4, 0, true), 68, 4, true), ((79, 3, 2, true), 80, 4, true), ((1, 0, 17, true), 2, 0, true)]
+(79, 12, 2, true)
+true
+some (true, 8, true, 34)
+some (true, 7, true, 63)
+some (true, 7, true, 18)
+some (true, 7, true, 74)
+some (true, 7, true, 89)
+true
+(true, 6, 31, 626, 836)
+(true, 1, 1)
+(true, 1, 1)
+(3, 0, 7, true)
+(29, 0, 7, true)
+(399, 1, 8, true)
+(403, 2, 9, true)
+(1075, 6, 8, true)
+true
+true
+28000000000
+some (2, 2, 8, 560, 1374, true)
+some (0, 3, 0, 54, 245, true)
+some (3, 0, 27, 0, 204, true)
+(47, true)
+(161, true)
+(694, true)
+true
+(84, true)
+(263, true)
+true
+(3, [], true)
+(23, [1], true)
+(351, [3, 3, 3], true)
+(913, [0, 1, 2, 3], true)
+(913, [3, 2, 1, 0], true)
+true
+true
+(true, [0, 1, 2], 55)
+(true, [1, 2, 0], 53)
+[some ([], true, 3), some ([0], true, 25), some ([2, 0, 1], true, 298), some ([0, 1, 2], true, 310),
+  some ([2, 0, 3, 1], true, 721)]
+some ([], [], true, 6, 6)
+some ([0], [0], true, 47, 61)
+some ([1, 1, 1], [0, 1, 2], true, 655, 1593)
+some ([2, 1, 0], [2, 1, 0], true, 655, 1593)
+some ([3, 3, 3], [0, 1, 2], true, 877, 1593)
 
 exit code 0
