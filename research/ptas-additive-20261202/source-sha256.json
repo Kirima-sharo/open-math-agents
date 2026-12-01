@@ -1,0 +1,14 @@
+{
+  "TournamentBucketRounding.lean": "1868c35f758f19e6c43b3163a90bcc9dc9044b14214f8b05357c724acd0bf56c",
+  "TournamentSamplingStep.lean": "92a0b2a394ae260f233dd273786ac033a31438347578ec9593940bf56c17f7cc",
+  "TournamentCandidateSearch.lean": "21f960d4d24004be8600780f9e66ce20678c606522efe814d868b7c110429c74",
+  "TournamentPairCostBridge.lean": "faa28433e56eb529eacc2420b7c4ee1497a9466405b8ac1cfa80968c150a5303",
+  "TournamentBranchEnumeration.lean": "a1c59241c288306c7e44d6a9a33b1d556783814a7261e5f15ae8ff9f83fddf21",
+  "TournamentBlockBudget.lean": "f714a20dc4d4335151fcde5a1fe7c16dccfeedfaf63ed663aef18138cd4f4e95",
+  "TournamentAccuracyParameters.lean": "51c1dba2d68a77478aa3a1f9e72ae74abaee28b84bca329cabc8e85f5685075b",
+  "TournamentBalancedBlocks.lean": "33c6017e7d80e1d2360797f1b1db54aab08851de7a6b2bf7df78555ccbc6ecf2",
+  "TournamentOutputRanking.lean": "05bd5707fe4329fed4906785f93a5c4dd291951eec2c129b9da37f5f2bbbf7a6",
+  "TournamentAdditiveAlgorithm.lean": "e9351723f26b85ab3b5315649050f4a6b0bc63c854f1940fe971eecd7a560efd",
+  "TournamentTM2FieldScan.lean": "7ad05923c6f8b0e22ad195d4f9b5a892d341bc7e260254646e2c57cd67cb2738",
+  "TournamentAdditiveResearch.lean": "818709c4d36c8f3191d1fb8657e01439592127e443b106c8a6a3aa61a67627f9"
+}

@@ -1,0 +1,10 @@
+'TournamentAdditiveAlgorithm.algorithm' depends on axioms: [propext, Classical.choice, Quot.sound]
+'TournamentAdditiveAlgorithm.additive_bound' depends on axioms: [propext, Classical.choice, Quot.sound]
+'TournamentAdditiveAlgorithm.candidate_count_polynomial' depends on axioms: [propext, Classical.choice, Quot.sound]
+'TournamentTM2FieldScan.scan_field_in_time' depends on axioms: [propext, Classical.choice, Quot.sound]
+'TournamentTM2FieldScan.scan_malformed_exact' depends on axioms: [propext, Classical.choice, Quot.sound]
+[0, 1]
+0
+[1, 0]
+0
+[]
