@@ -1,0 +1,10 @@
+{
+  "TournamentTM2InputHeader.lean": "fe327633475ed4421fcfa68ea34473ddd9fa706f2b3d93277c1260e83a552248",
+  "TournamentBinaryDecode.lean": "6477fee4d4895361f44968faf95d59c6752180993414259b5f9ce80cc1bc34ac",
+  "TournamentTM2UnaryDouble.lean": "91898e4c9bf1f394c64825b8a5925aca74285c2d43aa925cd755c38736ac71f8",
+  "TournamentTM2Decode.lean": "d8b5a05317b3e98ce424fc8d9986c73c756cca3c301e45ebc5bbedb438ff88f2",
+  "TournamentInputLength.lean": "0884ad2e17adef8b0d6e3f40008671c60c74a00c778761fd5a148347c47c8ba4",
+  "TournamentHeaderSemantics.lean": "dd7cf39bfb07c298a3094862396b706ff33bceb966a4870b00bfb913d12a64fa",
+  "TournamentTimedTransfer.lean": "bf50e43765b633b051d470630b884b75e371e004f8f7e6841625208a21c938a1",
+  "TournamentMachineResearch.lean": "d97b2f22b3f367abac259839e6b60043dcab21cfef41cc2fa40f19bdbb289cf6"
+}

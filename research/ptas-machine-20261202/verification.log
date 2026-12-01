@@ -1,0 +1,9 @@
+'TournamentTM2Decode.decode_outputs_in_time' depends on axioms: [propext, Classical.choice, Quot.sound]
+'TournamentTM2Decode.decode_encoded_in_time' depends on axioms: [propext, Classical.choice, Quot.sound]
+'TournamentTM2UnaryDouble.caller_double_exact' depends on axioms: [propext, Quot.sound]
+'TournamentHeaderSemantics.parse_in_input_length' depends on axioms: [propext, Classical.choice, Quot.sound]
+'TournamentInputLength.polynomial_bound_transfer' depends on axioms: [propext, Classical.choice, Quot.sound]
+'TournamentTimedTransfer.field_then' depends on axioms: [propext, Quot.sound]
+(2, some (true, 0))
+(5, some (true, 1))
+(44, some (true, 13))
