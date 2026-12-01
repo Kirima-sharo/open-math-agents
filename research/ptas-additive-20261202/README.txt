@@ -71,3 +71,13 @@ Team notes 907590, 907592 and 907593 by lozeio supplied a distinct H1
 local-search preprocessor. Those were checked separately, but their code is
 not included in this H2 package. A future solution using them must retain
 the site's Uses credits. This research commit is not a proof submission PR.
+
+Additional checked input-header component
+
+TournamentTM2InputHeader.lean is an independent four-stack finite TM2. Its
+header_in_time certificate starts at initList, reads three bit fields followed
+by commas, and reaches afterHeader after exactly the total bit length plus
+three steps. It keeps the three reversed fields on separate stacks and leaves
+the full matrix suffix on the input stack. Empty fields are allowed. This is
+field transport; numerical decoding and the full algorithm are still pending.
+header-verification.log records compilation and separate import/example checks.

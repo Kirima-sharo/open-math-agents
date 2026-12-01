@@ -1,0 +1,11 @@
+Lean (version 4.33.1, x86_64-w64-windows-gnu, commit 819816b2e0a3bf405af45ae5c7af2491d8f5bee6, Release)
+lake env python run-lean-longpaths.py -R SCRATCH -o TournamentTM2InputHeader.olean TournamentTM2InputHeader.lean
+'TournamentTM2InputHeader.machine' depends on axioms: [propext, Classical.choice, Quot.sound]
+'TournamentTM2InputHeader.field_exact' depends on axioms: [propext, Classical.choice, Quot.sound]
+'TournamentTM2InputHeader.header_exact' depends on axioms: [propext, Classical.choice, Quot.sound]
+'TournamentTM2InputHeader.header_in_time' depends on axioms: [propext, Classical.choice, Quot.sound]
+compile exit code 0
+Independent import and two #eval runs. Output order is numerator, denominator, n, remaining input. false=0, true=1, ket=5.
+some [[], [], [], [5, 0]]
+some [[0, 0, 1], [], [1, 0], [1, 0, 1]]
+import exit code 0
