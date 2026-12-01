@@ -5,10 +5,15 @@ Released under the Apache 2.0 license as described in LICENSE.
 Checked partial machine components for the tournament PTAS research.
 The complete approximation machine and its runtime proof remain unfinished.
 -/
+import Mathlib.Algebra.Order.Floor.Div
+import Mathlib.Algebra.Order.Floor.Ring
+import Mathlib.Algebra.Polynomial.Eval.Defs
 import Mathlib.Algebra.Polynomial.Inductions
 import Mathlib.Computability.Encoding
 import Mathlib.Computability.TuringMachine.Computable
+import Mathlib.Computability.TuringMachine.ToPartrec
 import Mathlib.Tactic
+import Mathlib.Tactic.FinCases
 
 -- Source module: TournamentTM2InputHeader
 namespace TournamentTM2InputHeader
@@ -938,3 +943,733 @@ def field_then (bits : List Bool) (xs ys : List Symbol) {result : Option (Config
 end Field
 
 end TournamentTimedTransfer
+
+-- Source module: TournamentTM2BoolScan
+namespace TournamentTM2BoolScan
+
+open Computability Turing
+open TournamentTimedTransfer (stackFrame)
+open TournamentTM2UnaryDouble (Symbol Command jump unary token)
+
+abbrev Config (K Label : Type) := TM2.Cfg (fun _ : K => Symbol) Label Bool
+abbrev next := @TournamentTimedTransfer.next
+
+variable {K Label : Type} [DecidableEq K]
+
+def config (l : Label) (base : K → List Symbol) (input acc : K) (xs ys : List Symbol) :
+    Config K Label := ⟨some l, false, stackFrame base input acc xs ys⟩
+
+private def isBit : Option Symbol → Bool
+  | some (.bit _) => true
+  | _ => false
+
+private def bitValue : Option Symbol → Bool
+  | some (.bit b) => b
+  | _ => false
+
+/-- The peek selects the branch before the pop reads the one-bit payload. Both
+actions belong to one TM2 instruction. All outgoing jumps reset the register. -/
+def scanStatement (input acc : K) (scan after bad : Label) : Command K Label :=
+  .peek input (fun _ s => isBit s) (.branch id
+    (.pop input (fun _ s => bitValue s) (.push acc .bit (jump scan)))
+    (.pop input (fun _ s => decide (s = some .comma)) (.branch id (jump after) (jump bad))))
+
+/-- This is the decoder's restore instruction with the extra-bit switch disabled. -/
+def moveStatement (source dest : K) (move after : Label) : Command K Label :=
+  TournamentTM2UnaryDouble.restoreStmt dest source move after false
+
+@[simp] theorem frame_input (base : K → List Symbol) (input acc : K) (xs ys : List Symbol) :
+    stackFrame base input acc xs ys input = xs := by simp [stackFrame]
+
+theorem frame_acc (base : K → List Symbol) {input acc : K} (hne : input ≠ acc) (xs ys : List Symbol) :
+    stackFrame base input acc xs ys acc = ys := by simp [stackFrame, hne.symm]
+
+theorem frame_update_input (base : K → List Symbol) (input acc : K) (xs ys zs : List Symbol) :
+    Function.update (stackFrame base input acc xs ys) input zs = stackFrame base input acc zs ys := by
+  funext k
+  by_cases h : k = input <;> simp [stackFrame, Function.update, h]
+
+theorem frame_update_acc (base : K → List Symbol) {input acc : K} (hne : input ≠ acc)
+    (xs ys zs : List Symbol) :
+    Function.update (stackFrame base input acc xs ys) acc zs = stackFrame base input acc xs zs := by
+  funext k
+  by_cases ha : k = acc
+  · subst k
+    simp [stackFrame, hne.symm]
+  · simp [stackFrame, Function.update, ha]
+
+variable (program : Label → Command K Label) (base : K → List Symbol)
+variable {input acc : K} {scan after bad : Label} (hne : input ≠ acc)
+variable (entry : program scan = scanStatement input acc scan after bad)
+
+include hne entry in
+theorem step_bit (b : Bool) (xs ys : List Symbol) :
+    TM2.step program (config scan base input acc (.bit b :: xs) ys) =
+      some (config scan base input acc xs (.bit b :: ys)) := by
+  simp [config, TM2.step, entry, scanStatement, jump, TM2.stepAux, isBit, bitValue,
+    frame_update_input, frame_acc base hne, frame_update_acc base hne]
+
+include entry in
+theorem step_comma (xs ys : List Symbol) :
+    TM2.step program (config scan base input acc (.comma :: xs) ys) =
+      some (config after base input acc xs ys) := by
+  simp [config, TM2.step, entry, scanStatement, TM2.stepAux, isBit, jump, frame_update_input]
+
+include entry in
+theorem step_bad (xs ys : List Symbol) (hbit : ∀ b, xs.head? ≠ some (.bit b))
+    (hcomma : xs.head? ≠ some .comma) :
+    TM2.step program (config scan base input acc xs ys) =
+      some (config bad base input acc xs.tail ys) := by
+  have h : isBit xs.head? = false := by
+    cases hx : xs.head? with
+    | none => rfl
+    | some x =>
+      cases x with
+      | bit b => exact False.elim (hbit b hx)
+      | _ => rfl
+  simp [config, TM2.step, entry, scanStatement, TM2.stepAux, h, hcomma, jump, frame_update_input]
+
+include hne entry in
+theorem field_prefix (bits : List Bool) (xs ys : List Symbol) :
+    (next (TM2.step program))^[bits.length]
+      (some (config scan base input acc (bits.map .bit ++ xs) ys)) =
+      some (config scan base input acc xs ((bits.map .bit).reverse ++ ys)) := by
+  induction bits generalizing ys with
+  | nil => rfl
+  | cons b bs ih =>
+    rw [List.length_cons, Function.iterate_succ_apply]
+    change (next (TM2.step program))^[bs.length]
+      (TM2.step program (config scan base input acc (.bit b :: (bs.map .bit ++ xs)) ys)) = _
+    rw [step_bit program base hne entry, ih]
+    simp
+
+include hne entry in
+/-- Consume the delimiter in the last transition and leave the continuation live. -/
+theorem field_exact (bits : List Bool) (xs ys : List Symbol) :
+    (next (TM2.step program))^[bits.length + 1]
+      (some (config scan base input acc (bits.map .bit ++ .comma :: xs) ys)) =
+      some (config after base input acc xs ((bits.map .bit).reverse ++ ys)) := by
+  rw [Function.iterate_succ_apply', field_prefix program base hne entry]
+  exact step_comma program base entry _ _
+
+include hne entry in
+theorem malformed_exact (bits : List Bool) (xs ys : List Symbol)
+    (hbit : ∀ b, xs.head? ≠ some (.bit b)) (hcomma : xs.head? ≠ some .comma) :
+    (next (TM2.step program))^[bits.length + 1]
+      (some (config scan base input acc (bits.map .bit ++ xs) ys)) =
+      some (config bad base input acc xs.tail ((bits.map .bit).reverse ++ ys)) := by
+  rw [Function.iterate_succ_apply', field_prefix program base hne entry]
+  exact step_bad program base entry _ _ hbit hcomma
+
+variable {source dest : K} {move doneLabel : Label} (hd : source ≠ dest)
+variable (moveEntry : program move = moveStatement source dest move doneLabel)
+
+include hd moveEntry in
+private theorem move_step (n a : ℕ) :
+    TM2.step program (config move base source dest (unary (n+1)) (unary a)) =
+      some (config move base source dest (unary n) (unary (a+1))) := by
+  simp [config, TM2.step, moveEntry, moveStatement, TournamentTM2UnaryDouble.restoreStmt, jump,
+    TM2.stepAux, unary, List.replicate_succ, frame_update_input, frame_acc base hd, frame_update_acc base hd]
+
+include moveEntry in
+private theorem move_switch (a : ℕ) :
+    TM2.step program (config move base source dest [] (unary a)) =
+      some (config doneLabel base source dest [] (unary a)) := by
+  simp [config, TM2.step, moveEntry, moveStatement, TournamentTM2UnaryDouble.restoreStmt, jump,
+    TM2.stepAux, frame_update_input]
+
+include hd moveEntry in
+/-- Drain the source unary counter onto a possibly nonempty destination counter.
+The final empty-source check moves control to the supplied continuation. -/
+theorem move_exact (n a : ℕ) :
+    (next (TM2.step program))^[n+1] (some (config move base source dest (unary n) (unary a))) =
+      some (config doneLabel base source dest [] (unary (a+n))) := by
+  induction n generalizing a with
+  | zero => exact move_switch program base moveEntry a
+  | succ n ih =>
+    rw [Function.iterate_succ_apply]
+    change (next (TM2.step program))^[n+1]
+      (TM2.step program (config move base source dest (unary (n+1)) (unary a))) = _
+    rw [move_step program base hd moveEntry, ih, show a + 1 + n = a + (n+1) by omega]
+
+end TournamentTM2BoolScan
+
+-- Source module: TournamentTM2CallerDecode
+namespace TournamentTM2CallerDecode
+
+open Computability Turing TournamentBinaryDecode TournamentTM2UnaryDouble
+open TournamentTM2Decode (digitCharge)
+
+private def isBit : Option Symbol → Bool
+  | some (.bit _) => true
+  | _ => false
+
+/-- Read one MSB-first digit from the specified stack. On an invalid symbol
+the caller receives control without losing that symbol. -/
+def readStmt {K Λ : Type} (digits : K) (dbl : Bool → Λ) (done bad : Λ) : Command K Λ :=
+  .peek digits (fun _ s => s.isNone) (.branch id (jump done)
+    (.peek digits (fun _ s => isBit s) (.branch id
+      (.pop digits (fun _ s => decide (s = some (.bit true)))
+        (.branch id (jump (dbl true)) (jump (dbl false))))
+      (jump bad))))
+
+variable {m : ℕ} {Λ : Type}
+
+/-- A caller owns every saved stack except the designated digit stream. -/
+def digitsConfig (pc : Λ) (d : Fin m) (v : ℕ) (xs : List Symbol) (frame : Fin m → List Symbol) :
+    TM2.Cfg (fun _ : Stack m => Symbol) Λ Bool :=
+  callerConfig pc (unary v) [] (Function.update frame d xs)
+
+@[simp] private theorem read_digits (c a xs : List Symbol) (frame : Fin m → List Symbol) (d : Fin m) :
+    stackData c a (Function.update frame d xs) (some (some d)) = xs := by
+  simp [stackData]
+
+@[simp] private theorem write_digits (c a xs ys : List Symbol)
+    (frame : Fin m → List Symbol) (d : Fin m) :
+    Function.update (stackData c a (Function.update frame d xs)) (some (some d)) ys =
+      stackData c a (Function.update frame d ys) := by
+  funext k
+  rcases k with _ | (_ | i)
+  · rfl
+  · rfl
+  · by_cases h : i = d
+    · subst i
+      simp [stackData]
+    · have hh : (some (some i) : Stack m) ≠ some (some d) := by simpa using h
+      simp [Function.update_of_ne, hh, h, stackData]
+
+variable (M : Λ → Command (Stack m) Λ) (d : Fin m)
+  (read done bad : Λ) (dbl restore : Bool → Λ)
+  (hread : M read = readStmt (some (some d)) dbl done bad)
+  (hdbl : ∀ b, M (dbl b) = doubleStmt none (some none) (dbl b) (restore b))
+  (hrestore : ∀ b, M (restore b) = restoreStmt none (some none) (restore b) read b)
+
+include hread in
+theorem step_bit (b : Bool) (xs : List Symbol) (v : ℕ) (frame : Fin m → List Symbol) :
+    TM2.step M (digitsConfig read d v (.bit b :: xs) frame) =
+      some (digitsConfig (dbl b) d v xs frame) := by
+  cases b <;> simp [digitsConfig, callerConfig, TM2.step, hread, readStmt, TM2.stepAux, isBit, jump]
+
+include hread in
+theorem step_done (v : ℕ) (frame : Fin m → List Symbol) :
+    TM2.step M (digitsConfig read d v [] frame) = some (digitsConfig done d v [] frame) := by
+  simp [digitsConfig, callerConfig, TM2.step, hread, readStmt, TM2.stepAux, jump]
+
+include hread in
+theorem step_bad (x : Symbol) (hx : ∀ b, x ≠ .bit b) (xs : List Symbol) (v : ℕ)
+    (frame : Fin m → List Symbol) :
+    TM2.step M (digitsConfig read d v (x :: xs) frame) =
+      some (digitsConfig bad d v (x :: xs) frame) := by
+  have hb : isBit (some x) = false := by cases x <;> simp_all [isBit]
+  simp [digitsConfig, callerConfig, TM2.step, hread, readStmt, TM2.stepAux, hb, jump]
+
+include hdbl hrestore in
+theorem digit_exact (b : Bool) (xs : List Symbol) (v : ℕ) (frame : Fin m → List Symbol) :
+    (callerNext M)^[3*v+2] (some (digitsConfig (dbl b) d v xs frame)) =
+      some (digitsConfig read d (pushDigit v b) xs frame) := by
+  rw [show pushDigit v b = 2*v+b.toNat by rw [pushDigit, two_mul]]
+  exact caller_double_exact M (dbl b) (restore b) read b (hdbl b) (hrestore b) v
+    (Function.update frame d xs)
+
+include hread hdbl hrestore in
+theorem caller_decode_exact (bits : List Bool) (v : ℕ) (frame : Fin m → List Symbol) :
+    (callerNext M)^[work digitCharge v bits + 1]
+        (some (digitsConfig read d v (bits.map .bit) frame)) =
+      some (digitsConfig done d (bits.foldl pushDigit v) [] frame) := by
+  induction bits generalizing v with
+  | nil => exact step_done M d read done bad dbl hread v frame
+  | cons b bs ih =>
+    have ht : work digitCharge v (b :: bs) + 1 =
+        (work digitCharge (pushDigit v b) bs + 1) + ((3*v+2)+1) := by
+      simp only [work, digitCharge]
+      omega
+    rw [ht, Function.iterate_add_apply, Function.iterate_succ_apply (callerNext M) (3*v+2)]
+    change (callerNext M)^[work digitCharge (pushDigit v b) bs + 1]
+      ((callerNext M)^[3*v+2] (TM2.step M (digitsConfig read d v (.bit b :: bs.map .bit) frame))) = _
+    rw [step_bit M d read done bad dbl hread,
+      digit_exact M d read dbl restore hdbl hrestore, ih]
+    rfl
+
+include hread hdbl hrestore in
+theorem caller_decode_encoded_exact (n : ℕ) (frame : Fin m → List Symbol) :
+    (callerNext M)^[work digitCharge 0 (encodeNat n).reverse + 1]
+        (some (digitsConfig read d 0 ((encodeNat n).map .bit).reverse frame)) =
+      some (digitsConfig done d n [] frame) := by
+  have h := caller_decode_exact M d read done bad dbl restore hread hdbl hrestore
+    (encodeNat n).reverse 0 frame
+  change _ = some (digitsConfig done d (decodeMSB (encodeNat n).reverse) [] frame) at h
+  rw [decodeMSB_encodeNat, List.map_reverse] at h
+  exact h
+
+include hread hdbl hrestore in
+def caller_decode_encoded_in_time (n : ℕ) (frame : Fin m → List Symbol) :
+    StateTransition.EvalsToInTime (TM2.step M)
+      (digitsConfig read d 0 ((encodeNat n).map .bit).reverse frame)
+      (some (digitsConfig done d n [] frame)) (3*n+3*(encodeNat n).length+1) where
+  steps := work digitCharge 0 (encodeNat n).reverse + 1
+  evals_in_steps := caller_decode_encoded_exact M d read done bad dbl restore hread hdbl hrestore n frame
+  steps_le_m := Nat.add_le_add_right (work_encodeNat_le digitCharge 3 3 (fun _ _ => le_rfl) n) 1
+
+#print axioms step_bit
+#print axioms step_done
+#print axioms step_bad
+#print axioms caller_decode_exact
+#print axioms caller_decode_encoded_exact
+#print axioms caller_decode_encoded_in_time
+
+end TournamentTM2CallerDecode
+
+-- Source module: TournamentTM2NumericHeader
+namespace TournamentTM2NumericHeader
+
+open Computability Turing
+open TournamentTM2UnaryDouble (unary stackData callerConfig callerNext doubleStmt restoreStmt)
+open TournamentTM2BoolScan (scanStatement moveStatement)
+open TournamentTM2CallerDecode (readStmt)
+open TournamentTM2InputHeader (headerWord fieldWord)
+
+abbrev Symbol := Computability.Γ'
+abbrev Field := TournamentTM2InputHeader.Field
+abbrev Stack := TournamentTM2UnaryDouble.Stack 4
+abbrev inputStack : Stack := some (some 0)
+abbrev digitsStack : Stack := some (some 1)
+abbrev numeratorStack : Stack := some (some 2)
+abbrev denominatorStack : Stack := some (some 3)
+
+set_option backward.isDefEq.respectTransparency false in
+inductive Label where
+  | scan (f : Field) | read (f : Field)
+  | double (f : Field) (b : Bool) | restore (f : Field) (b : Bool)
+  | saveNumerator | saveDenominator | afterHeader | malformed
+  deriving DecidableEq, Fintype
+
+def decoded : Field → Label
+  | .numerator => .saveNumerator
+  | .denominator => .saveDenominator
+  | .vertexCount => .afterHeader
+
+/-- Every scan, doubling, and transfer runs in this one finite-label program. -/
+def program : Label → TournamentTM2UnaryDouble.Command Stack Label
+  | .scan f => scanStatement inputStack digitsStack (.scan f) (.read f) .malformed
+  | .read f => readStmt digitsStack (.double f) (decoded f) .malformed
+  | .double f b => doubleStmt none (some none) (.double f b) (.restore f b)
+  | .restore f b => restoreStmt none (some none) (.restore f b) (.read f) b
+  | .saveNumerator => moveStatement none numeratorStack .saveNumerator (.scan .denominator)
+  | .saveDenominator => moveStatement none denominatorStack .saveDenominator (.scan .vertexCount)
+  | .afterHeader | .malformed => .halt
+
+def machine : FinTM2 where
+  K := Stack
+  k₀ := inputStack
+  k₁ := none
+  Γ _ := Symbol
+  Λ := Label
+  main := .scan .numerator
+  σ := Bool
+  initialState := false
+  m := program
+
+def bank (input digits : List Symbol) (a b : ℕ) (i : Fin 4) : List Symbol :=
+  match i.val with
+  | 0 => input
+  | 1 => digits
+  | 2 => unary a
+  | _ => unary b
+
+/-- The active counter contains v tokens. Its temporary stack is empty.
+The numerator and denominator result slots contain a and b tokens. -/
+def config (pc : Label) (input digits : List Symbol) (v a b : ℕ) : machine.Cfg :=
+  callerConfig pc (unary v) [] (bank input digits a b)
+
+abbrev next (c : Option machine.Cfg) := c.bind machine.step
+
+private theorem seq {p q r : machine.Cfg} {i j : ℕ}
+    (h₁ : next^[i] (some p) = some q) (h₂ : next^[j] (some q) = some r) :
+    next^[i+j] (some p) = some r := by
+  rw [Nat.add_comm i j, Function.iterate_add_apply, h₁, h₂]
+
+private theorem scanConfig (pc : Label) (input digits : List Symbol) (a b : ℕ) :
+    TournamentTM2BoolScan.config pc (stackData [] [] (bank [] [] a b))
+      inputStack digitsStack input digits = config pc input digits 0 a b := by
+  unfold TournamentTM2BoolScan.config config callerConfig
+  congr 1
+  funext s
+  rcases s with _ | (_ | i)
+  · rfl
+  · rfl
+  · fin_cases i <;> rfl
+
+private theorem digitsConfig (pc : Label) (xs digits : List Symbol) (v a b : ℕ) :
+    TournamentTM2CallerDecode.digitsConfig pc (1 : Fin 4) v digits (bank xs [] a b) =
+      config pc xs digits v a b := by
+  unfold TournamentTM2CallerDecode.digitsConfig config callerConfig
+  congr 1
+  funext s
+  rcases s with _ | (_ | i)
+  · rfl
+  · rfl
+  · fin_cases i <;> rfl
+
+private theorem numConfig (pc : Label) (xs : List Symbol) (v a b : ℕ) :
+    TournamentTM2BoolScan.config pc (stackData [] [] (bank xs [] 0 b)) none numeratorStack
+      (unary v) (unary a) = config pc xs [] v a b := by
+  unfold TournamentTM2BoolScan.config config callerConfig
+  congr 1
+  funext s
+  rcases s with _ | (_ | i)
+  · rfl
+  · rfl
+  · fin_cases i <;> rfl
+
+private theorem denConfig (pc : Label) (xs : List Symbol) (v a b : ℕ) :
+    TournamentTM2BoolScan.config pc (stackData [] [] (bank xs [] a 0)) none denominatorStack
+      (unary v) (unary b) = config pc xs [] v a b := by
+  unfold TournamentTM2BoolScan.config config callerConfig
+  congr 1
+  funext s
+  rcases s with _ | (_ | i)
+  · rfl
+  · rfl
+  · fin_cases i <;> rfl
+
+def fieldTime (x : ℕ) :=
+  ((encodeNat x).length + 1) +
+    (TournamentBinaryDecode.work TournamentTM2Decode.digitCharge 0 (encodeNat x).reverse + 1)
+
+theorem scan_decode_exact (f : Field) (x : ℕ) (xs : List Symbol) (a b : ℕ) :
+    next^[fieldTime x] (some (config (.scan f) (fieldWord (encodeNat x) xs) [] 0 a b)) =
+      some (config (decoded f) xs [] x a b) := by
+  have hs := TournamentTM2BoolScan.field_exact program (stackData [] [] (bank [] [] a b))
+    (input := inputStack) (acc := digitsStack) (scan := .scan f) (after := .read f)
+    (bad := .malformed) (by decide) rfl (encodeNat x) xs []
+  rw [scanConfig, List.append_nil, scanConfig] at hs
+  have hd := TournamentTM2CallerDecode.caller_decode_encoded_exact program (1 : Fin 4)
+    (.read f) (decoded f) .malformed (.double f) (.restore f)
+    rfl (fun _ => rfl) (fun _ => rfl) x (bank xs [] a b)
+  rw [digitsConfig, digitsConfig] at hd
+  exact seq hs hd
+
+private theorem save_num (v b : ℕ) (xs : List Symbol) :
+    next^[v+1] (some (config .saveNumerator xs [] v 0 b)) =
+      some (config (.scan .denominator) xs [] 0 v b) := by
+  have h := TournamentTM2BoolScan.move_exact program (stackData [] [] (bank xs [] 0 b))
+    (source := none) (dest := numeratorStack) (move := .saveNumerator)
+    (doneLabel := .scan .denominator) (by decide) rfl v 0
+  simp only [Nat.zero_add] at h
+  change _ = some (TournamentTM2BoolScan.config _ _ _ _ (unary 0) (unary v)) at h
+  rw [numConfig, numConfig] at h
+  exact h
+
+private theorem save_den (a v : ℕ) (xs : List Symbol) :
+    next^[v+1] (some (config .saveDenominator xs [] v a 0)) =
+      some (config (.scan .vertexCount) xs [] 0 a v) := by
+  have h := TournamentTM2BoolScan.move_exact program (stackData [] [] (bank xs [] a 0))
+    (source := none) (dest := denominatorStack) (move := .saveDenominator)
+    (doneLabel := .scan .vertexCount) (by decide) rfl v 0
+  simp only [Nat.zero_add] at h
+  change _ = some (TournamentTM2BoolScan.config _ _ _ _ (unary 0) (unary v)) at h
+  rw [denConfig, denConfig] at h
+  exact h
+
+private theorem initial_config (xs : List Symbol) :
+    initList machine xs = config (.scan .numerator) xs [] 0 0 0 := by
+  unfold initList config callerConfig
+  congr 1
+  funext s
+  rcases s with _ | (_ | i)
+  · rfl
+  · rfl
+  · fin_cases i <;> rfl
+
+def numericTime (a b n : ℕ) : ℕ := fieldTime a + (a+1) + fieldTime b + (b+1) + fieldTime n
+
+/-- From the literal, comma-terminated header the single machine returns
+with three unary values, original matrix tail, and no live temporaries. -/
+theorem numeric_header_exact (a b n : ℕ) (tail : List Symbol) :
+    next^[numericTime a b n] (some (initList machine
+      (headerWord (encodeNat a) (encodeNat b) (encodeNat n) tail))) =
+      some (config .afterHeader tail [] n a b) := by
+  let nword := fieldWord (encodeNat n) tail
+  let bword := fieldWord (encodeNat b) nword
+  rw [initial_config]
+  exact seq (seq (seq (seq (scan_decode_exact .numerator a bword 0 0) (save_num a 0 bword))
+    (scan_decode_exact .denominator b nword a 0)) (save_den a b nword))
+    (scan_decode_exact .vertexCount n tail a b)
+
+theorem fieldTime_le (x : ℕ) : fieldTime x ≤ 3*x + 4*(encodeNat x).length + 2 := by
+  have h := TournamentBinaryDecode.work_encodeNat_le TournamentTM2Decode.digitCharge
+    3 3 (fun _ _ => le_rfl) x
+  unfold fieldTime
+  omega
+
+theorem numericTime_le (a b n : ℕ) :
+    numericTime a b n ≤ 4*(a+b+n+(encodeNat a).length+(encodeNat b).length+(encodeNat n).length)+8 := by
+  have ha := fieldTime_le a
+  have hb := fieldTime_le b
+  have hn := fieldTime_le n
+  unfold numericTime
+  omega
+
+def numeric_header_in_time (a b n : ℕ) (tail : List Symbol) :
+    StateTransition.EvalsToInTime machine.step (initList machine
+      (headerWord (encodeNat a) (encodeNat b) (encodeNat n) tail))
+      (some (config .afterHeader tail [] n a b))
+      (4*(a+b+n+(encodeNat a).length+(encodeNat b).length+(encodeNat n).length)+8) where
+  steps := numericTime a b n
+  evals_in_steps := numeric_header_exact a b n tail
+  steps_le_m := numericTime_le a b n
+
+#print axioms machine
+#print axioms scan_decode_exact
+#print axioms numeric_header_exact
+#print axioms numericTime_le
+#print axioms numeric_header_in_time
+
+end TournamentTM2NumericHeader
+
+-- Source module: TournamentParserBudget
+namespace TournamentParserBudget
+
+open Computability TournamentInputLength
+
+/-- A conservative arithmetic budget for three scans, numeric decoding and
+moving their values. A machine must independently establish this budget. -/
+def budget (a b n : ℕ) : ℕ :=
+  4 * (a + b + n) +
+    4 * ((encodeNat a).length + (encodeNat b).length + (encodeNat n).length) + 9
+
+/-- A mathematical time-bound witness; it is not evaluated by the machine. -/
+noncomputable def lengthBound (a b : ℕ) : Polynomial ℕ :=
+  Polynomial.C (4 * (a + b)) + Polynomial.C 8 * Polynomial.X
+
+theorem budget_le_word (a b : ℕ) {n : ℕ} (adj : Fin n → Fin n → Bool) :
+    budget a b n ≤ 4 * (a + b) + 8 * (word a b adj).length := by
+  have hn := vertex_count_le_word a b adj
+  have hb := header_time_le_word a b adj
+  unfold budget
+  omega
+
+/-- Accuracy numerator and denominator are fixed when this polynomial is
+chosen; vertex count and the adjacency matrix remain variable. -/
+theorem budget_le_polynomial (a b : ℕ) {n : ℕ} (adj : Fin n → Fin n → Bool) :
+    budget a b n ≤ (lengthBound a b).eval (word a b adj).length := by
+  simpa only [lengthBound, Polynomial.eval_add, Polynomial.eval_C,
+    Polynomial.eval_mul, Polynomial.eval_X] using budget_le_word a b adj
+
+end TournamentParserBudget
+
+#print axioms TournamentParserBudget.budget_le_polynomial
+
+-- Source module: TournamentNumericHeaderPolynomial
+namespace TournamentNumericHeaderPolynomial
+
+open Computability Turing TournamentInputLength TournamentParserBudget
+open TournamentTM2NumericHeader
+
+/-- One fixed finite controller parses and numerically decodes the header of
+the original input word, preserving the entire matrix. The polynomial may
+depend on the fixed tolerance numerator and denominator. -/
+def parse_in_polynomial (a b : ℕ) {n : ℕ} (adj : Fin n → Fin n → Bool) :
+    StateTransition.EvalsToInTime machine.step (initList machine (word a b adj))
+      (some (config .afterHeader (matrixWord adj) [] n a b))
+      ((lengthBound a b).eval (word a b adj).length) := by
+  have h := numeric_header_in_time a b n (matrixWord adj)
+  rw [TournamentHeaderSemantics.headerWord_eq_word] at h
+  have hb : 4 * (a + b + n + (encodeNat a).length + (encodeNat b).length +
+      (encodeNat n).length) + 8 ≤ budget a b n := by
+    unfold budget
+    omega
+  exact { h with steps_le_m :=
+    h.steps_le_m.trans (hb.trans (budget_le_polynomial a b adj)) }
+
+theorem fixed_parameter_polynomial (a b : ℕ) :
+    ∃ p : Polynomial ℕ, ∀ (n : ℕ) (adj : Fin n → Fin n → Bool),
+      Nonempty (StateTransition.EvalsToInTime machine.step
+        (initList machine (word a b adj))
+        (some (config .afterHeader (matrixWord adj) [] n a b))
+        (p.eval (word a b adj).length)) :=
+  ⟨lengthBound a b, fun _ adj => ⟨parse_in_polynomial a b adj⟩⟩
+
+end TournamentNumericHeaderPolynomial
+
+#print axioms TournamentNumericHeaderPolynomial.parse_in_polynomial
+#print axioms TournamentNumericHeaderPolynomial.fixed_parameter_polynomial
+
+-- Source module: TournamentAccuracyParameters
+namespace TournamentAccuracyParameters
+
+/-- Positive, computable bucket count for a rational requested error. -/
+def buckets (δ : ℚ) : ℕ := ⌈2 / δ⌉₊ + 1
+
+/-- A sample has the square of this many entries. -/
+def scale (δ : ℚ) : ℕ := ⌈2 * (buckets δ : ℚ) / δ⌉₊ + 1
+
+theorem buckets_pos (δ : ℚ) : 0 < buckets δ := by simp [buckets]
+theorem scale_pos (δ : ℚ) : 0 < scale δ := by simp [scale]
+
+theorem buckets_accuracy (δ : ℚ) (hδ : 0 < δ) :
+    2 ≤ δ * (buckets δ : ℚ) := by
+  have h : 2 / δ ≤ (buckets δ : ℚ) := by
+    have hc := Nat.le_ceil (2 / δ)
+    dsimp [buckets]
+    push_cast
+    linarith
+  have := (div_le_iff₀ hδ).mp h
+  linarith
+
+theorem scale_accuracy (δ : ℚ) (hδ : 0 < δ) :
+    2 * (buckets δ : ℚ) ≤ δ * (scale δ : ℚ) := by
+  have h : 2 * (buckets δ : ℚ) / δ ≤ (scale δ : ℚ) := by
+    have hc := Nat.le_ceil (2 * (buckets δ : ℚ) / δ)
+    dsimp [scale]
+    push_cast
+    linarith
+  have := (div_le_iff₀ hδ).mp h
+  linarith
+
+theorem total_error_bound (δ : ℚ) (hδ : 0 < δ) (n : ℕ) :
+    (n : ℚ)^2 / (2 * buckets δ) +
+      (buckets δ : ℚ) * (n : ℚ)^2 / (2 * scale δ) +
+      (n : ℚ)^2 / (2 * buckets δ) ≤ δ * (n : ℚ)^2 := by
+  have hk : (0 : ℚ) < buckets δ := by exact_mod_cast buckets_pos δ
+  have ht : (0 : ℚ) < scale δ := by exact_mod_cast scale_pos δ
+  have hb : (1 : ℚ) / (2 * buckets δ) ≤ δ / 4 := by
+    apply (div_le_iff₀ (by positivity)).2
+    nlinarith [buckets_accuracy δ hδ]
+  have hs : (buckets δ : ℚ) / (2 * scale δ) ≤ δ / 4 := by
+    apply (div_le_iff₀ (by positivity)).2
+    nlinarith [scale_accuracy δ hδ]
+  have hbm := mul_le_mul_of_nonneg_right hb (sq_nonneg (n : ℚ))
+  have hsm := mul_le_mul_of_nonneg_right hs (sq_nonneg (n : ℚ))
+  calc
+    _ = (1 / (2 * buckets δ)) * (n : ℚ)^2 +
+        ((buckets δ : ℚ) / (2 * scale δ)) * (n : ℚ)^2 +
+        (1 / (2 * buckets δ)) * (n : ℚ)^2 := by ring
+    _ ≤ δ / 4 * (n : ℚ)^2 + δ / 4 * (n : ℚ)^2 + δ / 4 * (n : ℚ)^2 :=
+      add_le_add (add_le_add hbm hsm) hbm
+    _ ≤ δ * (n : ℚ)^2 := by nlinarith [sq_nonneg (n : ℚ)]
+
+end TournamentAccuracyParameters
+
+#print axioms TournamentAccuracyParameters.total_error_bound
+
+-- Source module: TournamentAccuracyNatural
+namespace TournamentAccuracyNatural
+
+open TournamentAccuracyParameters
+
+/-- Inputs are the two unary values extracted from the accuracy header.
+Natural division returns zero at denominator zero, so this program is total. -/
+def ceilQuot (x a : ℕ) : ℕ := (x+a-1)/a
+
+def bucketCount (a b : ℕ) : ℕ := ceilQuot (2*b) a + 1
+
+def sampleScale (a b : ℕ) : ℕ := ceilQuot (2*bucketCount a b*b) a + 1
+
+theorem zero_numerator (b : ℕ) : bucketCount 0 b = 1 ∧ sampleScale 0 b = 1 := by
+  simp [bucketCount, sampleScale, ceilQuot]
+
+theorem ceilQuot_eq (x a : ℕ) : ceilQuot x a = ⌈(x : ℚ)/a⌉₊ := by
+  by_cases hz : a = 0
+  · simp [hz, ceilQuot]
+  have ha : 0 < a := Nat.pos_of_ne_zero hz
+  have ha' : 0 < (a : ℚ) := by exact_mod_cast ha
+  change x ⌈/⌉ a = _
+  apply eq_of_forall_ge_iff
+  intro k
+  rw [ceilDiv_le_iff_le_mul ha, Nat.ceil_le, div_le_iff₀ ha', mul_comm (k : ℚ)]
+  norm_cast
+
+/-- This equality also holds for non-reduced fractions, and even when either
+natural input is zero, under the total division conventions of Lean. -/
+theorem parameters_eq (a b : ℕ) :
+    bucketCount a b = buckets ((a : ℚ)/b) ∧ sampleScale a b = scale ((a : ℚ)/b) := by
+  have hk : bucketCount a b = buckets ((a : ℚ)/b) := by
+    unfold bucketCount buckets
+    rw [ceilQuot_eq]
+    push_cast
+    rw [div_div_eq_mul_div]
+  refine ⟨hk, ?_⟩
+  unfold sampleScale scale
+  rw [ceilQuot_eq, hk]
+  push_cast
+  rw [div_div_eq_mul_div]
+
+/-- Match the absolute numerator and positive denominator used in encodeInput. -/
+theorem encoded_parameters_eq (δ : ℚ) (hδ : 0 < δ) :
+    bucketCount δ.num.natAbs δ.den = buckets δ ∧ sampleScale δ.num.natAbs δ.den = scale δ := by
+  have hnum : (δ.num.natAbs : ℚ) = (δ.num : ℚ) := by
+    rw [← Int.cast_natCast, Int.natAbs_of_nonneg (Rat.num_nonneg.mpr hδ.le)]
+  simpa only [hnum, Rat.num_div_den] using parameters_eq δ.num.natAbs δ.den
+
+theorem ceilQuot_primrec : Primrec₂ ceilQuot :=
+  Primrec.nat_div.comp (Primrec.nat_sub.comp
+    (Primrec.nat_add.comp Primrec.fst Primrec.snd) (Primrec.const 1)) Primrec.snd
+
+theorem bucketCount_primrec : Primrec₂ bucketCount :=
+  Primrec.nat_add.comp (ceilQuot_primrec.comp
+    (Primrec.nat_mul.comp (Primrec.const 2) Primrec.snd) Primrec.fst) (Primrec.const 1)
+
+theorem sampleScale_primrec : Primrec₂ sampleScale :=
+  Primrec.nat_add.comp (ceilQuot_primrec.comp (Primrec.nat_mul.comp
+    (Primrec.nat_mul.comp (Primrec.const 2) (bucketCount_primrec.comp Primrec.fst Primrec.snd))
+    Primrec.snd) Primrec.fst) (Primrec.const 1)
+
+open Turing
+
+/-- A single code program computes both parameters on two natural inputs.
+Its two output numbers use mathlib's list-of-naturals encoding. -/
+theorem exists_accuracy_code : ∃ c : ToPartrec.Code, ∀ a b : ℕ,
+    c.eval [a,b] = Part.some [bucketCount a b, sampleScale a b] := by
+  have scalar {f : ℕ → ℕ → ℕ} (hf : Primrec₂ f) : ∃ c : ToPartrec.Code, ∀ a b,
+      c.eval [a,b] = Part.some [f a b] := by
+    have h : Primrec (fun v : List.Vector ℕ 2 => f (v.get 0) (v.get 1)) :=
+      hf.comp (Primrec.vector_get.comp Primrec.id (Primrec.const 0))
+        (Primrec.vector_get.comp Primrec.id (Primrec.const 1))
+    obtain ⟨c, hc⟩ := ToPartrec.Code.exists_code (Nat.Partrec'.of_prim h)
+    exact ⟨c, fun a b => hc ⟨[a,b], rfl⟩⟩
+  obtain ⟨ck, hk⟩ := scalar bucketCount_primrec
+  obtain ⟨ct, ht⟩ := scalar sampleScale_primrec
+  refine ⟨.cons ck ct, fun a b => ?_⟩
+  simp [ToPartrec.Code.eval, hk, ht]
+
+private theorem steps_of_reaches {σ : Type*} {f : σ → Option σ} {u v : σ}
+    (h : StateTransition.Reaches f u v) :
+    ∃ e : ℕ, (fun q : Option σ => q.bind f)^[e] (some u) = some v := by
+  induction h with
+  | refl => exact ⟨0, rfl⟩
+  | tail _ hy ih =>
+    obtain ⟨e, he⟩ := ih
+    exact ⟨e+1, by rw [Function.iterate_succ_apply', he]; exact hy⟩
+
+/-- This is a raw TM2 execution on the compiler's four private stacks and
+binary symbol encoding. Its input and output configurations are init and halt. -/
+theorem compiled_accuracy_terminates : ∃ c : ToPartrec.Code, ∀ a b : ℕ,
+    ∃ e : ℕ, (fun q : Option PartrecToTM2.Cfg' => q.bind (TM2.step PartrecToTM2.tr))^[e]
+      (some (PartrecToTM2.init c [a,b])) =
+        some (PartrecToTM2.halt [bucketCount a b, sampleScale a b]) := by
+  obtain ⟨c, hc⟩ := exists_accuracy_code
+  refine ⟨c, fun a b => ?_⟩
+  apply steps_of_reaches
+  apply (StateTransition.mem_eval.mp ?_).1
+  erw [PartrecToTM2.tr_eval c [a,b], hc]
+  simp
+
+/-- A verified caller with the same prelude time on every graph may add that
+time as a constant coefficient of its graph-dependent polynomial. The two
+executions refer to the same transition function and same intermediate state. -/
+theorem fixed_prelude_polynomial {σ I : Type*} (step : σ → Option σ) (size : I → ℕ)
+    (start middle : I → σ) (finish : I → Option σ) (e : ℕ) (p : Polynomial ℕ)
+    (pre : ∀ i, StateTransition.EvalsToInTime step (start i) (some (middle i)) e)
+    (post : ∀ i, StateTransition.EvalsToInTime step (middle i) (finish i) (p.eval (size i))) :
+    ∃ poly : Polynomial ℕ, ∀ i, Nonempty
+      (StateTransition.EvalsToInTime step (start i) (finish i) (poly.eval (size i))) := by
+  refine ⟨p + Polynomial.C e, fun i => ⟨?_⟩⟩
+  simpa using StateTransition.EvalsToInTime.trans step e _ _ _ _ (pre i) (post i)
+
+#print axioms encoded_parameters_eq
+#print axioms exists_accuracy_code
+#print axioms compiled_accuracy_terminates
+#print axioms fixed_prelude_polynomial
+
+end TournamentAccuracyNatural

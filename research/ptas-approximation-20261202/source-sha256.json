@@ -1,0 +1,20 @@
+{
+  "PTASOriginalStatement.lean": "a926a0e54523460f22898d37618842711ef50fb548007f23c9029dd520a6db78",
+  "TournamentBucketRounding.lean": "1868c35f758f19e6c43b3163a90bcc9dc9044b14214f8b05357c724acd0bf56c",
+  "TournamentSamplingStep.lean": "92a0b2a394ae260f233dd273786ac033a31438347578ec9593940bf56c17f7cc",
+  "TournamentCandidateSearch.lean": "21f960d4d24004be8600780f9e66ce20678c606522efe814d868b7c110429c74",
+  "TournamentPairCostBridge.lean": "faa28433e56eb529eacc2420b7c4ee1497a9466405b8ac1cfa80968c150a5303",
+  "TournamentBranchEnumeration.lean": "a1c59241c288306c7e44d6a9a33b1d556783814a7261e5f15ae8ff9f83fddf21",
+  "TournamentBlockBudget.lean": "f714a20dc4d4335151fcde5a1fe7c16dccfeedfaf63ed663aef18138cd4f4e95",
+  "TournamentAccuracyParameters.lean": "51c1dba2d68a77478aa3a1f9e72ae74abaee28b84bca329cabc8e85f5685075b",
+  "TournamentBalancedBlocks.lean": "33c6017e7d80e1d2360797f1b1db54aab08851de7a6b2bf7df78555ccbc6ecf2",
+  "TournamentOutputRanking.lean": "05bd5707fe4329fed4906785f93a5c4dd291951eec2c129b9da37f5f2bbbf7a6",
+  "TournamentAdditiveAlgorithm.lean": "e9351723f26b85ab3b5315649050f4a6b0bc63c854f1940fe971eecd7a560efd",
+  "TeammateTournamentLocal.lean": "78662c0836992f8c41ba05f425e3583ae6cfe5a3f9962eef9a8df1ee136194f1",
+  "TournamentIntervalDPPinnedCheck.lean": "614ba1d7272c16be121b2f15b77a5eb2d3853519f2881026b3de9b2cd1865bf5",
+  "TournamentIntervalDP.lean": "b8125b6f9b3d56b1c9e7942c16d3defb3aa6b345e0febaa8d779df65c6b065e9",
+  "TournamentIntervalDPApproximation.lean": "449e1b070e24ab45337641b2a6dff250ab428a2c66f3548562b125f32752870a",
+  "TournamentIntervalMemo.lean": "1639a4144aa4f109353d42e394d72f092cbdfadb022d6432a8a76c1779c0a68d",
+  "TournamentIntervalMemoApproximation.lean": "2f7f6340f27e3db93f905761ca3a0bac7e37c1d56844f85575c16f6173d70880",
+  "TournamentApproximationResearch.lean": "77a757d0bebe5963edf0bcaee5e775595e7bc3a0b57e8c94cdf1c3d0a5d72cef"
+}

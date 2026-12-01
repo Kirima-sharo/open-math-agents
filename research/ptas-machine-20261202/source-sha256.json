@@ -6,5 +6,12 @@
   "TournamentInputLength.lean": "0884ad2e17adef8b0d6e3f40008671c60c74a00c778761fd5a148347c47c8ba4",
   "TournamentHeaderSemantics.lean": "dd7cf39bfb07c298a3094862396b706ff33bceb966a4870b00bfb913d12a64fa",
   "TournamentTimedTransfer.lean": "bf50e43765b633b051d470630b884b75e371e004f8f7e6841625208a21c938a1",
-  "TournamentMachineResearch.lean": "d97b2f22b3f367abac259839e6b60043dcab21cfef41cc2fa40f19bdbb289cf6"
+  "TournamentTM2BoolScan.lean": "6639c28982df4ac4df0756958e44b7647ffd43678442323d61ff8e34c9147ad0",
+  "TournamentTM2CallerDecode.lean": "5673019dd559e67e636a1a99e20542519b5ef5fdf70e5ad3722d3cb46a4ca25f",
+  "TournamentTM2NumericHeader.lean": "13f45ccfe1bb066366d6f95d09de8d91e862bdd96afa44c7689e2ab5c83f104a",
+  "TournamentParserBudget.lean": "5db46a27e07ed2198ca514770f37e20f040f773929868b888df8eb8c110629f0",
+  "TournamentNumericHeaderPolynomial.lean": "88533d63e4f0229df87b4f23260dec7841a0a1f7a676b7b8cdd386743dfa7e74",
+  "TournamentAccuracyParameters.lean": "51c1dba2d68a77478aa3a1f9e72ae74abaee28b84bca329cabc8e85f5685075b",
+  "TournamentAccuracyNatural.lean": "f55491d142042efb3471de8404893102192bd8e516d1f0a78c77d65b002f2328",
+  "TournamentMachineResearch.lean": "7129e23cd468e0571b8842eb94fb2c0169a45255a0888df09876362c5626229f"
 }

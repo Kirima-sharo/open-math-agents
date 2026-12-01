@@ -4,6 +4,19 @@
 'TournamentHeaderSemantics.parse_in_input_length' depends on axioms: [propext, Classical.choice, Quot.sound]
 'TournamentInputLength.polynomial_bound_transfer' depends on axioms: [propext, Classical.choice, Quot.sound]
 'TournamentTimedTransfer.field_then' depends on axioms: [propext, Quot.sound]
+'TournamentTM2NumericHeader.numeric_header_in_time' depends on axioms: [propext, Classical.choice, Quot.sound]
+'TournamentNumericHeaderPolynomial.parse_in_polynomial' depends on axioms: [propext, Classical.choice, Quot.sound]
+'TournamentNumericHeaderPolynomial.fixed_parameter_polynomial' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
 (2, some (true, 0))
 (5, some (true, 1))
 (44, some (true, 13))
+(8, some (true, [0, 0, 0, 0, 0], true))
+(58, some (true, [5, 2, 3, 0, 0], true))
+(13, some (true, [0, 1, 0, 0, 0], true))
+'TournamentAccuracyNatural.encoded_parameters_eq' depends on axioms: [propext, Classical.choice, Quot.sound]
+'TournamentAccuracyNatural.compiled_accuracy_terminates' depends on axioms: [propext, Classical.choice, Quot.sound]
+'TournamentAccuracyNatural.fixed_prelude_polynomial' depends on axioms: [propext, Classical.choice, Quot.sound]
+(6, 31)
+(1, 1)

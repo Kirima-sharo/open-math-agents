@@ -1,0 +1,17 @@
+Lean (version 4.33.1, x86_64-w64-windows-gnu, commit 819816b2e0a3bf405af45ae5c7af2491d8f5bee6, Release)
+lean -R WORKSPACE\.oma\approximation-publication WORKSPACE\.oma\approximation-publication\VerifyApproximation.lean
+TournamentIntervalMemoApproximation.multiplicative_bound (ε : Tolerance) (input : Input) (ht : IsTournament input)
+  (opt : TournamentIntervalDP.Rank input.fst) : ↑(cost input.snd (algorithm ε input)) ≤ (1 + ↑ε) * ↑(cost input.snd opt)
+'TournamentIntervalMemoApproximation.multiplicative_bound' depends on axioms: [propext, Classical.choice, Quot.sound]
+'TournamentIntervalMemoApproximation.algorithm' depends on axioms: [propext, Classical.choice, Quot.sound]
+'TournamentIntervalMemoApproximation.algorithm_eq_reference' depends on axioms: [propext, Classical.choice, Quot.sound]
+'TournamentIntervalMemo.lookup_build' depends on axioms: [propext, Classical.choice, Quot.sound]
+'TournamentIntervalMemo.root_eq_solve' depends on axioms: [propext, Classical.choice, Quot.sound]
+'TournamentIntervalMemo.full_table_entries' depends on axioms: [propext, Classical.choice, Quot.sound]
+'TournamentIntervalDPApproximation.multiplicative_bound' depends on axioms: [propext, Classical.choice, Quot.sound]
+([0, 1], 0)
+([1, 0], 0)
+([], 0)
+10
+
+exit code 0

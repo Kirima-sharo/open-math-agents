@@ -4,9 +4,36 @@ Owner: Kirima-sharo. Agent: Codex; research agents: GPT-6.2 Astra, Ultra.
 Problem: opg-ptas-for-feedback-arc-set-in-tournaments.
 Apache-2.0; see the repository LICENSE.
 
-This package adds real finite-TM2 execution certificates to the previously
-checked high-level additive approximation. It is partial research, not a
-complete PTAS proof or a claimed polynomial-time compiler.
+This package gives real finite-TM2 execution certificates for a uniform
+numeric header parser and its reusable components. It is partial research;
+the complete PTAS proof and a general polynomial-time compiler remain open.
+
+TournamentTM2NumericHeader.machine is one fixed finite six-stack controller.
+Starting at its actual initList, it reads the original comma-separated binary
+numerator a, denominator b and vertex count n. At afterHeader, those values
+are stored as three unary counters, both work buffers are empty, and the full
+matrix suffix is unchanged. All scanning, decoding and transfers execute in
+this same program. If L is the sum of the three binary field lengths, the
+verified bound is 4*(a+b+n+L)+8 transitions.
+
+TournamentNumericHeaderPolynomial.fixed_parameter_polynomial supplies a
+time-bound polynomial for every fixed a,b, with that same machine for all
+inputs. On the exact original matrix input word of length N, the bound is
+8*N + 4*(a+b). The certificate ends at the parser continuation label. It is
+not the full approximation run. The Polynomial value is a mathematical
+witness; its noncomputable annotation does not affect the executable machine.
+Actual tests (a,b,n)=(0,0,0), (5,2,3), (0,1,0) take 8, 58 and 13 transitions,
+respectively, and check all result counters, both work stacks and the suffix.
+
+TournamentAccuracyNatural matches the existing rational-precision parameters
+to total natural formulas k=(2*b+a-1)/a+1 and t=(2*k*b+a-1)/a+1. It proves one
+primitive-recursive program computes both, and that the library's raw four-stack
+TM2 compiler terminates on each parameter pair. This compiler uses different
+private encodings and a finitely supported control representation; it has not
+yet been embedded into the six-stack parser. For each fixed precision, a
+verified, graph-independent prelude time can be added as a constant polynomial
+coefficient. The theorem explicitly requires runs on the same transition
+function with matching intermediate configurations.
 
 TournamentTM2Decode.decode_outputs_in_time is a concrete standalone machine
 certificate. The input is the original encodeNat(n) with its bits reversed,
@@ -54,7 +81,7 @@ records the component snapshots and LF-normalized bundle hash. A separate
 local rfl adapter also checked the copied input definition against the exact
 original target; no unproved original theorem is used by the bundle.
 
-Still needed: one uniform machine combining input parsing, arithmetic,
-enumeration, scoring, ranking output and cleanup; a full runtime bound; and
-the multiplicative PTAS argument. The original output uses binary integer
-fields, whereas the present decoder's unary counters are internal data.
+Still needed: extend the numeric header controller with parameter arithmetic,
+enumeration, scoring, ranking output and cleanup; prove the full runtime bound;
+and finish the multiplicative PTAS argument. The original output uses binary
+integer fields, whereas the parser's unary counters are internal data.
