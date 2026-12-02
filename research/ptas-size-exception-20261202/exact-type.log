@@ -1,0 +1,16 @@
+OMA.solution : ∃ machine answer,
+  ∀ (ε : OMA.S_opg_ptas_for_feedback_arc_set_in_tournaments.Tolerance),
+    ∃ bound,
+      ∀ (input : OMA.S_opg_ptas_for_feedback_arc_set_in_tournaments.Input),
+        have word := OMA.S_opg_ptas_for_feedback_arc_set_in_tournaments.encodeInput ε input;
+        have result := List.flatMap OMA.S_opg_ptas_for_feedback_arc_set_in_tournaments.encodeNatural (answer ε input);
+        Nonempty
+            (Turing.TM2OutputsInTime machine.tm (List.map (⇑machine.inputAlphabet.symm) word)
+              (some (List.map (⇑machine.outputAlphabet.symm) result)) (Polynomial.eval word.length bound)) ∧
+          (OMA.S_opg_ptas_for_feedback_arc_set_in_tournaments.IsTournament input →
+            ∃ ranking,
+              (answer ε input = List.ofFn fun v => ↑(ranking v)) ∧
+                ∀ (optimumCandidate : Equiv.Perm (Fin input.fst)),
+                  ↑(OMA.S_opg_ptas_for_feedback_arc_set_in_tournaments.cost input.snd ranking) ≤
+                    (1 + ↑ε) * ↑(OMA.S_opg_ptas_for_feedback_arc_set_in_tournaments.cost input.snd optimumCandidate))
+'OMA.solution' depends on axioms: [propext, Classical.choice, Quot.sound]

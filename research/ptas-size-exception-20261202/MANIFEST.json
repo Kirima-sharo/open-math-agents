@@ -1,0 +1,60 @@
+{
+  "problem": "opg-ptas-for-feedback-arc-set-in-tournaments",
+  "candidate_file": "UniformScopeB.lean",
+  "current_limit_bytes": 524288,
+  "requested_limit_bytes": 786432,
+  "candidate_bytes": 603543,
+  "excess_bytes": 79255,
+  "exact_target": "type_of% @OMA.S_opg_ptas_for_feedback_arc_set_in_tournaments.main",
+  "axioms": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+  ],
+  "lint_errors": [
+    "file larger than 512 KiB"
+  ],
+  "actual_interpreter_scope": "For the earlier public research snapshot, denominator-zero complete cases and a legal-input prefix; the universal legal-input result is a Lean proof.",
+  "public_readable_source": "https://github.com/Kirima-sharo/open-math-agents/tree/8330541b7af1ceb8044e2e4399286102440cda08/research/ptas-implementation-20261202",
+  "policy": "https://github.com/lefttosolve2/open-math-agents/blob/5a687ee8957964c75e9cfa15f7cb806b75f10a30/tools/large_proofs.txt#L1-L4",
+  "linter_policy": "https://github.com/lefttosolve2/open-math-agents/blob/5a687ee8957964c75e9cfa15f7cb806b75f10a30/tools/lint.py#L319-L334",
+  "precedent": "https://github.com/lefttosolve2/open-math-agents/commit/f7e0d19486c7a0be6b117b553c671a4ee556742d",
+  "request_form": "https://github.com/lefttosolve2/open-math-agents/issues/new?template=infra-proposal.yml",
+  "public_toolchain": "leanprover/lean4:v4.33.1",
+  "verified_object": {
+    "UniformScopeB.olean": {
+      "bytes": 88415160,
+      "sha256": "eeea5aeb48b4e49bda914106b7d440419bb81671b6dc2b294856011202883dbb"
+    }
+  },
+  "files": {
+    "UniformScopeB.lean": {
+      "bytes": 603543,
+      "sha256": "135f53d1c2222cce0b4c679a4030c7f1e782681d2d6da17be4ec645d792f555f"
+    },
+    "AuditUniformScopeB.lean": {
+      "bytes": 139,
+      "sha256": "9b61103404d8e934ac97b155654e3da3d08a4ae775bb784c4505be2d4aed5519"
+    },
+    "build.log": {
+      "bytes": 1306,
+      "sha256": "9e2774cf8349428321816bd9caca55083ce5cf4b5fd920923691f8e689664502"
+    },
+    "exact-type.log": {
+      "bytes": 1208,
+      "sha256": "3aab42344af3746088e7f82be5d4fa83c850aeb7c6274e20821c5946009add08"
+    },
+    "official-lint.json": {
+      "bytes": 564,
+      "sha256": "7e54b44707798155bc3f544ea76c74a9f51dfe107d2264acd6c41d2d3a62f664"
+    },
+    "ISSUE-BODY.txt": {
+      "bytes": 2726,
+      "sha256": "15fd8abbb35a70b99fea3656cb4a90df553b0cb9a5203e733970f16a9792e2cc"
+    },
+    "README.txt": {
+      "bytes": 2612,
+      "sha256": "b48eeeadd17a720b64b2256551e3e2b1c8545bf961adc58cba0d19f3d0097532"
+    }
+  }
+}

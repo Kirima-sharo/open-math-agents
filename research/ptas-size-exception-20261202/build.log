@@ -1,0 +1,25 @@
+UniformScopeB.lean:2377:14: warning: Variable name `k` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _k
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+UniformScopeB.lean:5931:14: warning: Variable name `a` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _a
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+UniformScopeB.lean:14198:18: warning: Used `tac1 <;> tac2` where `(tac1; tac2)` would suffice
+
+Note: This linter can be disabled with `set_option linter.unnecessarySeqFocus false`
+UniformScopeB.lean:14198:30: warning: Used `tac1 <;> tac2` where `(tac1; tac2)` would suffice
+
+Note: This linter can be disabled with `set_option linter.unnecessarySeqFocus false`
+UniformScopeB.lean:14208:22: warning: This simp argument is unused:
+  List.flatten_nil
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [eZ, Sg, To, TO, SG, Vk, bz, Si, UC b, UC a, fp.es] at ih ⊢
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`

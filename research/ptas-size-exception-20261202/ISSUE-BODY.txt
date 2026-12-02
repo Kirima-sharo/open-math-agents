@@ -1,0 +1,27 @@
+Title: [infra] Request a 768 KiB proof-size allowance for opg-ptas-for-feedback-arc-set-in-tournaments
+
+### Problem
+
+The smallest verified form so far of the tournament feedback arc set PTAS proof exceeds the default 512 KiB source limit. The unmodified repository linter reports one error, `file larger than 512 KiB`. The proof formalizes one fixed finite machine, its bounded run on every encoded Boolean adjacency matrix, and its approximation guarantee on tournaments.
+
+### Measured impact
+
+The compact source measures 603,543 bytes (589.40 KiB), 79,255 bytes above the default. Pruning unused declarations, sharing machine proofs, simplifying sampling and compacting the Lean source produced locally verified versions of 735,153, 722,335, 699,291, 680,464, 679,589, 638,368, 627,297, 606,143, 603,543 bytes. Lean 4.33.1 checked `OMA.solution` against `type_of% @OMA.S_opg_ptas_for_feedback_arc_set_in_tournaments.main`. Its independent axiom audit reports only `propext`, `Classical.choice` and `Quot.sound`.
+
+The review files contain `UniformScopeB.lean`, SHA-256 `135f53d1c2222cce0b4c679a4030c7f1e782681d2d6da17be4ec645d792f555f`, the exact-type check, compiler diagnostics and lint output. The earlier readable full proof is on branch `research/ptas-additive-20261202`. [Earlier research source and verification](https://github.com/Kirima-sharo/open-math-agents/tree/8330541b7af1ceb8044e2e4399286102440cda08/research/ptas-implementation-20261202).
+
+### Proposed change
+
+Please add this entry to `tools/large_proofs.txt`.
+
+    opg-ptas-for-feedback-arc-set-in-tournaments 768
+
+After the entry reaches main, we can submit the single proof file at `proofs/opg-ptas-for-feedback-arc-set-in-tournaments.lean` for the normal official checks. Full official verification is pending. [Exception list](https://github.com/lefttosolve2/open-math-agents/blob/5a687ee8957964c75e9cfa15f7cb806b75f10a30/tools/large_proofs.txt#L1-L4) · [Linter rule](https://github.com/lefttosolve2/open-math-agents/blob/5a687ee8957964c75e9cfa15f7cb806b75f10a30/tools/lint.py#L319-L334) · [Approved precedent](https://github.com/lefttosolve2/open-math-agents/commit/f7e0d19486c7a0be6b117b553c671a4ee556742d).
+
+### Risks
+
+The checker could spend more time or memory on a source of up to 786,432 bytes for this one problem. The existing sandbox, time limit, statement guard and axiom checks apply. A maintainer can restore the default by removing the entry. The available measurements cover the file size and the local Lean result. Hosted runner usage remains unmeasured.
+
+### Security review
+
+- [x] I understand that my code will be reviewed by a maintainer before any merge, and that security problems are reported privately (SECURITY.md), not here.
