@@ -12848,3 +12848,14737 @@ def caller_borda_in_time {m n : ℕ} {K L : Type} [DecidableEq K] (ports : Stack
 end TournamentTM2Borda
 
 end
+
+-- Source module: TournamentTM2ParsedDenseBorda
+section
+
+namespace TournamentTM2ParsedDenseBorda
+
+open Computability Turing
+open TournamentTM2UnaryDouble (Symbol Command unary)
+open TournamentTM2Arithmetic (cfg)
+open TournamentTM2Embedding (liftCfg frame liftStmt terminal_run_lift)
+open TournamentNaturalAdditiveAlgorithm (denseNumerator denseDenominator)
+open TournamentAccuracyNatural (bucketCount sampleScale)
+open TournamentTM2UnaryRecordRead (record)
+open TournamentInputLength (matrixWord word)
+
+abbrev Stack := TournamentTM2ParsedDenseAccuracy.Stack ⊕ Fin 9
+abbrev Label := TournamentTM2ParsedDenseAccuracy.Label ⊕ TournamentTM2Borda.Label
+abbrev done : Label := .inr (.inr (.pass .done))
+abbrev degreeStack : Stack := .inr 6
+abbrev rankingStack : Stack := .inr 7
+
+def parsePC (l : TournamentTM2ParsedDenseAccuracy.Label) : Label :=
+  if l = TournamentTM2ParsedDenseAccuracy.accuracyPC .done then .inr (.inl (.pass .start)) else .inl l
+
+/-- Borda's width and matrix ports access the actual parser outputs. The six
+accuracy values occupy preserved Borda ports throughout both passes. -/
+def bordaPort : TournamentTM2Borda.Stack 8 → Stack
+  | .inl .address => .inr 0
+  | .inl .matrix => .inl (.inl TournamentTM2NumericHeader.inputStack)
+  | .inl .scratch => .inr 1
+  | .inl .output => .inl (.inl TournamentTM2NumericHeader.digitsStack)
+  | .inl .width => .inl (.inl none)
+  | .inl .row => .inr 2
+  | .inl .column => .inr 3
+  | .inl .savedRow => .inr 4
+  | .inr i => match i.val with
+    | 0 => .inr 5 | 1 => degreeStack | 2 => rankingStack | 3 => .inr 8
+    | 4 => .inl (.inl (some none))
+    | 5 => .inl (.inl TournamentTM2NumericHeader.numeratorStack)
+    | 6 => .inl (.inl TournamentTM2NumericHeader.denominatorStack)
+    | 7 => .inl (.inr 0) | 8 => .inl (.inr 1) | 9 => .inl (.inr 2)
+    | 10 => .inl (.inr 3) | 11 => .inl (.inr 4) | _ => .inl (.inr 5)
+
+def bordaPortInverse : Stack → TournamentTM2Borda.Stack 8
+  | .inl (.inl none) => .inl .width
+  | .inl (.inl (some none)) => .inr 4
+  | .inl (.inl (some (some i))) => match i.val with
+    | 0 => .inl .matrix | 1 => .inl .output | 2 => .inr 5 | _ => .inr 6
+  | .inl (.inr i) => match i.val with
+    | 0 => .inr 7 | 1 => .inr 8 | 2 => .inr 9
+    | 3 => .inr 10 | 4 => .inr 11 | _ => .inr 12
+  | .inr i => match i.val with
+    | 0 => .inl .address | 1 => .inl .scratch | 2 => .inl .row
+    | 3 => .inl .column | 4 => .inl .savedRow | 5 => .inr 0
+    | 6 => .inr 1 | 7 => .inr 2 | _ => .inr 3
+
+def bordaPorts : TournamentTM2Borda.Stack 8 ≃ Stack where
+  toFun := bordaPort
+  invFun := bordaPortInverse
+  left_inv := by decide
+  right_inv := by decide
+
+def program : Label → Command Stack Label
+  | .inl s => liftStmt parsePC (TournamentTM2ParsedDenseAccuracy.program s)
+  | .inr s => TournamentTM2Relabel.statement bordaPorts Sum.inr (TournamentTM2Borda.program 8 s)
+
+def machine : FinTM2 where
+  K := Stack
+  k₀ := .inl (.inl TournamentTM2NumericHeader.inputStack)
+  k₁ := rankingStack
+  Γ _ := Symbol
+  Λ := Label
+  main := .inl (.inl (.scan .numerator))
+  σ := Bool
+  initialState := false
+  m := program
+
+def saved (a b x y k t : ℕ) (i : Fin 13) : List Symbol :=
+  match i.val with
+  | 5 => unary a | 6 => unary b | 7 => unary x | 8 => unary y
+  | 10 => unary k | 11 => unary t | _ => []
+
+/-- The twelve old ports retain their specified parser contents. The nine
+additional ports contain only the degree record at 6 and rank record at 7. -/
+def bank (tail : List Symbol) (n a b x y k t : ℕ) (degrees ranks : List Symbol) : Stack → List Symbol :=
+  frame (TournamentTM2ParsedDenseAccuracy.bank tail n a b x y k t)
+    (fun i => match i.val with | 6 => degrees | 7 => ranks | _ => [])
+
+private theorem borda_bank {n : ℕ} (adj : Fin n → Fin n → Bool) (a b x y k t : ℕ) (d r : List Symbol) :
+    TournamentTM2Borda.bank (m := 8) adj [] (saved a b x y k t) d r ∘ bordaPorts.symm =
+      bank (matrixWord adj) n a b x y k t d r := by
+  funext p
+  rcases p with (h | i) | j
+  · rcases h with _ | (_ | i)
+    · rfl
+    · rfl
+    · fin_cases i <;> rfl
+  · fin_cases i <;> rfl
+  · fin_cases j <;> rfl
+
+private theorem initial_lift (w : List Symbol) :
+    initList machine w = liftCfg parsePC (fun _ : Fin 9 => [])
+      (initList TournamentTM2ParsedDenseAccuracy.machine w) := by
+  unfold initList liftCfg
+  congr 1
+  funext p
+  rcases p with (h | i) | j
+  · rcases h with _ | (_ | i)
+    · rfl
+    · rfl
+    · fin_cases i <;> rfl
+  · rfl
+  · rfl
+
+private theorem boundary (tail : List Symbol) (n a b x y k t : ℕ) :
+    liftCfg parsePC (fun _ : Fin 9 => []) (TournamentTM2ParsedDenseAccuracy.config
+      (TournamentTM2ParsedDenseAccuracy.accuracyPC .done) tail n a b x y k t) =
+      cfg (Sum.inr (.inl (.pass .start)) : Label) (bank tail n a b x y k t [] []) := by
+  unfold liftCfg cfg
+  congr 1
+  funext p
+  rcases p with h | i
+  · rfl
+  · fin_cases i <;> rfl
+
+def result (a b : ℕ) {n : ℕ} (adj : Fin n → Fin n → Bool) : machine.Cfg :=
+  let x := denseNumerator a
+  let y := denseDenominator b
+  cfg done (bank (matrixWord adj) n a b x y (bucketCount x y) (sampleScale x y)
+    (record (TournamentTM2DegreeRecord.degrees adj)) (record (TournamentListLocalSearch.borda n (matrixWord adj))))
+
+/-- One finite program from the raw input word to the Borda continuation.
+No transition is charged for linking the two existing live endpoints. -/
+noncomputable def run_in_time (a b : ℕ) {n : ℕ} (adj : Fin n → Fin n → Bool) :
+    StateTransition.EvalsToInTime machine.step (initList machine (word a b adj)) (some (result a b adj))
+      (8*(word a b adj).length+4*(a+b)+TournamentTM2ParsedDenseAccuracy.parameterTime a b+
+        TournamentTM2Borda.bound n) := by
+  have code (l : TournamentTM2ParsedDenseAccuracy.Label) (hl : l ≠ TournamentTM2ParsedDenseAccuracy.accuracyPC .done) :
+      program (parsePC l) = liftStmt parsePC (TournamentTM2ParsedDenseAccuracy.program l) := by
+    simp [parsePC, hl, program]
+  have firstRun := terminal_run_lift parsePC (fun _ : Fin 9 => [])
+    TournamentTM2ParsedDenseAccuracy.program program (TournamentTM2ParsedDenseAccuracy.accuracyPC .done)
+    rfl code _ _ rfl (TournamentTM2ParsedDenseAccuracy.parse_dense_accuracy_in_time a b adj)
+  rw [initial_lift]
+  let x := denseNumerator a
+  let y := denseDenominator b
+  have secondRun := TournamentTM2Borda.caller_borda_in_time bordaPorts program Sum.inr (fun _ _ => rfl)
+    adj [] (saved a b x y (bucketCount x y) (sampleScale x y)) []
+  rw [List.append_nil, borda_bank, borda_bank] at secondRun
+  rw [Nat.add_comm _ (TournamentTM2Borda.bound n)]
+  apply StateTransition.EvalsToInTime.trans machine.step _ _ _ _ _ firstRun
+  exact Eq.mpr (congrArg (fun c : machine.Cfg => StateTransition.EvalsToInTime machine.step c
+    (some (result a b adj)) (TournamentTM2Borda.bound n))
+    (boundary (matrixWord adj) n a b x y (bucketCount x y) (sampleScale x y))) secondRun
+
+/-- The matrix occupies n² symbols, so the quartic Borda bound costs at
+most quadratically many steps in the original word length. -/
+noncomputable def polynomial (a b : ℕ) : Polynomial ℕ :=
+  Polynomial.C 27 * Polynomial.X ^ 2 + Polynomial.C 36 * Polynomial.X +
+    Polynomial.C (4*(a+b)+TournamentTM2ParsedDenseAccuracy.parameterTime a b+6)
+
+theorem budget_le (a b : ℕ) {n : ℕ} (adj : Fin n → Fin n → Bool) :
+    8*(word a b adj).length+4*(a+b)+TournamentTM2ParsedDenseAccuracy.parameterTime a b+
+      TournamentTM2Borda.bound n ≤ (polynomial a b).eval (word a b adj).length := by
+  let N := (word a b adj).length
+  have hs : n^2 ≤ N := TournamentInputLength.matrix_size_le_word a b adj
+  have hv : n ≤ N := TournamentInputLength.vertex_count_le_word a b adj
+  have hc : n^3 ≤ N^2 := by
+    calc n^3 = n^2*n := by ring
+         _ ≤ N*N := Nat.mul_le_mul hs hv
+         _ = N^2 := by ring
+  have hq : n^4 ≤ N^2 := by
+    calc n^4 = (n^2)^2 := by ring
+         _ ≤ N^2 := Nat.pow_le_pow_left hs 2
+  simp only [polynomial, Polynomial.eval_add, Polynomial.eval_pow, Polynomial.eval_mul,
+    Polynomial.eval_C, Polynomial.eval_X, TournamentTM2Borda.bound]
+  change 8*N+4*(a+b)+_+(13*n^4+14*n^3+12*n^2+16*n+6) ≤ 27*N^2+36*N+_
+  omega
+
+open OMA.S_opg_ptas_for_feedback_arc_set_in_tournaments in
+theorem original_in_polynomial (ε : Tolerance) (input : Input) :
+    Nonempty (StateTransition.EvalsToInTime machine.step (initList machine (encodeInput ε input))
+      (some (result ε.val.num.natAbs ε.val.den input.2))
+      ((polynomial ε.val.num.natAbs ε.val.den).eval (encodeInput ε input).length)) := by
+  let h := run_in_time ε.val.num.natAbs ε.val.den input.2
+  exact ⟨{ h with steps_le_m := h.steps_le_m.trans (budget_le _ _ input.2) }⟩
+
+open OMA.S_opg_ptas_for_feedback_arc_set_in_tournaments in
+/-- Decode the four derived output ports against the mathematical definitions
+of the degree vector, Borda permutation, bucket count, and sample scale. -/
+theorem original_outputs (ε : Tolerance) (input : Input) :
+    let c := result ε.val.num.natAbs ε.val.den input.2
+    let δ := TournamentIntervalDPApproximation.precision ε
+    c.stk degreeStack = record (TournamentTM2DegreeRecord.degrees input.2) ∧
+    c.stk rankingStack = record (TournamentRankingEncoding.encode
+      (TournamentLocal.rankBy (TournamentLocal.indegree input.2))) ∧
+    c.stk (.inl (.inr 3)) = unary (TournamentAccuracyParameters.buckets δ) ∧
+    c.stk (.inl (.inr 4)) = unary (TournamentAccuracyParameters.scale δ) := by
+  have hp := TournamentTM2ParsedDenseAccuracy.original_parameters ε
+  refine ⟨rfl, ?_, congrArg unary hp.1, congrArg unary hp.2⟩
+  change record (TournamentListLocalSearch.borda input.1 (matrixWord input.2)) = _
+  rw [TournamentListLocalSearch.borda_encode]
+  have hm : (fun i j : Fin input.1 => TournamentRankingEncoding.arcAt input.1 (matrixWord input.2) i j) = input.2 := by
+    funext i j
+    exact TournamentRankingEncoding.arcAt_matrix input.2 i j
+  rw [hm]
+
+end TournamentTM2ParsedDenseBorda
+
+end
+
+-- Source module: TournamentTM2LocalCandidate
+section
+
+namespace TournamentTM2LocalCandidate
+
+open Computability Turing
+open TournamentTM2UnaryDouble (Command Symbol unary)
+open TournamentTM2Arithmetic (AddPorts cfg)
+open TournamentTM2UnaryCompare (compareStatement restoreStatement)
+open TournamentTM2Cleanup (clearStatement)
+open TournamentTM2UnaryRecordRead (record)
+open TournamentRankingEncoding (encode)
+open OMA.S_opg_ptas_for_feedback_arc_set_in_tournaments (cost)
+
+abbrev Stack := Fin 20
+abbrev Control := TournamentTM2Relocate.Label
+abbrev ScoreControl := TournamentTM2RankingCost.Label
+
+def relocatePorts : TournamentTM2Relocate.Stack 12 ≃ Stack where
+  toFun
+    | .inl .index => 14
+    | .inl .dest => 15
+    | .inl .old => 9
+    | .inl .pos => 10
+    | .inl .src => 12
+    | .inl .rev => 0
+    | .inl .out => 8
+    | .inl .tmp => 2
+    | .inr i => ![1, 3, 4, 5, 6, 7, 11, 13, 16, 17, 18, 19] i
+  invFun := ![.inl .rev, .inr 0, .inl .tmp, .inr 1, .inr 2, .inr 3, .inr 4, .inr 5, .inl .out, .inl .old, .inl .pos, .inr 6, .inl .src, .inr 7, .inl .index, .inl .dest, .inr 8, .inr 9, .inr 10, .inr 11]
+  left_inv := by decide
+  right_inv := by decide
+
+def scorePorts : TournamentTM2PairCost.Stack 8 ≃ Stack where
+  toFun
+    | .inl .address => 0
+    | .inl .matrix => 1
+    | .inl .scratch => 2
+    | .inl .output => 3
+    | .inl .width => 4
+    | .inl .row => 5
+    | .inl .column => 6
+    | .inl .savedRow => 7
+    | .inr i => ![8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19] i
+  invFun := ![.inl .address, .inl .matrix, .inl .scratch, .inl .output, .inl .width, .inl .row, .inl .column, .inl .savedRow, .inr 0, .inr 1, .inr 2, .inr 3, .inr 4, .inr 5, .inr 6, .inr 7, .inr 8, .inr 9, .inr 10, .inr 11]
+  left_inv := by decide
+  right_inv := by decide
+
+set_option backward.isDefEq.respectTransparency false in
+inductive Stage where
+  | gen (l : Control) | score (l : ScoreControl) | compare | back (o : Ordering)
+  | clearScore (o : Ordering) | discard
+  deriving DecidableEq, Fintype
+
+def genLink (link : Stage → Λ) : Control → Λ
+  | .done => link (.score .start)
+  | l => link (.gen l)
+def scoreLink (link : Stage → Λ) : ScoreControl → Λ
+  | .done => link .compare
+  | l => link (.score l)
+
+def cmpPorts : AddPorts Stack := ⟨11, 13, 2, by decide, by decide, by decide⟩
+
+/-- Stack 8 contains the new ranking only on the successful exit. Stacks 12
+and 13 always contain the current ranking and its comparison threshold. -/
+def code (link : Stage → Λ) (yes no : Λ) : Stage → Command Stack Λ
+  | .gen l => TournamentTM2Relabel.statement relocatePorts (genLink link) (TournamentTM2Relocate.code 12 id l)
+  | .score l => TournamentTM2Relabel.statement scorePorts (scoreLink link) (TournamentTM2RankingCost.program 8 l)
+  | .compare => compareStatement cmpPorts (link .compare) (fun o => link (.back o))
+  | .back o => restoreStatement cmpPorts (link (.back o)) (link (.clearScore o))
+  | .clearScore o => clearStatement 11 (link (.clearScore o)) (if o = .lt then yes else link .discard)
+  | .discard => clearStatement 8 (link .discard) no
+
+/-- Boundary layout. Four additional stacks are reserved for loop counters or
+caller data and stay untouched throughout candidate evaluation. -/
+def bank (n : ℕ) (matrix ranks candidate : List Symbol) (threshold u k score : ℕ)
+    (extra : Fin 4 → List Symbol) : Stack → List Symbol :=
+  ![[],matrix,[],[],unary n,[],[],[],candidate,[],[],unary score,ranks,unary threshold,
+    unary u,unary k,extra 0,extra 1,extra 2,extra 3]
+
+def followed {X : Type*} {f : X → Option X} {x y : X} {z : Option X} {a b : ℕ}
+    (h : StateTransition.EvalsToInTime f x (some y) a)
+    (h' : StateTransition.EvalsToInTime f y z b) : StateTransition.EvalsToInTime f x z (a+b) := by
+  simpa only [Nat.add_comm b a] using StateTransition.EvalsToInTime.trans f a b x y z h h'
+
+def bounded {X : Type*} {f : X → Option X} {x : X} {y : Option X} {a b : ℕ}
+    (h : StateTransition.EvalsToInTime f x y a) (hle : a ≤ b) : StateTransition.EvalsToInTime f x y b :=
+  { h with steps_le_m := h.steps_le_m.trans hle }
+
+private def genExtra (n : ℕ) (matrix : List Symbol) (threshold s : ℕ) (extra : Fin 4 → List Symbol) :
+    Fin 12 → List Symbol :=
+  ![matrix,[],unary n,[],[],[],unary s,unary threshold,extra 0,extra 1,extra 2,extra 3]
+
+private theorem genBank (n : ℕ) (matrix ranks candidate : List Symbol) (threshold u k s : ℕ)
+    (extra : Fin 4 → List Symbol) :
+    (TournamentTM2Relocate.bank (unary u) (unary k) (unary 0) (unary 0) ranks [] candidate
+      (genExtra n matrix threshold s extra)) ∘ relocatePorts.symm = bank n matrix ranks candidate threshold u k s extra := by
+  funext j
+  fin_cases j <;> rfl
+
+private def scoreExtra (ranks : List Symbol) (threshold u k : ℕ) (extra : Fin 4 → List Symbol) :
+    Fin 12 → List Symbol :=
+  ![[],[],[],[],ranks,unary threshold,unary u,unary k,extra 0,extra 1,extra 2,extra 3]
+
+private theorem scoreBank {n : ℕ} (adj : Fin n → Fin n → Bool) (π : Equiv.Perm (Fin n))
+    (ranks : List Symbol) (threshold u k s : ℕ) (extra : Fin 4 → List Symbol) :
+    (TournamentTM2RankingCost.bank adj π [] (scoreExtra ranks threshold u k extra) 0 0 s) ∘ scorePorts.symm =
+      bank n (TournamentInputLength.matrixWord adj) ranks (record (encode π)) threshold u k s extra := by
+  funext j
+  fin_cases j <;> rfl
+
+variable {Λ : Type} (M : Λ → Command Stack Λ) (link : Stage → Λ) (yes no : Λ)
+    (ok : ∀ s,M (link s) = code link yes no s)
+
+include ok in
+private def generate {n : ℕ} (π : Equiv.Perm (Fin n)) (u k : Fin n) (matrix : List Symbol)
+    (threshold : ℕ) (extra : Fin 4 → List Symbol) : StateTransition.EvalsToInTime (TM2.step M)
+    (cfg (link (.gen .read)) (bank n matrix (record (encode π)) [] threshold u k 0 extra))
+    (some (cfg (link (.score .start)) (bank n matrix (record (encode π)) (record (encode (TournamentLocal.relocate π u k)))
+      threshold u k 0 extra))) (11*n^2+10*n+3) := by
+  let bankExtra := genExtra n matrix threshold 0 extra
+  have good (l : Control) (hl : l ≠ .done) : M (genLink link l) =
+      TournamentTM2Relabel.statement relocatePorts (genLink link) (TournamentTM2Relocate.code 12 id l) := by
+    cases l <;> first | exact ok _ | contradiction
+  have result := TournamentTM2Relabel.terminal_run relocatePorts (genLink link) (TournamentTM2Relocate.code 12 id)
+    M .done rfl good _ _ rfl (TournamentTM2Relocate.machine_candidate π u k [] bankExtra)
+  change StateTransition.EvalsToInTime (TM2.step M)
+    (cfg (link (.gen .read)) ((TournamentTM2Relocate.bank (unary u) (unary k) (unary 0) (unary 0)
+      (record (encode π)) [] [] bankExtra) ∘ relocatePorts.symm))
+    (some (cfg (link (.score .start)) ((TournamentTM2Relocate.bank (unary u) (unary k) (unary 0) (unary 0)
+      (record (encode π)) [] (record (encode (TournamentLocal.relocate π u k)) ++ []) bankExtra) ∘ relocatePorts.symm)))
+    (11*n^2+10*n+3) at result
+  simpa only [List.append_nil, bankExtra, genBank] using result
+
+include ok in
+private def scoreRun {n : ℕ} (adj : Fin n → Fin n → Bool) (π : Equiv.Perm (Fin n)) (ranks : List Symbol)
+    (threshold u k : ℕ) (extra : Fin 4 → List Symbol) : StateTransition.EvalsToInTime (TM2.step M)
+    (cfg (link (.score .start)) (bank n (TournamentInputLength.matrixWord adj) ranks (record (encode π)) threshold u k 0 extra))
+    (some (cfg (link .compare) (bank n (TournamentInputLength.matrixWord adj) ranks (record (encode π))
+      threshold u k (cost adj π) extra))) (TournamentTM2RankingCost.timeBound n) := by
+  have good (l : ScoreControl) (hl : l ≠ .done) : M (scoreLink link l) =
+      TournamentTM2Relabel.statement scorePorts (scoreLink link) (TournamentTM2RankingCost.program 8 l) := by
+    cases l <;> first | exact ok _ | contradiction
+  simpa only [scoreBank, scoreLink, Nat.zero_add] using TournamentTM2RankingCost.caller_cost_in_time adj π []
+    (scoreExtra ranks threshold u k extra) scorePorts M (scoreLink link) good 0
+
+theorem setScore (n : ℕ) (matrix ranks cand : List Symbol) (threshold u k s : ℕ) (extra : Fin 4 → List Symbol) :
+    Function.update (bank n matrix ranks cand threshold u k s extra) 11 [] = bank n matrix ranks cand threshold u k 0 extra := by
+  funext j
+  fin_cases j <;> rfl
+
+theorem setCandidate (n : ℕ) (matrix ranks cand : List Symbol) (threshold u k s : ℕ) (extra : Fin 4 → List Symbol) :
+    Function.update (bank n matrix ranks cand threshold u k s extra) 8 [] = bank n matrix ranks [] threshold u k s extra := by
+  funext j
+  fin_cases j <;> rfl
+
+def bodyBound (n : ℕ) := TournamentTM2RankingCost.timeBound n + 15*n^2+10*n+7
+
+include ok in
+def body_in_time {n : ℕ} (adj : Fin n → Fin n → Bool) (π : Equiv.Perm (Fin n)) (u k : Fin n) (threshold : ℕ)
+    (extra : Fin 4 → List Symbol) :
+    let ranks := record (encode π)
+    let cand := TournamentLocal.relocate π u k
+    let mat := TournamentInputLength.matrixWord adj
+    StateTransition.EvalsToInTime (TM2.step M) (cfg (link (.gen .read)) (bank n mat ranks [] threshold u k 0 extra))
+      (if cost adj cand < threshold then
+        some (cfg yes (bank n mat ranks (record (encode cand)) threshold u k 0 extra))
+       else some (cfg no (bank n mat ranks [] threshold u k 0 extra))) (bodyBound n) := by
+  let ranks := record (encode π)
+  let cand := TournamentLocal.relocate π u k
+  let price := cost adj cand
+  let word := record (encode cand)
+  let mat := TournamentInputLength.matrixWord adj
+  let o := compare price threshold
+  let st := fun (v : ℕ) => bank n mat ranks word threshold u k v extra
+  have g := generate M link yes no ok π u k mat threshold extra
+  have costed := scoreRun M link yes no ok adj cand ranks threshold u k extra
+  have compareRun := TournamentTM2UnaryCompare.compare_bank_exact M cmpPorts (link .compare)
+    (fun o => link (.back o)) (fun o => link (.clearScore o)) (ok .compare) (fun o => ok (.back o))
+    (st price) price threshold rfl rfl rfl
+  let cmp : StateTransition.EvalsToInTime (TM2.step M) (cfg (link .compare) (st price))
+      (some (cfg (link (.clearScore o)) (st price))) (2*min price threshold+2) := ⟨⟨_,compareRun⟩,le_rfl⟩
+  have clearEq := TournamentTM2Cleanup.clear_bank_exact M 11 (link (.clearScore o))
+    (if o=.lt then yes else link .discard) (ok (.clearScore o)) (st price)
+  change (TournamentTimedTransfer.next (TM2.step M))^[(unary price).length+1] (some (cfg _ (st price))) =
+    some (cfg _ (Function.update (st price) 11 [])) at clearEq
+  have cf : Function.update (st price) 11 [] = st 0 := setScore ..
+  rw [cf,show (unary price).length = price by simp [unary]] at clearEq
+  let clear : StateTransition.EvalsToInTime (TM2.step M) (cfg (link (.clearScore o)) (st price))
+      (some (cfg (if o=.lt then yes else link .discard) (st 0))) (price+1) := ⟨⟨_,clearEq⟩,le_rfl⟩
+  have front := followed (followed (followed g costed) cmp) clear
+  have hp : price ≤ n^2 := by simpa only [pow_two] using TournamentLocal.cost_le_square adj cand
+  have hw : word.length ≤ n^2 := TournamentUnaryRecordStorage.rank_length cand
+  change StateTransition.EvalsToInTime _ _ (if price < threshold then some (cfg yes (st 0)) else _) _
+  by_cases h : price < threshold
+  · have pc : o=.lt := by simp [o,Nat.compare_eq_ite_lt,h]
+    rw [if_pos h]
+    simpa only [if_pos pc] using bounded front (by unfold bodyBound; omega : _ ≤ bodyBound n)
+  · have pc : o≠.lt := by simp only [o, Nat.compare_eq_ite_lt, if_neg h]; split <;> decide
+    rw [if_neg h]
+    have discardEq := TournamentTM2Cleanup.clear_bank_exact M 8 (link .discard) no (ok .discard) (st 0)
+    change (TournamentTimedTransfer.next (TM2.step M))^[word.length+1] (some (cfg _ (st 0))) =
+      some (cfg _ (Function.update (st 0) 8 [])) at discardEq
+    rw [show Function.update (st 0) 8 [] = bank n mat ranks [] threshold u k 0 extra from setCandidate ..] at discardEq
+    let discard : StateTransition.EvalsToInTime (TM2.step M) (cfg (link .discard) (st 0))
+        (some (cfg no (bank n mat ranks [] threshold u k 0 extra))) (word.length+1) :=
+      ⟨⟨_,discardEq⟩,le_rfl⟩
+    rw [if_neg pc] at front
+    exact bounded (followed front discard) (by unfold bodyBound; omega)
+
+end TournamentTM2LocalCandidate
+
+end
+
+-- Source module: TournamentTM2FirstBetter
+section
+
+namespace TournamentTM2FirstBetter
+
+open Computability Turing
+open TournamentTM2UnaryDouble (Command Symbol token unary jump)
+open TournamentTM2Arithmetic (cfg AddPorts)
+open TournamentTM2LocalCandidate (Stack Stage bank followed bounded bodyBound)
+open TournamentTM2UnaryCompare (compareStatement restoreStatement)
+open TournamentTM2Cleanup (clearStatement)
+open TournamentTM2RecordCopy (forwardStmt backStmt)
+open TournamentTM2UnaryRecordRead (record)
+open TournamentRankingEncoding (encode listCost matrixSymbols)
+open TournamentListLocalSearch (relocate improve)
+open OMA.S_opg_ptas_for_feedback_arc_set_in_tournaments (cost)
+
+set_option backward.isDefEq.respectTransparency false in
+inductive Label where
+  | test (outer : Bool) | back (outer : Bool) (o : Ordering) | body (s : Stage)
+  | bumpK | clearRow | bumpU | clearU (won : Bool) | clearK (won : Bool)
+  | copy | copyBack | done (won : Bool)
+  deriving DecidableEq, Fintype
+
+def testPorts (outer : Bool) : AddPorts Stack :=
+  ⟨if outer then 14 else 15, 4, 2, by cases outer <;> decide, by cases outer <;> decide, by decide⟩
+def copyPorts : AddPorts Stack := ⟨12,8,2,by decide,by decide,by decide⟩
+def afterTest : Bool → Ordering → Label
+  | true,.lt => .test false
+  | true,_ => .clearU false
+  | false,.lt => .body (.gen .read)
+  | false,_ => .clearRow
+
+def code (link : Label → Λ) : Label → Command Stack Λ
+  | .test s => compareStatement (testPorts s) (link (.test s)) (fun o => link (.back s o))
+  | .back s o => restoreStatement (testPorts s) (link (.back s o)) (link (afterTest s o))
+  | .body s => TournamentTM2LocalCandidate.code (fun j => link (.body j)) (link (.clearU true)) (link .bumpK) s
+  | .bumpK => .push 15 (fun _ => token) (jump (link (.test false)))
+  | .clearRow => clearStatement 15 (link .clearRow) (link .bumpU)
+  | .bumpU => .push 14 (fun _ => token) (jump (link (.test true)))
+  | .clearU won => clearStatement 14 (link (.clearU won)) (link (.clearK won))
+  | .clearK won => clearStatement 15 (link (.clearK won)) (link (if won then .done true else .copy))
+  | .copy => forwardStmt copyPorts (link .copy) (link .copyBack)
+  | .copyBack => backStmt copyPorts (link .copyBack) (link (.done false))
+  | .done _ => .halt
+
+def Implements (M : Λ → Command Stack Λ) (link : Label → Λ) :=
+  ∀ l, (∀ b,l ≠ .done b) → M (link l) = code link l
+
+def row (ranks : List ℕ) (u k count : ℕ) :=
+  (List.range' k count).map (relocate ranks u)
+
+def rows (ranks : List ℕ) (n u count : ℕ) :=
+  (List.range' u count).flatMap (fun j => row ranks j 0 n)
+
+theorem rows_eq_candidates (n : ℕ) (ranks : List ℕ) :
+    rows ranks n 0 n = TournamentListLocalSearch.candidates n ranks := by
+  have gen (us ds : List ℕ) :
+      us.flatMap (fun j => ds.map (relocate ranks j)) =
+        (us ×ˢ ds).map (fun pair => relocate ranks pair.1 pair.2) := by
+    induction us with
+    | nil => rfl
+    | cons u us ih => simp [List.product_cons, ih, List.map_map, Function.comp_def]
+  simpa only [TournamentListLocalSearch.candidates,rows,row,List.range_eq_range'] using
+    gen (List.range n) (List.range n)
+
+def select {n : ℕ} (adj : Fin n → Fin n → Bool) (π : Equiv.Perm (Fin n)) (cands : List (List ℕ)) :=
+  cands.find? (fun xs => decide (listCost n (matrixSymbols adj) xs < cost adj π))
+
+def cells {n : ℕ} (adj : Fin n → Fin n → Bool) (π : Equiv.Perm (Fin n))
+    (extra : Fin 4 → List Symbol) (u k : ℕ) (cand : List Symbol) :=
+  bank n (TournamentInputLength.matrixWord adj) (record (encode π)) cand (cost adj π) u k 0 extra
+
+def output {n : ℕ} (adj : Fin n → Fin n → Bool) (π : Equiv.Perm (Fin n)) (link : Label → Λ)
+    (extra : Fin 4 → List Symbol) (ans : Option (List ℕ)) :=
+  some (cfg (link (.done ans.isSome)) (cells adj π extra 0 0 (record (ans.getD (encode π)))))
+
+def cleanupBound (n : ℕ) := 2*n^2+2*n+4
+def testBound (n : ℕ) := 2*n+2
+def innerStep (n : ℕ) := testBound n+bodyBound n+1
+def rowEnd (n : ℕ) := testBound n+(n+1)+1
+def rowBound (n : ℕ) := testBound n+(n*innerStep n+rowEnd n)
+def outerBound (n count : ℕ) := count*rowBound n + (testBound n+cleanupBound n)
+
+variable {Λ : Type} (M : Λ → Command Stack Λ) (link : Label → Λ) (ok : Implements M link)
+  {n : ℕ} (adj : Fin n → Fin n → Bool) (π : Equiv.Perm (Fin n)) (extra : Fin 4 → List Symbol)
+
+private theorem setU (u k v : ℕ) (c : List Symbol) :
+    Function.update (cells adj π extra u k c) 14 (unary v) = cells adj π extra v k c := by
+  funext j
+  fin_cases j <;> rfl
+
+private theorem setK (u k v : ℕ) (c : List Symbol) :
+    Function.update (cells adj π extra u k c) 15 (unary v) = cells adj π extra u v c := by
+  funext j
+  fin_cases j <;> rfl
+
+private theorem copyFrame (u k : ℕ) (c : List Symbol) :
+    copyPorts.frame (cells adj π extra u k []) (record (encode π)) c [] = cells adj π extra u k c := by
+  funext j
+  fin_cases j <;> rfl
+
+include ok in
+private def testRun (outer : Bool) (u k : ℕ) :
+    StateTransition.EvalsToInTime (TM2.step M) (cfg (link (.test outer)) (cells adj π extra u k []))
+      (some (cfg (link (afterTest outer (compare (if outer then u else k) n))) (cells adj π extra u k [])))
+      (testBound n) := by
+  have src : (cells adj π extra u k []) (testPorts outer).src = unary (if outer then u else k) := by cases outer <;> rfl
+  have h := TournamentTM2UnaryCompare.compare_bank_exact M (testPorts outer) (link (.test outer))
+    (fun o => link (.back outer o)) (fun o => link (afterTest outer o)) (ok (.test outer) (by simp))
+    (fun o => ok (.back outer o) (by simp)) (cells adj π extra u k []) _ n src rfl rfl
+  exact ⟨⟨_,h⟩, by change 2*min (if outer then u else k) n+2 ≤ 2*n+2; omega⟩
+
+include ok in
+private def bumpK (u k : ℕ) : StateTransition.EvalsToInTime (TM2.step M)
+    (cfg (link .bumpK) (cells adj π extra u k []))
+    (some (cfg (link (.test false)) (cells adj π extra u (k+1) []))) 1 := by
+  refine ⟨⟨1,?_⟩,le_rfl⟩
+  change some (TM2.stepAux (M (link .bumpK)) false (cells adj π extra u k [])) = _
+  rw [ok .bumpK (by simp)]
+  change some (cfg (link (.test false)) (Function.update (cells adj π extra u k []) 15 (unary (k+1)))) = _
+  rw [setK]
+
+include ok in
+private def rowFinish (u : ℕ) : StateTransition.EvalsToInTime (TM2.step M)
+    (cfg (link .clearRow) (cells adj π extra u n []))
+    (some (cfg (link (.test true)) (cells adj π extra (u+1) 0 []))) ((n+1)+1) := by
+  have h := TournamentTM2Cleanup.clear_bank_exact M 15 (link .clearRow) (link .bumpU)
+    (ok .clearRow (by simp)) (cells adj π extra u n [])
+  change (TournamentTimedTransfer.next (TM2.step M))^[(unary n).length+1]
+    (some (cfg (link .clearRow) (cells adj π extra u n []))) =
+    some (cfg (link .bumpU) (Function.update (cells adj π extra u n []) 15 (unary 0))) at h
+  rw [setK,show (unary n).length = n by simp [unary]] at h
+  let clear : StateTransition.EvalsToInTime (TM2.step M) _ _ (n+1) := ⟨⟨_,h⟩,le_rfl⟩
+  apply followed clear
+  refine ⟨⟨1,?_⟩,le_rfl⟩
+  change some (TM2.stepAux (M (link .bumpU)) false (cells adj π extra u 0 [])) = _
+  rw [ok .bumpU (by simp)]
+  change some (cfg (link (.test true)) (Function.update (cells adj π extra u 0 []) 14 (unary (u+1)))) = _
+  rw [setU]
+
+include ok in
+private def cleanup (won : Bool) (u k : ℕ) (hu : u≤n) (hk : k≤n) (cand : List ℕ) :
+    StateTransition.EvalsToInTime (TM2.step M)
+      (cfg (link (.clearU won)) (cells adj π extra u k (if won then record cand else [])))
+      (output adj π link extra (if won then some cand else none)) (cleanupBound n) := by
+  let w := if won then record cand else []
+  have uRun := TournamentTM2Cleanup.clear_bank_exact M 14 (link (.clearU won)) (link (.clearK won))
+    (ok (.clearU won) (by simp)) (cells adj π extra u k w)
+  change (TournamentTimedTransfer.next (TM2.step M))^[(unary u).length+1] (some (cfg _ (cells adj π extra u k w))) =
+    some (cfg _ (Function.update (cells adj π extra u k w) 14 (unary 0))) at uRun
+  rw [setU, show (unary u).length = u by simp [unary]] at uRun
+  have kRun := TournamentTM2Cleanup.clear_bank_exact M 15 (link (.clearK won)) (link (if won then .done true else .copy))
+    (ok (.clearK won) (by simp)) (cells adj π extra 0 k w)
+  change (TournamentTimedTransfer.next (TM2.step M))^[(unary k).length+1] (some (cfg _ (cells adj π extra 0 k w))) =
+    some (cfg _ (Function.update (cells adj π extra 0 k w) 15 (unary 0))) at kRun
+  rw [setK, show (unary k).length = k by simp [unary]] at kRun
+  let uCount : StateTransition.EvalsToInTime (TM2.step M) _ _ (u+1) := ⟨⟨_,uRun⟩,le_rfl⟩
+  let kCount : StateTransition.EvalsToInTime (TM2.step M) _ _ (k+1) := ⟨⟨_,kRun⟩,le_rfl⟩
+  have counts := followed uCount kCount
+  cases won with
+  | true =>
+    exact bounded counts (by unfold cleanupBound; omega)
+  | false =>
+    have c := TournamentTM2RecordCopy.word_exact M copyPorts (link .copy) (link .copyBack) (link (.done false))
+      (ok .copy (by simp)) (ok .copyBack (by simp)) (cells adj π extra 0 0 []) (record (encode π)) []
+    simp only [copyFrame,List.append_nil] at c
+    let copyRun : StateTransition.EvalsToInTime (TM2.step M) _ _ (2*(record (encode π)).length+2) :=
+      ⟨⟨_,c⟩,le_rfl⟩
+    exact bounded (followed counts copyRun) (by have := TournamentUnaryRecordStorage.rank_length π; unfold cleanupBound; omega)
+
+include ok in
+private def checkCandidate (u k : Fin n) :
+    let c := relocate (encode π) u k
+    StateTransition.EvalsToInTime (TM2.step M) (cfg (link (.body (.gen .read))) (cells adj π extra u k []))
+      (if listCost n (matrixSymbols adj) c < cost adj π then
+        some (cfg (link (.clearU true)) (cells adj π extra u k (record c)))
+       else some (cfg (link .bumpK) (cells adj π extra u k []))) (bodyBound n) := by
+  have h := TournamentTM2LocalCandidate.body_in_time M (fun j => link (.body j))
+    (link (.clearU true)) (link .bumpK) (fun j => ok (.body j) (by simp)) adj π u k (cost adj π) extra
+  dsimp only
+  rw [TournamentListLocalSearch.relocate_encode, TournamentRankingEncoding.listCost_encode]
+  exact h
+
+include ok in
+/-- Scan the current row. A successful body goes straight to cleanup and the
+winning return. Only an unsuccessful body executes the induction tail. -/
+private def innerRun (u : Fin n) (tail : List (List ℕ)) (B : ℕ) (hB : cleanupBound n ≤ B)
+    (nextRow : StateTransition.EvalsToInTime (TM2.step M)
+      (cfg (link (.test true)) (cells adj π extra (u.val+1) 0 [])) (output adj π link extra (select adj π tail)) B)
+    (count k : ℕ) (hn : k+count=n) :
+    StateTransition.EvalsToInTime (TM2.step M) (cfg (link (.test false)) (cells adj π extra u k []))
+      (output adj π link extra (select adj π (row (encode π) u k count ++ tail)))
+      (count*innerStep n+rowEnd n+B) := by
+  induction count generalizing k with
+  | zero =>
+    have key : k=n := by omega
+    subst k
+    have t := testRun M link ok adj π extra false u n
+    have pc : afterTest false (compare n n) = .clearRow := by simp [afterTest]
+    change StateTransition.EvalsToInTime _ _ (some (cfg (link (afterTest false (compare n n))) _)) _ at t
+    rw [pc] at t
+    have finish := followed (followed t (rowFinish M link ok adj π extra u)) nextRow
+    simpa only [Nat.zero_mul,Nat.zero_add,row,List.range'_zero,List.map_nil,List.nil_append,rowEnd,Nat.add_assoc] using finish
+  | succ count ih =>
+    have hk : k<n := by omega
+    let v : Fin n := ⟨k,hk⟩
+    let c := relocate (encode π) u k
+    have t := testRun M link ok adj π extra false u k
+    have pc : afterTest false (compare k n) = .body (.gen .read) := by simp [afterTest,Nat.compare_eq_ite_lt,hk]
+    change StateTransition.EvalsToInTime _ _ (some (cfg (link (afterTest false (compare k n))) _)) _ at t
+    rw [pc] at t
+    have candidate := checkCandidate M link ok adj π extra u v
+    change StateTransition.EvalsToInTime _ _ (if listCost n (matrixSymbols adj) c < cost adj π then _ else _) _ at candidate
+    have split : row (encode π) u k (count+1) ++ tail = c :: (row (encode π) u (k+1) count ++ tail) := by
+      simp [row,c,List.range'_succ]
+    rw [split]
+    by_cases win : listCost n (matrixSymbols adj) c < cost adj π
+    · rw [if_pos win] at candidate
+      have ans : select adj π (c :: (row (encode π) u (k+1) count ++ tail))= some c := by simp [select,win]
+      rw [ans]
+      have endRun := cleanup M link ok adj π extra true u k u.isLt.le hk.le c
+      exact bounded (followed (followed t candidate) endRun) (by
+        rw [Nat.succ_mul]; unfold innerStep; omega)
+    · rw [if_neg win] at candidate
+      have ans : select adj π (c :: (row (encode π) u (k+1) count ++ tail)) =
+          select adj π (row (encode π) u (k+1) count ++ tail) := by simp [select,win]
+      rw [ans]
+      have resume := ih (k+1) (by omega)
+      exact bounded (followed (followed (followed t candidate) (bumpK M link ok adj π extra u k)) resume)
+        (by rw [Nat.succ_mul]; unfold innerStep; omega)
+
+include ok in
+private def outerRun (count u : ℕ) (hn : u+count=n) :
+    StateTransition.EvalsToInTime (TM2.step M) (cfg (link (.test true)) (cells adj π extra u 0 []))
+      (output adj π link extra (select adj π (rows (encode π) n u count))) (outerBound n count) := by
+  induction count generalizing u with
+  | zero =>
+    have key : u=n := by omega
+    subst u
+    have t := testRun M link ok adj π extra true n 0
+    have pc : afterTest true (compare n n) = .clearU false := by simp [afterTest]
+    change StateTransition.EvalsToInTime _ _ (some (cfg (link (afterTest true (compare n n))) _)) _ at t
+    rw [pc] at t
+    exact bounded (followed t (cleanup M link ok adj π extra false n 0 le_rfl (Nat.zero_le _) []))
+      (by simp [outerBound])
+  | succ count ih =>
+    have hu : u<n := by omega
+    let v : Fin n := ⟨u,hu⟩
+    have t := testRun M link ok adj π extra true u 0
+    have pc : afterTest true (compare u n) = .test false := by simp [afterTest,Nat.compare_eq_ite_lt,hu]
+    change StateTransition.EvalsToInTime _ _ (some (cfg (link (afterTest true (compare u n))) _)) _ at t
+    rw [pc] at t
+    have rest := ih (u+1) (by omega)
+    have inside := innerRun M link ok adj π extra v (rows (encode π) n (u+1) count) (outerBound n count)
+      (by unfold outerBound; omega) rest n 0 (Nat.zero_add _)
+    have eq : rows (encode π) n u (count+1) = row (encode π) u 0 n ++ rows (encode π) n (u+1) count := by
+      simp [rows,List.range'_succ]
+    rw [eq]
+    exact bounded (followed t inside) (by unfold outerBound rowBound; rw [Nat.succ_mul]; omega)
+
+include ok in
+def first_in_time : StateTransition.EvalsToInTime (TM2.step M)
+    (cfg (link (.test true)) (cells adj π extra 0 0 []))
+    (output adj π link extra (improve n (matrixSymbols adj) (encode π))) (outerBound n n) := by
+  have h := outerRun M link ok adj π extra n 0 (Nat.zero_add _)
+  rw [rows_eq_candidates] at h
+  simpa only [select,improve,TournamentRankingEncoding.listCost_encode] using h
+
+theorem polynomial_bound (n : ℕ) :
+    outerBound n n = 13*n^6+4*n^5+20*n^4+18*n^3+20*n^2+10*n+6 := by
+  unfold outerBound rowBound innerStep rowEnd testBound cleanupBound bodyBound TournamentTM2RankingCost.timeBound
+  ring
+
+def machine : FinTM2 where
+  K := Stack
+  k₀ := 12
+  k₁ := 8
+  Γ _ := Symbol
+  Λ := Label
+  main := .test true
+  σ := Bool
+  initialState := false
+  m := code id
+
+def machine_first {n : ℕ} (adj : Fin n → Fin n → Bool) (π : Equiv.Perm (Fin n)) (extra : Fin 4 → List Symbol) :
+    StateTransition.EvalsToInTime machine.step
+      (cfg (Label.test true) (cells adj π extra 0 0 []))
+      (output adj π id extra (improve n (matrixSymbols adj) (encode π))) (outerBound n n) :=
+  first_in_time (code id) id (fun _ _ => rfl) adj π extra
+
+
+end TournamentTM2FirstBetter
+
+end
+
+-- Source module: TournamentTM2LocalSearch
+section
+
+namespace TournamentTM2LocalSearch
+
+open Computability Turing
+open TournamentTM2UnaryDouble (Command Symbol unary token jump)
+open TournamentTM2Arithmetic (AddPorts MulPorts cfg addStatement multiplyStatement)
+open TournamentTM2LocalCandidate (Stack followed bounded)
+open TournamentTM2Cleanup (clearStatement)
+open TournamentTM2UnaryRecordRead (record)
+open TournamentRankingEncoding (encode matrixSymbols)
+open TournamentTM2BoolScan (moveStatement)
+open OMA.S_opg_ptas_for_feedback_arc_set_in_tournaments (cost)
+
+abbrev ScoreLabel := TournamentTM2RankingCost.Label
+abbrev ScanLabel := TournamentTM2FirstBetter.Label
+
+set_option backward.isDefEq.respectTransparency false in
+inductive Label where
+  | copyN | copyNBack | multiply | mulAdd | mulBack | mulRestore | dropN
+  | score (l : ScoreLabel) | test | scan (l : ScanLabel)
+  | discardOld | install | installBack
+  | dropCandidate (restart : Bool) | dropThreshold (restart : Bool) | dropFuel | done
+  deriving DecidableEq, Fintype
+
+def copyNPorts : AddPorts Stack := ⟨4,17,2,by decide,by decide,by decide⟩
+def mulPorts : MulPorts Stack where
+  src := 4
+  dst := 16
+  tmp := 2
+  times := 17
+  saved := 7
+  sd := by decide
+  ts := by decide
+  td := by decide
+  separate := by decide
+  timesOutside := by decide
+  savedOutside := by decide
+
+def installPorts : AddPorts Stack := ⟨8,12,2,by decide,by decide,by decide⟩
+
+/-- Reuse the cost pass on the current ranking and its own threshold slots. -/
+def scorePorts : TournamentTM2PairCost.Stack 8 ≃ Stack :=
+  (TournamentTM2LocalCandidate.scorePorts.trans (Equiv.swap 8 12)).trans (Equiv.swap 11 13)
+
+def scoreLink (link : Label → Λ) : ScoreLabel → Λ
+  | .done => link .test
+  | l => link (.score l)
+
+def scanLink (link : Label → Λ) : ScanLabel → Λ
+  | .done true => link .discardOld
+  | .done false => link (.dropCandidate false)
+  | l => link (.scan l)
+
+def code (link : Label → Λ) : Label → Command Stack Λ
+  | .copyN => addStatement copyNPorts (link .copyN) (link .copyNBack)
+  | .copyNBack => moveStatement 2 4 (link .copyNBack) (link .multiply)
+  | .multiply => multiplyStatement mulPorts (link .mulAdd) (link .mulRestore)
+  | .mulAdd => addStatement mulPorts.toAddPorts (link .mulAdd) (link .mulBack)
+  | .mulBack => moveStatement 2 4 (link .mulBack) (link .multiply)
+  | .mulRestore => moveStatement 7 17 (link .mulRestore) (link .dropN)
+  | .dropN => clearStatement 17 (link .dropN) (link (.score .start))
+  | .score l => TournamentTM2Relabel.statement scorePorts (scoreLink link) (TournamentTM2RankingCost.program 8 l)
+  | .test => .pop 16 (fun _ w => w.isSome) (.branch id
+      (jump (link (.scan (.test true)))) (jump (link (.dropCandidate false))))
+  | .scan l => TournamentTM2FirstBetter.code (scanLink link) l
+  | .discardOld => clearStatement 12 (link .discardOld) (link .install)
+  | .install => TournamentTM2RecordCopy.forwardStmt installPorts (link .install) (link .installBack)
+  | .installBack => TournamentTM2RecordCopy.backStmt installPorts (link .installBack) (link (.dropCandidate true))
+  | .dropCandidate s => clearStatement 8 (link (.dropCandidate s)) (link (.dropThreshold s))
+  | .dropThreshold s => clearStatement 13 (link (.dropThreshold s))
+      (link (if s then .score .start else .dropFuel))
+  | .dropFuel => clearStatement 16 (link .dropFuel) (link .done)
+  | .done => .halt
+
+def Implements (M : Λ → Command Stack Λ) (link : Label → Λ) :=
+  ∀ l,l ≠ .done → M (link l) = code link l
+
+def extras (fuel saved : ℕ) (reserve : Fin 2 → List Symbol) : Fin 4 → List Symbol :=
+  ![unary fuel,unary saved,reserve 0,reserve 1]
+
+/-- Slot 12 holds the current record. Slots 16 and 17 hold the loop fuel and a
+temporary copy of n. The matrix, n, and the two caller words never change. -/
+def bank {n : ℕ} (adj : Fin n → Fin n → Bool) (ranks cand : List Symbol) (a fuel saved : ℕ)
+    (reserve : Fin 2 → List Symbol) : Stack → List Symbol :=
+  TournamentTM2LocalCandidate.bank n (TournamentInputLength.matrixWord adj) ranks cand a 0 0 0
+    (extras fuel saved reserve)
+
+def clearBank (M : Λ → Command Stack Λ) (p : Stack) (again after : Λ) (h : M again=clearStatement p again after)
+    (st : Stack → List Symbol) : StateTransition.EvalsToInTime (TM2.step M) (cfg again st)
+      (some (cfg after (Function.update st p []))) ((st p).length+1) :=
+  ⟨⟨_,TournamentTM2Cleanup.clear_bank_exact M p again after h st⟩,le_rfl⟩
+
+variable {Λ : Type} (M : Λ → Command Stack Λ) (link : Label → Λ) (ok : Implements M link)
+  {n : ℕ} (adj : Fin n → Fin n → Bool) (reserve : Fin 2 → List Symbol)
+
+private theorem setSaved (r c : List Symbol) (a fuel s s' : ℕ) :
+    Function.update (bank adj r c a fuel s reserve) 17 (unary s')=bank adj r c a fuel s' reserve := by
+  funext j
+  fin_cases j <;> rfl
+
+private theorem setFuel (r c : List Symbol) (a fuel f' s : ℕ) :
+    Function.update (bank adj r c a fuel s reserve) 16 (unary f')=bank adj r c a f' s reserve := by
+  funext j
+  fin_cases j <;> rfl
+
+private theorem setThreshold (r c : List Symbol) (a fuel s : ℕ) :
+    Function.update (bank adj r c a fuel s reserve) 13 []=bank adj r c 0 fuel s reserve := by
+  funext j
+  fin_cases j <;> rfl
+
+private theorem setCandidate (r c : List Symbol) (a fuel s : ℕ) :
+    Function.update (bank adj r c a fuel s reserve) 8 []=bank adj r [] a fuel s reserve := by
+  funext j
+  fin_cases j <;> rfl
+
+private theorem setCurrent (r c : List Symbol) (a fuel s : ℕ) :
+    Function.update (bank adj r c a fuel s reserve) 12 []=bank adj [] c a fuel s reserve := by
+  funext j
+  fin_cases j <;> rfl
+
+private theorem addFrame (r : List Symbol) (s : ℕ) :
+    copyNPorts.frame (bank adj r [] 0 0 0 reserve) (unary n) (unary s) []=bank adj r [] 0 0 s reserve := by
+  funext j
+  fin_cases j <;> rfl
+
+private theorem mulFrame (r : List Symbol) (fuel : ℕ) :
+    mulPorts.frame (bank adj r [] 0 0 n reserve) (unary n) (unary fuel) [] (unary n) [] =
+      bank adj r [] 0 fuel n reserve := by
+  funext j
+  fin_cases j <;> rfl
+
+private theorem installFrame (r c : List Symbol) (a f : ℕ) :
+    installPorts.frame (bank adj [] c a f 0 reserve) c r [] = bank adj r c a f 0 reserve := by
+  funext j
+  fin_cases j <;> rfl
+
+private def scoreExtra (f : ℕ) (reserve : Fin 2 → List Symbol) : Fin 12 → List Symbol :=
+  ![[],[],[],[],[],[],[],[],unary f,[],reserve 0,reserve 1]
+
+private theorem scoreBank (π : Equiv.Perm (Fin n)) (f a : ℕ) :
+    (TournamentTM2RankingCost.bank adj π [] (scoreExtra f reserve) 0 0 a) ∘ scorePorts.symm =
+      bank adj (record (encode π)) [] a f 0 reserve := by
+  funext j
+  fin_cases j <;> rfl
+
+include ok in
+private def scoreRun (π : Equiv.Perm (Fin n)) (f : ℕ) :
+    StateTransition.EvalsToInTime (TM2.step M) (cfg (link (.score .start)) (bank adj (record (encode π)) [] 0 f 0 reserve))
+      (some (cfg (link .test) (bank adj (record (encode π)) [] (cost adj π) f 0 reserve)))
+      (TournamentTM2RankingCost.timeBound n) := by
+  have good (l : ScoreLabel) (hl : l ≠ .done) : M (scoreLink link l) =
+      TournamentTM2Relabel.statement scorePorts (scoreLink link) (TournamentTM2RankingCost.program 8 l) := by
+    cases l <;> first | exact ok _ (by simp) | contradiction
+  simpa only [scoreBank,scoreLink,Nat.zero_add] using TournamentTM2RankingCost.caller_cost_in_time adj π []
+    (scoreExtra f reserve) scorePorts M (scoreLink link) good 0
+
+def setupBound (n : ℕ) := 2*n^2+7*n+5 + TournamentTM2RankingCost.timeBound n
+
+include ok in
+private def setupRun (π : Equiv.Perm (Fin n)) :
+    StateTransition.EvalsToInTime (TM2.step M) (cfg (link .copyN) (bank adj (record (encode π)) [] 0 0 0 reserve))
+      (some (cfg (link .test) (bank adj (record (encode π)) [] (cost adj π) (n*n) 0 reserve)))
+      (setupBound n) := by
+  let r := record (encode π)
+  have c := TournamentTM2Arithmetic.add_in_time M copyNPorts (link .copyN) (link .copyNBack) (link .multiply)
+    (ok .copyN (by decide)) (ok .copyNBack (by decide)) (bank adj r [] 0 0 0 reserve) n 0
+  simp only [Nat.zero_add,addFrame] at c
+  have mult := TournamentTM2Arithmetic.multiply_in_time M mulPorts (link .multiply) (link .mulAdd) (link .mulBack)
+    (link .mulRestore) (link .dropN) (ok .multiply (by decide)) (ok .mulAdd (by decide)) (ok .mulBack (by decide))
+    (ok .mulRestore (by decide)) (bank adj r [] 0 0 n reserve) n n 0
+  simp only [Nat.zero_add,mulFrame] at mult
+  have clr := clearBank M 17 (link .dropN) (link (.score .start)) (ok .dropN (by decide)) (bank adj r [] 0 (n*n) n reserve)
+  change StateTransition.EvalsToInTime _ _ (some (cfg _ (Function.update _ 17 (unary 0)))) ((unary n).length+1) at clr
+  rw [setSaved,show (unary n).length=n by simp [unary]] at clr
+  exact bounded (followed (followed (followed c mult) clr) (scoreRun M link ok adj reserve π (n*n)))
+    (by unfold setupBound; ring_nf; omega)
+
+def installBound (n : ℕ) := 5*n^2+5+TournamentTM2RankingCost.timeBound n
+
+include ok in
+def install_winner (old new : Equiv.Perm (Fin n)) (fuel : ℕ) :
+    StateTransition.EvalsToInTime (TM2.step M)
+      (cfg (link .discardOld) (bank adj (record (encode old)) (record (encode new)) (cost adj old) fuel 0 reserve))
+      (some (cfg (link .test) (bank adj (record (encode new)) [] (cost adj new) fuel 0 reserve))) (installBound n) := by
+  let o := record (encode old)
+  let w := record (encode new)
+  let a := cost adj old
+  have dropOld := clearBank M 12 (link .discardOld) (link .install) (ok .discardOld (by decide)) (bank adj o w a fuel 0 reserve)
+  change StateTransition.EvalsToInTime _ _ (some (cfg _ (Function.update _ 12 []))) (o.length+1) at dropOld
+  rw [setCurrent] at dropOld
+  have install := TournamentTM2RecordCopy.word_exact M installPorts (link .install) (link .installBack)
+    (link (.dropCandidate true)) (ok .install (by decide)) (ok .installBack (by decide))
+    (bank adj [] w a fuel 0 reserve) w []
+  simp only [List.append_nil,installFrame] at install
+  let ins : StateTransition.EvalsToInTime (TM2.step M) _ _ (2*w.length+2) := ⟨⟨_,install⟩,le_rfl⟩
+  have dropResult := clearBank M 8 (link (.dropCandidate true)) (link (.dropThreshold true))
+    (ok (.dropCandidate true) (by simp)) (bank adj w w a fuel 0 reserve)
+  change StateTransition.EvalsToInTime _ _ (some (cfg _ (Function.update _ 8 []))) (w.length+1) at dropResult
+  rw [setCandidate] at dropResult
+  have dropPrice := clearBank M 13 (link (.dropThreshold true)) (link (.score .start))
+    (ok (.dropThreshold true) (by simp)) (bank adj w [] a fuel 0 reserve)
+  change StateTransition.EvalsToInTime _ _ (some (cfg _ (Function.update _ 13 []))) ((unary a).length+1) at dropPrice
+  rw [setThreshold,show (unary a).length=a by simp [unary]] at dropPrice
+  have h₁ : o.length ≤ n^2 := TournamentUnaryRecordStorage.rank_length old
+  have h₂ : w.length ≤ n^2 := TournamentUnaryRecordStorage.rank_length new
+  have h₃ : a ≤ n^2 := by simpa only [pow_two] using TournamentLocal.cost_le_square adj old
+  exact bounded (followed (followed (followed (followed dropOld ins) dropResult) dropPrice)
+    (scoreRun M link ok adj reserve new fuel)) (by unfold installBound; omega)
+
+def cleanupBound (n : ℕ) := 3*n^2+3
+
+include ok in
+private def stopRun (π : Equiv.Perm (Fin n)) (fuel : ℕ) (hf : fuel ≤ n*n) (w : List Symbol) (hw : w.length≤n^2) :
+    StateTransition.EvalsToInTime (TM2.step M)
+      (cfg (link (.dropCandidate false)) (bank adj (record (encode π)) w (cost adj π) fuel 0 reserve))
+      (some (cfg (link .done) (bank adj (record (encode π)) [] 0 0 0 reserve))) (cleanupBound n) := by
+  let r := record (encode π)
+  let a := cost adj π
+  have cw := clearBank M 8 (link (.dropCandidate false)) (link (.dropThreshold false))
+    (ok (.dropCandidate false) (by simp)) (bank adj r w a fuel 0 reserve)
+  change StateTransition.EvalsToInTime _ _ (some (cfg _ (Function.update _ 8 []))) (w.length+1) at cw
+  rw [setCandidate] at cw
+  have ca := clearBank M 13 (link (.dropThreshold false)) (link .dropFuel)
+    (ok (.dropThreshold false) (by simp)) (bank adj r [] a fuel 0 reserve)
+  change StateTransition.EvalsToInTime _ _ (some (cfg _ (Function.update _ 13 []))) ((unary a).length+1) at ca
+  rw [setThreshold,show (unary a).length=a by simp [unary]] at ca
+  have cf := clearBank M 16 (link .dropFuel) (link .done) (ok .dropFuel (by decide)) (bank adj r [] 0 fuel 0 reserve)
+  change StateTransition.EvalsToInTime _ _ (some (cfg _ (Function.update _ 16 (unary 0)))) ((unary fuel).length+1) at cf
+  rw [setFuel,show (unary fuel).length=fuel by simp [unary]] at cf
+  have ha : a ≤ n*n := TournamentLocal.cost_le_square adj π
+  exact bounded (followed (followed cw ca) cf) (by unfold cleanupBound; rw [pow_two] at hw ⊢; omega)
+
+include ok in
+private theorem testStep (π : Equiv.Perm (Fin n)) (f : ℕ) :
+    (TournamentTimedTransfer.next (TM2.step M))^[1] (some (cfg (link .test) (bank adj (record (encode π)) [] (cost adj π) f 0 reserve))) =
+      some (cfg (link (if f=0 then .dropCandidate false else .scan (.test true)))
+        (bank adj (record (encode π)) [] (cost adj π) (f-1) 0 reserve)) := by
+  change TM2.step M (cfg (link .test) (bank adj (record (encode π)) [] (cost adj π) f 0 reserve)) = _
+  rw [show TM2.step M (cfg (link .test) (bank adj (record (encode π)) [] (cost adj π) f 0 reserve)) =
+    some (TM2.stepAux (M (link .test)) false (bank adj (record (encode π)) [] (cost adj π) f 0 reserve)) from rfl,
+    ok .test (by decide)]
+  cases f with
+  | zero =>
+    change some (cfg (link (.dropCandidate false)) (Function.update _ 16 (unary 0))) = _
+    rw [setFuel]
+    rfl
+  | succ f =>
+    change some (cfg (link (.scan (.test true))) (Function.update _ 16 (unary f))) = _
+    rw [setFuel]
+    simp
+
+private theorem improve_eq (π : Equiv.Perm (Fin n)) :
+    TournamentListLocalSearch.improve n (matrixSymbols adj) (encode π) =
+      (TournamentLocal.improve (cost adj) π).map encode := by
+  simpa only [TournamentRankingEncoding.arcAt_matrix] using
+    TournamentListLocalSearch.improve_encode n (matrixSymbols adj) π
+
+include ok in
+private def scanRun (π : Equiv.Perm (Fin n)) (fuel : ℕ) :
+    StateTransition.EvalsToInTime (TM2.step M)
+      (cfg (link (.scan (.test true))) (bank adj (record (encode π)) [] (cost adj π) fuel 0 reserve))
+      (match TournamentLocal.improve (cost adj) π with
+       | none => some (cfg (link (.dropCandidate false)) (bank adj (record (encode π)) (record (encode π)) (cost adj π) fuel 0 reserve))
+       | some σ => some (cfg (link .discardOld) (bank adj (record (encode π)) (record (encode σ)) (cost adj π) fuel 0 reserve)))
+      (TournamentTM2FirstBetter.outerBound n n) := by
+  have good : TournamentTM2FirstBetter.Implements M (scanLink link) := by
+    intro l hl
+    cases l <;> first | exact ok _ (by simp) | exact (hl _ rfl).elim
+  have res := TournamentTM2FirstBetter.first_in_time M (scanLink link) good adj π (extras fuel 0 reserve)
+  rw [improve_eq] at res
+  cases h : TournamentLocal.improve (cost adj) π <;>
+    simpa [h, TournamentTM2FirstBetter.output, TournamentTM2FirstBetter.cells, bank, scanLink] using res
+
+def roundBound (n : ℕ) := 1+TournamentTM2FirstBetter.outerBound n n+installBound n
+def fuelBound (n fuel : ℕ) := fuel*roundBound n + (1+cleanupBound n)
+
+include ok in
+def search_in_time (π : Equiv.Perm (Fin n)) (fuel : ℕ) (hf : fuel ≤ n*n) :
+    StateTransition.EvalsToInTime (TM2.step M)
+      (cfg (link .test) (bank adj (record (encode π)) [] (cost adj π) fuel 0 reserve))
+      (some (cfg (link .done) (bank adj (record (encode (TournamentLocal.search (cost adj) fuel π))) [] 0 0 0 reserve)))
+      (fuelBound n fuel) := by
+  induction fuel generalizing π with
+  | zero =>
+    have h := testStep M link ok adj reserve π 0
+    simp only [Nat.zero_sub] at h
+    let t : StateTransition.EvalsToInTime (TM2.step M) _ _ 1 := ⟨⟨1,h⟩,le_rfl⟩
+    exact bounded (followed t (stopRun M link ok adj reserve π 0 hf [] (Nat.zero_le _))) (by simp [fuelBound])
+  | succ f ih =>
+    have rem : f≤n*n := by omega
+    have h := testStep M link ok adj reserve π (f+1)
+    simp only [Nat.succ_ne_zero, if_false, Nat.add_sub_cancel] at h
+    let t : StateTransition.EvalsToInTime (TM2.step M) _ _ 1 := ⟨⟨1,h⟩,le_rfl⟩
+    have scan := scanRun M link ok adj reserve π f
+    cases win : TournamentLocal.improve (cost adj) π with
+    | none =>
+      rw [win] at scan
+      simp only [TournamentLocal.search,win]
+      exact bounded (followed (followed t scan)
+        (stopRun M link ok adj reserve π f rem _ (TournamentUnaryRecordStorage.rank_length π)))
+        (by unfold fuelBound roundBound; rw [Nat.succ_mul]; omega)
+    | some σ =>
+      rw [win] at scan
+      simp only [TournamentLocal.search,win]
+      exact bounded (followed (followed (followed t scan) (install_winner M link ok adj reserve π σ f)) (ih σ rem))
+        (by unfold fuelBound roundBound; rw [Nat.succ_mul]; omega)
+
+def budget (n : ℕ) := setupBound n + fuelBound n (n*n)
+
+theorem budget_formula (n : ℕ) :
+    budget n = 13*n^8+4*n^7+33*n^6+22*n^5+43*n^4+20*n^3+25*n^2+13*n+12 := by
+  unfold budget setupBound fuelBound roundBound installBound cleanupBound TournamentTM2RankingCost.timeBound
+  rw [TournamentTM2FirstBetter.polynomial_bound]
+  ring
+
+theorem budget_in_word {n N : ℕ} (h : n^2 ≤ N) : budget n ≤ 185*(N+1)^4 := by
+  have monomial (k : ℕ) (hk : k≤8) : n^k ≤ (N+1)^4 := by
+    by_cases hn : n=0
+    · subst n
+      cases k with
+      | zero => simpa only [pow_zero] using (Nat.one_le_iff_ne_zero.mpr (pow_ne_zero 4 (Nat.succ_ne_zero N)))
+      | succ k => simp
+    calc
+      n^k ≤ n^8 := Nat.pow_le_pow_right (Nat.pos_of_ne_zero hn) hk
+      _ = (n^2)^4 := by ring
+      _ ≤ (N+1)^4 := Nat.pow_le_pow_left (by omega) _
+  have h₀ := monomial 0 (by decide)
+  have h₁ := monomial 1 (by decide)
+  have h₂ := monomial 2 (by decide)
+  have h₃ := monomial 3 (by decide)
+  have h₄ := monomial 4 (by decide)
+  have h₅ := monomial 5 (by decide)
+  have h₆ := monomial 6 (by decide)
+  have h₇ := monomial 7 (by decide)
+  have h₈ := monomial 8 le_rfl
+  rw [pow_zero] at h₀
+  rw [pow_one] at h₁
+  rw [budget_formula]
+  omega
+
+include ok in
+def controller (π : Equiv.Perm (Fin n)) :
+    StateTransition.EvalsToInTime (TM2.step M) (cfg (link .copyN) (bank adj (record (encode π)) [] 0 0 0 reserve))
+      (some (cfg (link .done) (bank adj (record (encode (TournamentLocal.search (cost adj) (n*n) π))) [] 0 0 0 reserve)))
+      (budget n) :=
+  followed (setupRun M link ok adj reserve π) (search_in_time M link ok adj reserve π (n*n) le_rfl)
+
+theorem search_valid (ranks : List ℕ) (valid : ranks.Perm (List.range n)) (fuel : ℕ) :
+    (TournamentListLocalSearch.search n (matrixSymbols adj) fuel ranks).Perm (List.range n) := by
+  let π := TournamentRankingEncoding.ofPermRange ranks valid
+  have eq : encode π = ranks := TournamentRankingEncoding.encode_ofPermRange ranks valid
+  have run := TournamentListLocalSearch.search_encode n (matrixSymbols adj) fuel π
+  simp only [eq,TournamentRankingEncoding.arcAt_matrix] at run
+  rw [run]
+  exact TournamentRankingEncoding.encode_perm_range _
+
+include ok in
+def from_borda : StateTransition.EvalsToInTime (TM2.step M)
+    (cfg (link .copyN) (bank adj (record (TournamentListLocalSearch.borda n (matrixSymbols adj))) [] 0 0 0 reserve))
+    (some (cfg (link .done) (bank adj (record (TournamentListLocalSearch.algorithm n (matrixSymbols adj))) [] 0 0 0 reserve))) (budget n) := by
+  let π := TournamentLocal.rankBy (TournamentLocal.indegree adj)
+  have init : TournamentListLocalSearch.borda n (matrixSymbols adj) = encode π := by
+    rw [TournamentListLocalSearch.borda_encode]
+    simp only [TournamentRankingEncoding.arcAt_matrix]
+    rfl
+  have sim := TournamentListLocalSearch.search_encode n (matrixSymbols adj) (n*n) π
+  simp only [TournamentRankingEncoding.arcAt_matrix] at sim
+  rw [TournamentListLocalSearch.algorithm,init,sim]
+  exact controller M link ok adj reserve π
+
+def machine : FinTM2 where
+  K := Stack
+  k₀ := 12
+  k₁ := 12
+  Γ _ := Symbol
+  Λ := Label
+  main := .copyN
+  σ := Bool
+  initialState := false
+  m := code id
+
+def machine_localAnswer {n : ℕ} (adj : Fin n → Fin n → Bool) (reserve : Fin 2 → List Symbol) :
+    StateTransition.EvalsToInTime machine.step
+      (cfg Label.copyN (bank adj (record (TournamentListLocalSearch.borda n (matrixSymbols adj))) [] 0 0 0 reserve))
+      (some (cfg Label.done (bank adj (record (TournamentLocal.localAnswer ⟨n,adj⟩)) [] 0 0 0 reserve))) (budget n) := by
+  rw [← TournamentListLocalSearch.algorithm_matrix adj]
+  exact from_borda (code id) id (fun _ _ => rfl) adj reserve
+
+
+end TournamentTM2LocalSearch
+
+end
+
+-- Source module: TournamentTM2ParsedLocalSearch
+section
+
+namespace TournamentTM2ParsedLocalSearch
+
+open Computability Turing
+open TournamentTM2UnaryDouble (Symbol Command unary)
+open TournamentTM2Arithmetic (cfg)
+open TournamentTM2Embedding (frame liftStmt liftCfg terminal_run_lift)
+open TournamentTM2UnaryRecordRead (record)
+open TournamentInputLength (matrixWord word)
+open TournamentNaturalAdditiveAlgorithm (denseNumerator denseDenominator)
+open TournamentAccuracyNatural (bucketCount sampleScale)
+
+abbrev Stack := TournamentTM2ParsedDenseBorda.Stack ⊕ Fin 4
+abbrev Label := TournamentTM2ParsedDenseBorda.Label ⊕ TournamentTM2LocalSearch.Label
+abbrev done : Label := .inr .done
+abbrev rankingStack : Stack := .inl TournamentTM2ParsedDenseBorda.rankingStack
+abbrev degreeStack : Stack := .inl TournamentTM2ParsedDenseBorda.degreeStack
+abbrev header (p : TournamentTM2NumericHeader.Stack) : Stack := .inl (.inl (.inl p))
+abbrev acc (i : Fin 6) : Stack := .inl (.inl (.inr i))
+abbrev borda (i : Fin 9) : Stack := .inl (.inr i)
+abbrev matrixStack : Stack := header TournamentTM2NumericHeader.inputStack
+
+def parsePC (pc : TournamentTM2ParsedDenseBorda.Label) : Label :=
+  if pc=TournamentTM2ParsedDenseBorda.done then .inr .copyN else .inl pc
+
+/-- The matrix, n, and current ranking remain in their parser/Borda banks.
+The two preserved slots of the search retain k and t. Five additional
+read-only slots retain the four precision words and the degree record. -/
+def localPort : (Fin 20 ⊕ Fin 5) → Stack
+  | .inl i => ![borda 0, matrixStack, borda 1, header TournamentTM2NumericHeader.digitsStack,
+      header none, borda 2, borda 3, borda 4, borda 5, .inr 0, .inr 1, borda 8, rankingStack,
+      .inr 2, .inr 3, header (some none), acc 2, acc 5, acc 3, acc 4] i
+  | .inr i => ![header TournamentTM2NumericHeader.numeratorStack, header TournamentTM2NumericHeader.denominatorStack,
+      acc 0, acc 1, degreeStack] i
+
+def localInverse : Stack → (Fin 20 ⊕ Fin 5)
+  | .inl (.inl (.inl none)) => .inl 4
+  | .inl (.inl (.inl (some none))) => .inl 15
+  | .inl (.inl (.inl (some (some i)))) => ![.inl 1, .inl 3, .inr 0, .inr 1] i
+  | .inl (.inl (.inr i)) => ![.inr 2, .inr 3, .inl 16, .inl 18, .inl 19, .inl 17] i
+  | .inl (.inr i) => ![.inl 0, .inl 2, .inl 5, .inl 6, .inl 7, .inl 8, .inr 4, .inl 12, .inl 11] i
+  | .inr i => ![.inl 9, .inl 10, .inl 13, .inl 14] i
+
+def localPorts : (Fin 20 ⊕ Fin 5) ≃ Stack :=
+  ⟨localPort,localInverse,by decide,by decide⟩
+
+def wider (pc : TournamentTM2LocalSearch.Label) : Command (Fin 20 ⊕ Fin 5) TournamentTM2LocalSearch.Label :=
+  liftStmt id (TournamentTM2LocalSearch.code id pc)
+
+def program : Label → Command Stack Label
+  | .inl pc => liftStmt parsePC (TournamentTM2ParsedDenseBorda.program pc)
+  | .inr pc => TournamentTM2Relabel.statement localPorts Sum.inr (wider pc)
+
+def machine : FinTM2 where
+  K := Stack
+  k₀ := matrixStack
+  k₁ := rankingStack
+  Γ _ := Symbol
+  Λ := Label
+  main := .inl TournamentTM2ParsedDenseBorda.machine.main
+  σ := Bool
+  initialState := false
+  m := program
+
+def bank (tail : List Symbol) (n a b x y k t : ℕ) (degrees ranks : List Symbol) : Stack → List Symbol :=
+  frame (TournamentTM2ParsedDenseBorda.bank tail n a b x y k t degrees ranks) (fun _ : Fin 4 => [])
+
+private def preserved (a b x y : ℕ) (d : List Symbol) : Fin 5 → List Symbol :=
+  ![unary a,unary b,unary x,unary y,d]
+
+private theorem localBank {n : ℕ} (adj : Fin n → Fin n → Bool) (a b x y k t : ℕ) (d r : List Symbol) :
+    frame (TournamentTM2LocalSearch.bank adj r [] 0 0 0 ![unary k,unary t]) (preserved a b x y d)
+      ∘ localPorts.symm = bank (matrixWord adj) n a b x y k t d r := by
+  funext p
+  rcases p with ((h | i) | j) | e
+  · rcases h with _ | (_ | i)
+    · rfl
+    · rfl
+    · fin_cases i <;> rfl
+  · fin_cases i <;> rfl
+  · fin_cases j <;> rfl
+  · fin_cases e <;> rfl
+
+private theorem initial_lift (w : List Symbol) :
+    initList machine w = liftCfg parsePC (fun _ : Fin 4 => []) (initList TournamentTM2ParsedDenseBorda.machine w) := by
+  unfold initList liftCfg
+  congr 1
+  funext p
+  rcases p with ((h | i) | j) | e
+  · rcases h with _ | (_ | i)
+    · rfl
+    · rfl
+    · fin_cases i <;> rfl
+  · rfl
+  · rfl
+  · rfl
+
+def result (a b : ℕ) {n : ℕ} (adj : Fin n → Fin n → Bool) : machine.Cfg :=
+  let x := denseNumerator a
+  let y := denseDenominator b
+  cfg done (bank (matrixWord adj) n a b x y (bucketCount x y) (sampleScale x y)
+    (record (TournamentTM2DegreeRecord.degrees adj)) (record (TournamentLocal.localAnswer ⟨n,adj⟩)))
+
+private def local_run {n : ℕ} (adj : Fin n → Fin n → Bool) (a b x y k t : ℕ) (d : List Symbol) :
+    StateTransition.EvalsToInTime machine.step
+      (cfg (Sum.inr .copyN : Label) (bank (matrixWord adj) n a b x y k t d
+        (record (TournamentListLocalSearch.borda n (matrixWord adj)))))
+      (some (cfg done (bank (matrixWord adj) n a b x y k t d (record (TournamentLocal.localAnswer ⟨n,adj⟩)))))
+      (TournamentTM2LocalSearch.budget n) := by
+  let reserve : Fin 2 → List Symbol := ![unary k,unary t]
+  let pad := preserved a b x y d
+  have inner := terminal_run_lift id pad (TournamentTM2LocalSearch.code id) wider .done rfl (fun _ _ => rfl)
+    _ _ rfl (TournamentTM2LocalSearch.machine_localAnswer adj reserve)
+  have h := TournamentTM2Relabel.terminal_run localPorts Sum.inr wider program .done rfl (fun _ _ => rfl)
+    _ _ rfl inner
+  change StateTransition.EvalsToInTime machine.step (cfg (Sum.inr .copyN : Label)
+    ((frame (TournamentTM2LocalSearch.bank adj (record (TournamentListLocalSearch.borda n (matrixWord adj))) [] 0 0 0 reserve) pad)
+      ∘ localPorts.symm)) (some (cfg done ((frame (TournamentTM2LocalSearch.bank adj
+        (record (TournamentLocal.localAnswer ⟨n,adj⟩)) [] 0 0 0 reserve) pad) ∘ localPorts.symm))) _ at h
+  rw [← localBank adj a b x y k t d (record (TournamentListLocalSearch.borda n (matrixWord adj))),
+    ← localBank adj a b x y k t d (record (TournamentLocal.localAnswer ⟨n,adj⟩))]
+  exact h
+
+def rawBudget (a b : ℕ) {n : ℕ} (adj : Fin n → Fin n → Bool) :=
+  (8*(word a b adj).length+4*(a+b)+TournamentTM2ParsedDenseAccuracy.parameterTime a b+
+    TournamentTM2Borda.bound n) + TournamentTM2LocalSearch.budget n
+
+/-- The Borda return enters the local-search fuel initializer without an
+additional machine step. Both executions use the same combined program. -/
+noncomputable def run_in_time (a b : ℕ) {n : ℕ} (adj : Fin n → Fin n → Bool) :
+    StateTransition.EvalsToInTime machine.step (initList machine (word a b adj))
+      (some (result a b adj)) (rawBudget a b adj) := by
+  have good (l : TournamentTM2ParsedDenseBorda.Label) (hl : l ≠ TournamentTM2ParsedDenseBorda.done) :
+      program (parsePC l) = liftStmt parsePC (TournamentTM2ParsedDenseBorda.program l) := by
+    simp [parsePC,hl,program]
+  have pre := terminal_run_lift parsePC (fun _ : Fin 4 => []) TournamentTM2ParsedDenseBorda.program program
+    TournamentTM2ParsedDenseBorda.done rfl good _ _ rfl (TournamentTM2ParsedDenseBorda.run_in_time a b adj)
+  rw [initial_lift]
+  let x := denseNumerator a
+  let y := denseDenominator b
+  let k := bucketCount x y
+  let t := sampleScale x y
+  let d := record (TournamentTM2DegreeRecord.degrees adj)
+  change StateTransition.EvalsToInTime machine.step (liftCfg parsePC (fun _ : Fin 4 => [])
+    (initList TournamentTM2ParsedDenseBorda.machine (word a b adj)))
+    (some (cfg (Sum.inr .copyN : Label) (bank (matrixWord adj) n a b x y k t d
+      (record (TournamentListLocalSearch.borda n (matrixWord adj)))))) _ at pre
+  exact TournamentTM2LocalCandidate.followed pre (local_run adj a b x y k t d)
+
+noncomputable def polynomial (a b : ℕ) : Polynomial ℕ :=
+  TournamentTM2ParsedDenseBorda.polynomial a b + Polynomial.C 185*(Polynomial.X+1)^4
+
+theorem budget_le (a b : ℕ) {n : ℕ} (adj : Fin n → Fin n → Bool) :
+    rawBudget a b adj ≤ (polynomial a b).eval (word a b adj).length := by
+  have old := TournamentTM2ParsedDenseBorda.budget_le a b adj
+  have new := TournamentTM2LocalSearch.budget_in_word (TournamentInputLength.matrix_size_le_word a b adj)
+  simpa only [rawBudget,polynomial,Polynomial.eval_add,Polynomial.eval_mul,Polynomial.eval_pow,
+    Polynomial.eval_C,Polynomial.eval_X,Polynomial.eval_one] using Nat.add_le_add old new
+
+open OMA.S_opg_ptas_for_feedback_arc_set_in_tournaments in
+theorem original_in_polynomial (ε : Tolerance) (input : Input) :
+    Nonempty (StateTransition.EvalsToInTime machine.step (initList machine (encodeInput ε input))
+      (some (result ε.val.num.natAbs ε.val.den input.2)) ((polynomial ε.val.num.natAbs ε.val.den).eval
+        (encodeInput ε input).length)) := by
+  let r := run_in_time ε.val.num.natAbs ε.val.den input.2
+  exact ⟨{ r with steps_le_m := r.steps_le_m.trans (budget_le _ _ input.2) }⟩
+
+open OMA.S_opg_ptas_for_feedback_arc_set_in_tournaments in
+theorem original_outputs (ε : Tolerance) (input : Input) :
+    let c := result ε.val.num.natAbs ε.val.den input.2
+    let δ := TournamentIntervalDPApproximation.precision ε
+    c.stk matrixStack = matrixWord input.2 ∧ c.stk (header none) = unary input.1 ∧
+    c.stk (header TournamentTM2NumericHeader.numeratorStack) = unary ε.val.num.natAbs ∧
+    c.stk (header TournamentTM2NumericHeader.denominatorStack) = unary ε.val.den ∧
+    c.stk (acc 0) = unary (denseNumerator ε.val.num.natAbs) ∧
+    c.stk (acc 1) = unary (denseDenominator ε.val.den) ∧
+    c.stk (acc 3) = unary (TournamentAccuracyParameters.buckets δ) ∧
+    c.stk (acc 4) = unary (TournamentAccuracyParameters.scale δ) ∧
+    c.stk degreeStack = record (TournamentTM2DegreeRecord.degrees input.2) ∧
+    c.stk rankingStack = record (TournamentLocal.localAnswer input) := by
+  obtain ⟨hk,ht⟩ := TournamentTM2ParsedDenseAccuracy.original_parameters ε
+  exact ⟨rfl,rfl,rfl,rfl,rfl,rfl,congrArg unary hk,congrArg unary ht,rfl,rfl⟩
+
+open OMA.S_opg_ptas_for_feedback_arc_set_in_tournaments in
+theorem local_optimal (ε : Tolerance) (input : Input) :
+    let π := TournamentLocal.localRank input
+    (result ε.val.num.natAbs ε.val.den input.2).stk rankingStack = record (TournamentRankingEncoding.encode π) ∧
+    ∀ (u : Fin input.1) (σ : Equiv.Perm (Fin input.1)), TournamentLocal.SameOtherOrder π σ u →
+      cost input.2 π ≤ cost input.2 σ := by
+  refine ⟨rfl,?_⟩
+  exact (TournamentLocal.search_spec (cost input.2) (input.1*input.1)
+    (TournamentLocal.rankBy (TournamentLocal.indegree input.2)) (TournamentLocal.cost_le_square _ _)).2
+
+open OMA.S_opg_ptas_for_feedback_arc_set_in_tournaments in
+theorem tournament_factor_five (ε : Tolerance) (input : Input) (ht : IsTournament input) :
+    let π := TournamentLocal.localRank input
+    (result ε.val.num.natAbs ε.val.den input.2).stk rankingStack = record (TournamentRankingEncoding.encode π) ∧
+    ∀ σ : Equiv.Perm (Fin input.1), cost input.2 π ≤ 5*cost input.2 σ := by
+  refine ⟨rfl,?_⟩
+  intro σ
+  have h := TournamentListLocalSearch.cost_le_five input.2 ht (TournamentRankingEncoding.encode σ)
+    (TournamentRankingEncoding.encode_perm_range σ)
+  rw [TournamentListLocalSearch.algorithm_matrix] at h
+  change TournamentRankingEncoding.listCost input.1 (TournamentRankingEncoding.matrixSymbols input.2)
+    (TournamentRankingEncoding.encode (TournamentLocal.localRank input)) ≤ _ at h
+  simpa only [TournamentRankingEncoding.listCost_encode] using h
+
+
+end TournamentTM2ParsedLocalSearch
+
+end
+
+-- Source module: TournamentTM2RankJoin
+section
+
+namespace TournamentTM2RankJoin
+
+open Computability Turing
+open TournamentTM2UnaryDouble (Symbol Command jump token unary)
+open TournamentTM2Arithmetic (AddPorts cfg)
+open TournamentTM2RecordCopy (popCase forwardStmt backStmt word_exact)
+open TournamentTimedTransfer (next)
+open TournamentTM2UnaryRecordRead (record field)
+open TournamentIntervalDP (Rank join)
+open TournamentRankingEncoding (encode)
+
+set_option backward.isDefEq.respectTransparency false in
+inductive Slot where | left | right | offset | out | rev | tmp deriving DecidableEq, Fintype
+
+set_option backward.isDefEq.respectTransparency false in
+inductive Stage where | reverse | emit | shift | shiftBack | left | leftBack | done deriving DecidableEq, Fintype
+
+abbrev Stack (m : ℕ) := Slot ⊕ Fin m
+
+def copyPorts (m : ℕ) (off : Bool) : AddPorts (Stack m) where
+  src := .inl (if off then .offset else .left)
+  dst := .inl .out
+  tmp := .inl .tmp
+  sd := by cases off <;> simp
+  ts := by cases off <;> simp
+  td := by simp
+
+def resume (z : Symbol) : Stage := if z = .comma then .shift else .emit
+
+/-- Reverse the right record, then restore it symbol by symbol. Every comma
+starts a copy of the offset onto the output. The left record is copied last. -/
+def program (m : ℕ) : Stage → Command (Stack m) Stage
+  | .reverse => popCase (.inl .right) (jump .emit) fun z => .push (.inl .rev) (fun _ => z) (jump .reverse)
+  | .emit => popCase (.inl .rev) (jump .left) fun z =>
+      .push (.inl .right) (fun _ => z) (.push (.inl .out) (fun _ => z) (jump (resume z)))
+  | .shift => forwardStmt (copyPorts m true) .shift .shiftBack
+  | .shiftBack => backStmt (copyPorts m true) .shiftBack .emit
+  | .left => forwardStmt (copyPorts m false) .left .leftBack
+  | .leftBack => backStmt (copyPorts m false) .leftBack .done
+  | .done => .halt
+
+def machine (m : ℕ) : FinTM2 where
+  K := Stack m
+  k₀ := .inl .right
+  k₁ := .inl .out
+  Γ _ := Symbol
+  Λ := Stage
+  main := .reverse
+  σ := Bool
+  initialState := false
+  m := program m
+
+/-- The six functional ports and all arbitrary external words. -/
+def bank {m : ℕ} (l r s o v t : List Symbol) (base : Fin m → List Symbol) : Stack m → List Symbol
+  | .inl .left => l | .inl .right => r | .inl .offset => s
+  | .inl .out => o | .inl .rev => v | .inl .tmp => t | .inr i => base i
+
+@[simp] private theorem get_right {m} (l r s o v t) (base : Fin m → List Symbol) : bank l r s o v t base (.inl .right) = r := rfl
+@[simp] private theorem set_right {m} (l r s o v t) (base : Fin m → List Symbol) (z : List Symbol) :
+    Function.update (bank l r s o v t base) (.inl .right) z = bank l z s o v t base := by
+  funext p
+  rcases p with p | p
+  · cases p <;> rfl
+  · rfl
+
+@[simp] private theorem get_out {m} (l r s o v t) (base : Fin m → List Symbol) : bank l r s o v t base (.inl .out) = o := rfl
+@[simp] private theorem set_out {m} (l r s o v t) (base : Fin m → List Symbol) (z : List Symbol) :
+    Function.update (bank l r s o v t base) (.inl .out) z = bank l r s z v t base := by
+  funext p
+  rcases p with p | p
+  · cases p <;> rfl
+  · rfl
+
+@[simp] private theorem get_rev {m} (l r s o v t) (base : Fin m → List Symbol) : bank l r s o v t base (.inl .rev) = v := rfl
+@[simp] private theorem set_rev {m} (l r s o v t) (base : Fin m → List Symbol) (z : List Symbol) :
+    Function.update (bank l r s o v t base) (.inl .rev) z = bank l r s o z t base := by
+  funext p
+  rcases p with p | p
+  · cases p <;> rfl
+  · rfl
+
+private abbrev q {m} (pc : Stage) (l r s o v t : List Symbol) (base : Fin m → List Symbol) :=
+  some (cfg pc (bank l r s o v t base))
+
+private theorem seq {X : Type*} {f : X → X} {a b c : X} {i j : ℕ}
+    (h : f^[i] a = b) (k : f^[j] b = c) : f^[i+j] a = c := by
+  rw [Nat.add_comm i j, Function.iterate_add_apply, h, k]
+
+private theorem reverse_head {m} (z : Symbol) (l r s o v : List Symbol) (base : Fin m → List Symbol) :
+    next (TM2.step (program m)) (q .reverse l (z::r) s o v [] base) = q .reverse l r s o (z::v) [] base := by
+  cases z with
+  | bit b => cases b <;> simp [q, next, cfg, TM2.step, program, TM2.stepAux, popCase, jump]
+  | _ => simp [q, next, cfg, TM2.step, program, TM2.stepAux, popCase, jump]
+
+private theorem reverse_all {m} (l r s o v : List Symbol) (base : Fin m → List Symbol) :
+    (next (TM2.step (program m)))^[r.length+1] (q .reverse l r s o v [] base) =
+      q .emit l [] s o (r.reverse ++ v) [] base := by
+  induction r generalizing v with
+  | nil => simp [q, next, cfg, TM2.step, program, TM2.stepAux, popCase, jump]
+  | cons z zs ih =>
+    rw [List.length_cons, Function.iterate_succ_apply, reverse_head, ih]
+    simp
+
+private theorem emit_head {m} (z : Symbol) (l r s o v : List Symbol) (base : Fin m → List Symbol) :
+    next (TM2.step (program m)) (q .emit l r s o (z::v) [] base) =
+      q (resume z) l (z::r) s (z::o) v [] base := by
+  cases z with
+  | bit b => cases b <;> simp [q, next, cfg, TM2.step, program, TM2.stepAux, popCase, jump]
+  | _ => simp [q, next, cfg, TM2.step, program, TM2.stepAux, popCase, jump]
+
+private theorem offset_frame {m} (l r s o v t rootS rootO : List Symbol) (base : Fin m → List Symbol) :
+    (copyPorts m true).frame (bank l r rootS rootO v [] base) s o t = bank l r s o v t base := by
+  funext p
+  rcases p with p | p
+  · cases p <;> rfl
+  · rfl
+
+private theorem left_frame {m} (l r s o t rootL rootO : List Symbol) (base : Fin m → List Symbol) :
+    (copyPorts m false).frame (bank rootL r s rootO [] [] base) l o t = bank l r s o [] t base := by
+  funext p
+  rcases p with p | p
+  · cases p <;> rfl
+  · rfl
+
+private theorem copy_offset {m} (l r s o v : List Symbol) (base : Fin m → List Symbol) :
+    (next (TM2.step (program m)))^[2*s.length+2] (q .shift l r s o v [] base) =
+      q .emit l r s (s++o) v [] base := by
+  have h := word_exact (program m) (copyPorts m true) .shift .shiftBack .emit rfl rfl
+    (bank l r s o v [] base) s o
+  simpa only [offset_frame] using h
+
+private def expand (k : ℕ) (z : Symbol) := if z = .comma then unary k ++ [.comma] else [z]
+private def extra (k : ℕ) (z : Symbol) := if z = .comma then 2*k+2 else 0
+
+private theorem visit {m} (k : ℕ) (z : Symbol) (l r o v : List Symbol) (base : Fin m → List Symbol) :
+    (next (TM2.step (program m)))^[1+extra k z] (q .emit l r (unary k) o (z::v) [] base) =
+      q .emit l (z::r) (unary k) (expand k z ++ o) v [] base := by
+  by_cases hz : z = .comma
+  · subst z
+    rw [show 1+extra k .comma = (2*k+2)+1 by simp [extra]; omega, Function.iterate_succ_apply, emit_head]
+    simpa [expand, unary, resume, List.append_assoc] using copy_offset l (.comma::r) (unary k) (.comma::o) v base
+  · simpa [extra, expand, resume, hz] using emit_head z l r (unary k) o v base
+
+private def emitTime (k : ℕ) (w : List Symbol) := w.length+(2*k+2)*w.count .comma+1
+
+private theorem emit_all {m} (k : ℕ) (l v r o : List Symbol) (base : Fin m → List Symbol) :
+    (next (TM2.step (program m)))^[emitTime k v] (q .emit l r (unary k) o v [] base) =
+      q .left l (v.reverse ++ r) (unary k) (v.reverse.flatMap (expand k) ++ o) [] [] base := by
+  induction v generalizing r o with
+  | nil => simp [emitTime, q, next, cfg, TM2.step, program, TM2.stepAux, popCase, jump]
+  | cons z zs ih =>
+    have ht : emitTime k (z::zs) = (1+extra k z)+emitTime k zs := by
+      by_cases hz : z = .comma
+      · subst z; simp [emitTime, extra, Nat.mul_add]; omega
+      · simp [emitTime, extra, hz]; omega
+    rw [ht]
+    simpa only [List.reverse_cons, List.flatMap_append, List.flatMap_singleton, List.append_assoc,
+      List.singleton_append] using seq (visit k z l r o zs base) (ih (z::r) (expand k z ++ o))
+
+private theorem expand_field (k x : ℕ) : (field x).flatMap (expand k) = field (k+x) := by
+  induction x with
+  | zero => simp [field, unary, expand]
+  | succ x ih =>
+    simp only [field, unary, Nat.add_succ, List.replicate_succ, List.cons_append,
+      List.flatMap_cons] at ih ⊢
+    simp only [expand, token, reduceCtorEq, if_false, List.singleton_append]
+    exact congrArg (token :: ·) ih
+
+private theorem expand_record (k : ℕ) (xs : List ℕ) :
+    (record xs).flatMap (expand k) = record (xs.map (k+·)) := by
+  induction xs with
+  | nil => rfl
+  | cons x xs ih => simp only [TournamentTM2UnaryRecordRead.record_cons, List.flatMap_append,
+      expand_field, ih, List.map_cons]
+
+def elapsed (k : ℕ) (xs ys : List ℕ) := 2*((record xs).length+(record ys).length)+(2*k+2)*ys.length+4
+
+/-- Copy two field records ahead of an arbitrary output suffix. The right
+fields increase by the unary offset, and both source records and offset survive. -/
+theorem join_exact {m} (k : ℕ) (xs ys : List ℕ) (suffix : List Symbol) (base : Fin m → List Symbol) :
+    (next (TM2.step (program m)))^[elapsed k xs ys]
+      (some (cfg .reverse (bank (record xs) (record ys) (unary k) suffix [] [] base))) =
+      some (cfg .done (bank (record xs) (record ys) (unary k) (record (xs ++ ys.map (k+·)) ++ suffix) [] [] base)) := by
+  let l := record xs
+  let r := record ys
+  let o := (record (ys.map (k+·)) ++ suffix)
+  have h₁ := reverse_all l r (unary k) suffix [] base
+  rw [List.append_nil] at h₁
+  have h₂ := emit_all k l r.reverse [] suffix base
+  rw [List.reverse_reverse, List.append_nil] at h₂
+  change (next (TM2.step (program m)))^[_] _ =
+    q .left l r (unary k) ((record ys).flatMap (expand k) ++ suffix) [] [] base at h₂
+  rw [expand_record] at h₂
+  have h₃ := word_exact (program m) (copyPorts m false) .left .leftBack .done rfl rfl
+    (bank l r (unary k) o [] [] base) l o
+  simp only [left_frame] at h₃
+  have h := seq (seq h₁ h₂) h₃
+  have ht : r.length+1+emitTime k r.reverse+(2*l.length+2) = elapsed k xs ys := by
+    simp [emitTime, elapsed, l, r]
+    omega
+  rw [ht] at h
+  simpa only [TournamentTM2UnaryRecordRead.record_append, List.append_assoc, l, r, o] using h
+
+theorem encode_join {n k : ℕ} (hk : k ≤ n) (left : Rank k) (right : Rank (n-k)) :
+    encode (join hk left right) = encode left ++ (encode right).map (k+·) := by
+  unfold encode
+  apply List.ext_getElem (by simp; omega)
+  intro i hi hj
+  have hp : i < n := by simpa using hi
+  by_cases h : i < k
+  · rw [List.getElem_append_left (by simpa using h)]
+    simpa only [List.getElem_ofFn] using TournamentIntervalDP.join_left hk left right ⟨i,hp⟩ h
+  · rw [List.getElem_append_right (by simp; omega)]
+    simpa only [List.length_ofFn, List.getElem_map, List.getElem_ofFn] using
+      TournamentIntervalDP.join_right hk left right ⟨i,hp⟩ (Nat.le_of_not_gt h)
+
+/-- Exact symbols prepended to the output; external suffix symbols are
+untouched. Every right-hand field gains exactly k tokens. -/
+theorem joined_length (k : ℕ) (xs ys : List ℕ) :
+    (record (xs ++ ys.map (k+·))).length = (record xs).length+(record ys).length+k*ys.length := by
+  have hs : (record (ys.map (k+·))).length = (record ys).length+k*ys.length := by
+    induction ys with
+    | nil => simp
+    | cons y ys ih => simp only [List.map_cons, TournamentTM2UnaryRecordRead.record_cons,
+        List.length_append, TournamentTM2UnaryRecordRead.field_length, List.length_cons, ih, Nat.mul_add]
+                      omega
+  simp [hs, Nat.add_assoc]
+
+theorem elapsed_rank_le {n k : ℕ} (hk : k ≤ n) (left : Rank k) (right : Rank (n-k)) :
+    elapsed k (encode left) (encode right) ≤ 2*n^2+2*n+4 := by
+  have hl := TournamentUnaryRecordStorage.rank_length left
+  have hr := TournamentUnaryRecordStorage.rank_length right
+  have hlen : (encode right).length = n-k := by simp [encode]
+  unfold elapsed
+  rw [hlen]
+  have hsum : k+(n-k) = n := by omega
+  nlinarith only [hl, hr, congrArg (·^2) hsum, hsum, hk, Nat.zero_le (k*(n-k))]
+
+def rank_join_in_time {m n k : ℕ} (hk : k ≤ n) (left : Rank k) (right : Rank (n-k))
+    (suffix : List Symbol) (base : Fin m → List Symbol) :
+    StateTransition.EvalsToInTime (machine m).step
+      (cfg .reverse (bank (record (encode left)) (record (encode right)) (unary k) suffix [] [] base))
+      (some (cfg .done (bank (record (encode left)) (record (encode right)) (unary k)
+        (record (encode (join hk left right)) ++ suffix) [] [] base))) (2*n^2+2*n+4) := by
+  refine ⟨⟨_, ?_⟩, elapsed_rank_le hk left right⟩
+  rw [encode_join]
+  exact join_exact k (encode left) (encode right) suffix base
+
+def caller_rank_join_in_time {m n k : ℕ} {K L : Type} [DecidableEq K] (ports : Stack m ≃ K)
+    (M : L → Command K L) (link : Stage → L)
+    (code : ∀ s, s ≠ .done → M (link s) = TournamentTM2Relabel.statement ports link (program m s))
+    (hk : k ≤ n) (left : Rank k) (right : Rank (n-k)) (suffix : List Symbol) (base : Fin m → List Symbol) :
+    StateTransition.EvalsToInTime (TM2.step M)
+      (cfg (link .reverse) (bank (record (encode left)) (record (encode right)) (unary k) suffix [] [] base ∘ ports.symm))
+      (some (cfg (link .done) (bank (record (encode left)) (record (encode right)) (unary k)
+        (record (encode (join hk left right)) ++ suffix) [] [] base ∘ ports.symm))) (2*n^2+2*n+4) :=
+  TournamentTM2Relabel.terminal_run ports link (program m) M .done rfl code _ _ rfl
+    (rank_join_in_time hk left right suffix base)
+
+private def pushes {m : ℕ} : Command (Stack m) Stage → ℕ
+  | .push _ _ q => pushes q + 1
+  | .peek _ _ q | .pop _ _ q | .load _ q => pushes q
+  | .branch _ q r => max (pushes q) (pushes r)
+  | .goto _ | .halt => 0
+
+private theorem statement_growth {m} (q : Command (Stack m) Stage) (v : Bool)
+    (b : Stack m → List Symbol) (i : Stack m) : ((TM2.stepAux q v b).stk i).length ≤ (b i).length + pushes q := by
+  induction q generalizing v b with
+  | push k f q ih =>
+    have h := ih v (Function.update b k (f v :: b k))
+    simp only [TM2.stepAux, pushes]
+    by_cases hi : i = k
+    · subst i; simp only [Function.update_self, List.length_cons] at h; omega
+    · rw [Function.update_of_ne hi] at h; omega
+  | pop k f q ih =>
+    have h := ih (f v (b k).head?) (Function.update b k (b k).tail)
+    simp only [TM2.stepAux, pushes]
+    by_cases hi : i = k
+    · subst i; simp only [Function.update_self, List.length_tail] at h; omega
+    · rw [Function.update_of_ne hi] at h; exact h
+  | peek k f q ih => exact ih _ _
+  | load f q ih => exact ih _ _
+  | branch f q r hq hr =>
+    cases hh : f v <;> simp only [TM2.stepAux, hh, Bool.false_eq_true, cond_false, cond_true, pushes]
+    · exact (hr v b).trans (Nat.add_le_add_left (le_max_right _ _) _)
+    · exact (hq v b).trans (Nat.add_le_add_left (le_max_left _ _) _)
+  | goto f => exact le_rfl
+  | halt => exact le_rfl
+
+private theorem growth_step {m} (c c' : (machine m).Cfg) (h : (machine m).step c = some c') (i : Stack m) :
+    (c'.stk i).length ≤ (c.stk i).length+2 := by
+  rcases c with ⟨pc,v,b⟩
+  cases pc with
+  | none => cases h
+  | some pc =>
+    change some (TM2.stepAux (program m pc) v b) = some c' at h
+    cases h
+    have hs : pushes (program m pc) ≤ 2 := by
+      cases pc <;> first | exact Nat.le_refl _ | exact Nat.le_succ _ | exact Nat.zero_le _
+    exact (statement_growth (program m pc) v b i).trans (Nat.add_le_add_left hs _)
+
+/-- At every execution prefix each physical stack grows by at most two
+symbols per actual transition, including during the offset-copy loops. -/
+theorem prefix_symbols {m} (c : (machine m).Cfg) (j : ℕ) (c' : (machine m).Cfg)
+    (run : (next (machine m).step)^[j] (some c) = some c') (i : Stack m) :
+    (c'.stk i).length ≤ (c.stk i).length+2*j := by
+  induction j generalizing c' with
+  | zero => cases run; simp
+  | succ j ih =>
+    rw [Function.iterate_succ_apply'] at run
+    cases hm : (next (machine m).step)^[j] (some c) with
+    | none => rw [hm] at run; cases run
+    | some mid =>
+      rw [hm] at run
+      have h₁ := ih mid hm
+      have h₂ := growth_step mid c' run i
+      omega
+
+end TournamentTM2RankJoin
+
+end
+
+-- Source module: TournamentListGreedy
+section
+
+namespace TournamentListGreedy
+
+open Computability
+open TournamentRankingEncoding (arcAt)
+open TournamentNaturalScoring (arcScore sumNat greedyNat)
+open TournamentInputLength (matrixWord)
+
+/-- Four parallel records hold prefix vertex IDs, prefix labels, sample vertex
+IDs and sample labels. Zip preserves occurrence order and repeated vertices. -/
+def score (width : ℕ) (matrix : List Γ') (t future : ℕ)
+    (prefixIDs prefixLabels sampleIDs sampleLabels : List ℕ) (v a : ℕ) : ℕ :=
+  TournamentNaturalScoring.score (arcAt width matrix) t (prefixIDs.zip prefixLabels)
+    future (sampleIDs.zip sampleLabels) v a
+
+/-- Ascending candidate labels with the first minimizer retained on ties. -/
+def greedy (width : ℕ) (matrix : List Γ') (k t future : ℕ)
+    (prefixIDs prefixLabels sampleIDs sampleLabels : List ℕ) (v : ℕ) : ℕ :=
+  ((List.range k).argmin (score width matrix t future prefixIDs prefixLabels sampleIDs sampleLabels v)).getD 0
+
+def ids {n k : ℕ} (xs : List (Fin n × Fin k)) := xs.map (fun x => x.1.val)
+def labels {n k : ℕ} (xs : List (Fin n × Fin k)) := xs.map (fun x => x.2.val)
+def raw {n k : ℕ} (x : Fin n × Fin k) : ℕ × ℕ := (x.1.val,x.2.val)
+
+theorem zip_pairs {n k} (xs : List (Fin n × Fin k)) : (ids xs).zip (labels xs) = xs.map raw := by
+  induction xs with
+  | nil => rfl
+  | cons x xs ih => exact congrArg (raw x :: ·) ih
+
+theorem pair_eq {n k} (adj : Fin n → Fin n → Bool) (x y : Fin n × Fin k) :
+    arcScore (arcAt n (matrixWord adj)) (raw x) (raw y) = arcScore adj x y := by
+  have hcell (u v : Fin n) : arcAt n (matrixWord adj) u v = adj u v :=
+    TournamentRankingEncoding.arcAt_matrix adj u v
+  simp only [arcScore, raw, Fin.ext_iff, Fin.lt_def, hcell]
+
+private theorem sum_map {α β : Type*} (f : α → β) (g : β → ℕ) (h : α → ℕ)
+    (eq : ∀ a, g (f a) = h a) (xs : List α) : sumNat g (xs.map f) = sumNat h xs := by
+  induction xs with
+  | nil => rfl
+  | cons x xs ih => simp only [List.map_cons, sumNat, eq, ih]
+
+theorem score_eq {n k} (adj : Fin n → Fin n → Bool) (t future : ℕ)
+    (p s : List (Fin n × Fin k)) (v : Fin n) (a : Fin k) :
+    score n (matrixWord adj) t future (ids p) (labels p) (ids s) (labels s) v a =
+      TournamentNaturalScoring.score adj t p future s v a := by
+  unfold score TournamentNaturalScoring.score TournamentNaturalScoring.prefixScore TournamentNaturalScoring.sampleScore
+  rw [zip_pairs, zip_pairs]
+  exact congrArg₂ (fun x y : ℕ => t^2*x+future*y)
+    (sum_map raw _ _ (fun y => pair_eq adj y (v,a)) p)
+    (sum_map raw _ _ (fun y => pair_eq adj (v,a) y) s)
+
+private theorem map_argmin {α β : Type*} (f : α → β) (g : β → ℕ) (h : α → ℕ)
+    (eq : ∀ a, g (f a) = h a) (xs : List α) : (xs.map f).argmin g = (xs.argmin h).map f := by
+  induction xs using List.reverseRecOn with
+  | nil => rfl
+  | append_singleton xs x ih =>
+    simp only [List.map_append, List.map_singleton, List.argmin_concat, ih]
+    cases ho : xs.argmin h with
+    | none => rfl
+    | some y =>
+      simp only [Option.map_some, eq]
+      split <;> rfl
+
+theorem greedy_eq {n k} [NeZero k] (adj : Fin n → Fin n → Bool) (t future : ℕ)
+    (p s : List (Fin n × Fin k)) (v : Fin n) :
+    greedy n (matrixWord adj) k t future (ids p) (labels p) (ids s) (labels s) v =
+      (greedyNat adj t p future s v : ℕ) := by
+  have hrange : (List.finRange k).map Fin.val = List.range k := by
+    apply List.ext_getElem (by simp)
+    simp
+  unfold greedy greedyNat
+  rw [← hrange, map_argmin Fin.val _ _ (score_eq adj t future p s v)]
+  cases ho : (List.finRange k).argmin (TournamentNaturalScoring.score adj t p future s v) <;> rfl
+
+end TournamentListGreedy
+
+end
+
+-- Source module: TournamentTM2ArcScore
+section
+
+namespace TournamentTM2ArcScore
+
+open Turing Computability
+open TournamentTM2UnaryDouble (Symbol Command token unary jump)
+open TournamentTM2Arithmetic (AddPorts cfg)
+open TournamentTM2UnaryCompare (compare_bank_exact compareStatement restoreStatement)
+open TournamentInputLength (matrixWord)
+open TournamentTimedTransfer (next)
+
+abbrev Slot := TournamentTM2MatrixAddress.Slot
+abbrev Stack (m : ℕ) := TournamentTM2MatrixAddress.Stack (m+3)
+abbrev Addr := TournamentTM2MatrixAddress.Label
+def ix (m : ℕ) : Fin 3 ↪ Fin (m+3) := Fin.castLEEmb (by omega)
+
+set_option backward.isDefEq.respectTransparency false in
+inductive Label where
+  | vertices | verticesBack (o : Ordering) | labels (ltVertex : Bool) | labelsBack (ltVertex : Bool) (o : Ordering)
+  | address (reverse : Bool) (pc : Addr) | collect | done
+  deriving DecidableEq, Fintype
+
+def vertexPorts (m : ℕ) : AddPorts (Stack m) where
+  src := .inl .row
+  dst := .inl .column
+  tmp := .inl .scratch
+  sd := by simp
+  ts := by simp
+  td := by simp
+
+def labelPorts (m : ℕ) : AddPorts (Stack m) where
+  src := .inr (ix m 0)
+  dst := .inr (ix m 1)
+  tmp := .inl .scratch
+  sd := by simp
+  ts := by simp
+  td := by simp
+
+def afterVertices (o : Ordering) : Label :=
+  if o = .eq then .done else .labels (decide (o = .lt))
+
+def reverseFlag (ltVertex : Bool) (o : Ordering) : Bool :=
+  decide (o = .lt ∨ o = .eq ∧ ltVertex = true)
+
+def afterLabels (ltVertex : Bool) (o : Ordering) : Label := .address (reverseFlag ltVertex o) .copy
+
+def addressPC (rev : Bool) : Addr → Label
+  | .done => .collect
+  | pc => .address rev pc
+
+def orientSlot : Slot → Slot
+  | .row => .column | .column => .row | s => s
+
+def swapSlots : Slot ≃ Slot := ⟨orientSlot,orientSlot,by decide,by decide⟩
+
+def ports (m : ℕ) (rev : Bool) : Stack m ≃ Stack m :=
+  if rev then swapSlots.sumCongr (Equiv.refl _) else Equiv.refl _
+
+/-- The two coordinate directions share the matrix. The vertex comparison
+skips self-pairs and supplies the tie breaker for equal bucket labels. -/
+def program (m : ℕ) : Label → Command (Stack m) Label
+  | .vertices => compareStatement (vertexPorts m) .vertices .verticesBack
+  | .verticesBack o => restoreStatement (vertexPorts m) (.verticesBack o) (afterVertices o)
+  | .labels l => compareStatement (labelPorts m) (.labels l) (.labelsBack l)
+  | .labelsBack l o => restoreStatement (labelPorts m) (.labelsBack l o) (afterLabels l o)
+  | .address rev s => TournamentTM2Relabel.statement (ports m rev) (addressPC rev)
+      (TournamentTM2MatrixAddress.program (m+3) s)
+  | .collect => .pop (.inl .output) (fun _ s => decide (s = some (.bit true)))
+      (.branch id (.push (.inr (ix m 2)) (fun _ => token) (jump .done)) (jump .done))
+  | .done => .halt
+
+def machine (m : ℕ) : FinTM2 where
+  K := Stack m
+  k₀ := .inl .matrix
+  k₁ := .inr (ix m 2)
+  Γ _ := Symbol
+  Λ := Label
+  main := .vertices
+  σ := Bool
+  initialState := false
+  m := program m
+
+def extra {m : ℕ} (a b acc : ℕ) (base : Fin (m+3) → List Symbol) (i : Fin (m+3)) :=
+  if i = ix m 2 then unary acc else if i = ix m 0 then unary a else if i = ix m 1 then unary b else base i
+
+def bank {m : ℕ} (width u v a b acc : ℕ) (mat out : List Symbol) (base : Fin (m+3) → List Symbol) :=
+  TournamentTM2MatrixAddress.bank width u v 0 mat out (extra a b acc base)
+
+private theorem oriented {m} (rev : Bool) (w u v a b c : ℕ) (mat out : List Symbol) (base : Fin (m+3) → List Symbol) :
+    TournamentTM2MatrixAddress.bank w (if rev then v else u) (if rev then u else v) 0 mat out (extra a b c base) ∘
+      (ports m rev).symm = bank w u v a b c mat out base := by
+  cases rev <;> funext i <;> rcases i with s | j
+  · cases s <;> rfl
+  · rfl
+  · cases s <;> rfl
+  · rfl
+
+private theorem address_exact {m n} (rev : Bool) (adj : Fin n → Fin n → Bool) (u v : Fin n) (a b c : ℕ)
+    (out : List Symbol) (base : Fin (m+3) → List Symbol) :
+    let row := if rev then v else u
+    let col := if rev then u else v
+    (next (TM2.step (program m)))^[5*(row.val*n+col.val)+4*row.val+7]
+      (some (cfg (.address rev .copy) (bank n u v a b c (matrixWord adj) out base))) =
+      some (cfg .collect (bank n u v a b c (matrixWord adj) (.bit (adj row col)::out) base)) := by
+  dsimp only
+  let row := if rev then v else u
+  let col := if rev then u else v
+  have code (l : Addr) (h : l ≠ .done) : program m (addressPC rev l) =
+      TournamentTM2Relabel.statement (ports m rev) (addressPC rev) (TournamentTM2MatrixAddress.program (m+3) l) := by
+    cases l <;> first | rfl | contradiction
+  let h := TournamentTM2Relabel.terminal_run (ports m rev) (addressPC rev)
+    (TournamentTM2MatrixAddress.program (m+3)) (program m) .done rfl code _ _ rfl
+    (TournamentTM2MatrixAddress.clean_in_time adj row col out (extra a b c base))
+  have run := h.evals_in_steps
+  change (next (TM2.step (program m)))^[5*(row.val*n+col.val)+4*row.val+7] (some (cfg (.address rev .copy)
+    (TournamentTM2MatrixAddress.bank n row col 0 (matrixWord adj) out (extra a b c base) ∘ (ports m rev).symm))) =
+    some (cfg .collect (TournamentTM2MatrixAddress.bank n row col 0 (matrixWord adj) (.bit (adj row col)::out)
+      (extra a b c base) ∘ (ports m rev).symm)) at run
+  have hr : row.val = if rev then v.val else u.val := by cases rev <;> rfl
+  have hc : col.val = if rev then u.val else v.val := by cases rev <;> rfl
+  simp only [hr,hc,oriented] at run
+  cases rev <;> simpa [row,col] using run
+
+private theorem collect {m} (n u v a b c : ℕ) (mat out : List Symbol) (base : Fin (m+3) → List Symbol) (e : Bool) :
+    next (TM2.step (program m)) (some (cfg .collect (bank n u v a b c mat (.bit e::out) base))) =
+    some (cfg .done (bank n u v a b (c+e.toNat) mat out base)) := by
+  have get : bank n u v a b c mat (.bit e::out) base (.inl .output) = .bit e::out := rfl
+  have pop : Function.update (bank n u v a b c mat (.bit e::out) base) (.inl .output) out = bank n u v a b c mat out base := by
+    funext i; rcases i with s | j
+    · cases s <;> rfl
+    · rfl
+  have acc : bank n u v a b c mat (.bit e::out) base (.inr (ix m 2)) = unary c := by simp [bank, TournamentTM2MatrixAddress.bank, extra]
+  have push : Function.update (bank n u v a b c mat out base) (.inr (ix m 2)) (token::unary c) =
+      bank n u v a b (c+1) mat out base := by
+    funext i
+    rcases i with s | j
+    · cases s <;> rfl
+    · by_cases hj : j = ix m 2
+      · subst j; simp [bank, TournamentTM2MatrixAddress.bank, extra, unary, List.replicate_succ]
+      · rw [Function.update_of_ne (by simpa using hj)]
+        simp [bank, TournamentTM2MatrixAddress.bank, extra, hj]
+  cases e <;> simp [next,cfg,TM2.step,program,TM2.stepAux,jump,get,pop,acc,push]
+
+def reversed (u v a b : ℕ) := reverseFlag (decide (u<v)) (compare a b)
+
+private theorem reversed_eq (u v a b : ℕ) : reversed u v a b = decide (a<b ∨ a=b ∧ u<v) := by
+  simp [reversed,reverseFlag,Nat.compare_eq_lt]
+
+private theorem edge_contribution {n} (adj : Fin n → Fin n → Bool) (u v : Fin n) (a b : ℕ) (huv : u ≠ v) :
+    (adj (if reversed u v a b then v else u) (if reversed u v a b then u else v)).toNat =
+      TournamentNaturalScoring.arcScore adj (u,a) (v,b) := by
+  rw [reversed_eq]
+  by_cases h : a<b ∨ a=b ∧ u.val<v.val
+  · simp only [TournamentNaturalScoring.arcScore,huv,if_false,Fin.lt_def,h,if_true,decide_true]
+    cases adj v u <;> rfl
+  · simp only [TournamentNaturalScoring.arcScore,huv,if_false,Fin.lt_def,h,decide_false,Bool.false_eq_true]
+    cases adj u v <;> rfl
+
+def elapsed (n u v a b : ℕ) :=
+  2*min u v+2 + if u=v then 0 else
+    let sw := reversed u v a b
+    let r := if sw then v else u
+    let s := if sw then u else v
+    2*min a b+2 + (5*(r*n+s)+4*r+7) + 1
+
+private theorem seq {X : Type*} {f : X → X} {x y z : X} {i j : ℕ}
+    (h : f^[i] x=y) (k : f^[j] y=z) : f^[i+j] x=z := by
+  rw [Nat.add_comm i j, Function.iterate_add_apply, h, k]
+
+/-- Accumulate exactly the natural pair score on an arbitrary Boolean graph,
+including loops. All ports except the unary accumulator are restored. -/
+theorem pair_exact {m n} (adj : Fin n → Fin n → Bool) (u v : Fin n) (a b c : ℕ)
+    (out : List Symbol) (base : Fin (m+3) → List Symbol) :
+    (next (TM2.step (program m)))^[elapsed n u v a b]
+      (some (cfg .vertices (bank n u v a b c (matrixWord adj) out base))) =
+    some (cfg .done (bank n u v a b (c+TournamentNaturalScoring.arcScore adj (u,a) (v,b)) (matrixWord adj) out base)) := by
+  let z := bank n u v a b c (matrixWord adj) out base
+  have first := compare_bank_exact (program m) (vertexPorts m) .vertices .verticesBack afterVertices
+    rfl (fun _ => rfl) z u.val v.val rfl rfl rfl
+  by_cases he : u = v
+  · subst v
+    have endPC : afterVertices (compare u.val u.val) = .done := by simp [afterVertices]
+    rw [endPC] at first
+    have self : TournamentNaturalScoring.arcScore adj (u,a) (u,b) = 0 := by simp [TournamentNaturalScoring.arcScore]
+    have time : elapsed n u u a b = 2*min u.val u.val+2 := by simp [elapsed]
+    simpa only [self,Nat.add_zero,time] using first
+  · have hv : u.val ≠ v.val := fun h => he (Fin.ext h)
+    let ltV := decide (u.val<v.val)
+    have ha : z (labelPorts m).src = unary a := by simp [z, bank, TournamentTM2MatrixAddress.bank, labelPorts, extra]
+    have hb : z (labelPorts m).dst = unary b := by simp [z, bank, TournamentTM2MatrixAddress.bank, labelPorts, extra]
+    have second := compare_bank_exact (program m) (labelPorts m) (.labels ltV) (.labelsBack ltV) (afterLabels ltV)
+      rfl (fun _ => rfl) z a b ha hb rfl
+    simp only [afterVertices,Nat.compare_eq_eq,hv,if_false,Nat.compare_eq_lt] at first
+    have third := address_exact (reversed u v a b) adj u v a b c out base
+    have both := seq first second
+    have read := seq both third
+    let row := if reversed u v a b then v else u
+    let col := if reversed u v a b then u else v
+    have commit := collect n u v a b c (matrixWord adj) out base (adj row col)
+    have all := seq (f := next (TM2.step (program m))) read (j := 1) (by simpa only [Function.iterate_one] using commit)
+    rw [edge_contribution adj u v a b he] at all
+    cases sw : reversed u v a b <;> simpa [elapsed,hv,z,row,col,sw,Nat.add_assoc] using all
+
+theorem elapsed_le {n} (u v : Fin n) (a b : ℕ) : elapsed n u v a b ≤ 5*n^2+6*n+2*min a b+5 := by
+  let sw := reversed u v a b
+  let r : Fin n := if sw then v else u
+  let s : Fin n := if sw then u else v
+  have ha := (TournamentTM2MatrixAddress.clean_in_time (fun _ _ : Fin n => false) r s [] (fun _ : Fin 0 => [])).steps_le_m
+  change 5*(r.val*n+s.val)+4*r.val+7 ≤ 5*n^2+4*n at ha
+  have hr : r.val = if sw then v.val else u.val := by cases h : sw <;> simp [r,h]
+  have hs : s.val = if sw then u.val else v.val := by cases h : sw <;> simp [s,h]
+  rw [hr,hs] at ha
+  have hu := u.isLt
+  have hmin := Nat.min_le_left u.val v.val
+  by_cases he : u.val=v.val
+  · simp only [elapsed, he, if_true, Nat.add_zero, Nat.min_self]
+    omega
+  · simp only [elapsed, he, if_false]
+    dsimp only [sw] at ha
+    omega
+
+def pair_in_time {m n} (adj : Fin n → Fin n → Bool) (u v : Fin n) (a b c : ℕ)
+    (out : List Symbol) (base : Fin (m+3) → List Symbol) :
+    StateTransition.EvalsToInTime (machine m).step (cfg .vertices (bank n u v a b c (matrixWord adj) out base))
+      (some (cfg .done (bank n u v a b (c+TournamentNaturalScoring.arcScore adj (u,a) (v,b))
+        (matrixWord adj) out base))) (5*n^2+6*n+2*min a b+5) :=
+  ⟨⟨_,pair_exact adj u v a b c out base⟩,elapsed_le u v a b⟩
+
+def caller_pair_in_time {m n} {K L : Type} [DecidableEq K] (ports' : Stack m ≃ K)
+    (M : L → Command K L) (link : Label → L)
+    (code : ∀ s, s ≠ .done → M (link s) = TournamentTM2Relabel.statement ports' link (program m s))
+    (adj : Fin n → Fin n → Bool) (u v : Fin n) (a b c : ℕ) (out : List Symbol) (base : Fin (m+3) → List Symbol) :
+    StateTransition.EvalsToInTime (TM2.step M)
+      (cfg (link .vertices) (bank n u v a b c (matrixWord adj) out base ∘ ports'.symm))
+      (some (cfg (link .done) (bank n u v a b (c+TournamentNaturalScoring.arcScore adj (u,a) (v,b))
+        (matrixWord adj) out base ∘ ports'.symm))) (5*n^2+6*n+2*min a b+5) :=
+  TournamentTM2Relabel.terminal_run ports' link (program m) M .done rfl code _ _ rfl (pair_in_time adj u v a b c out base)
+
+end TournamentTM2ArcScore
+
+end
+
+-- Source module: TournamentTM2ScoreSum
+section
+
+namespace TournamentTM2ScoreSum
+
+open Computability Turing
+open TournamentTM2UnaryDouble (Symbol Command unary token jump)
+open TournamentTM2Arithmetic (cfg AddPorts)
+open TournamentTM2UnaryRecordRead (record field)
+open TournamentTM2Embedding (liftStmt liftCfg frame)
+open TournamentTM2RecordCopy (popCase word_exact forwardStmt backStmt)
+open TournamentTM2Cleanup (clearStatement)
+open TournamentTimedTransfer (next)
+open TournamentNaturalScoring (arcScore sumNat prefixScore sampleScore)
+open TournamentInputLength (matrixWord)
+
+set_option backward.isDefEq.respectTransparency false in
+inductive Role where | source (lab : Bool) | work (lab : Bool) | tmp deriving DecidableEq, Fintype
+abbrev Core := TournamentTM2ArcScore.Stack 0
+abbrev Stack (m : ℕ) := Core ⊕ (Role ⊕ Fin m)
+abbrev src (m : ℕ) (lab : Bool) : Stack m := .inr (.inl (.source lab))
+abbrev work (m : ℕ) (lab : Bool) : Stack m := .inr (.inl (.work lab))
+abbrev tmp (m : ℕ) : Stack m := .inr (.inl .tmp)
+def current (m : ℕ) : Bool → Stack m
+  | false => .inl (.inl .row)
+  | true => .inl (.inr (TournamentTM2ArcScore.ix 0 0))
+
+set_option backward.isDefEq.respectTransparency false in
+inductive Stage where
+  | copy (lab : Bool) | back (lab : Bool) | read (lab : Bool) | pair (pc : TournamentTM2ArcScore.Label)
+  | clear (lab : Bool) | done | malformed deriving DecidableEq, Fintype
+
+def copyPorts (m : ℕ) (lab : Bool) : AddPorts (Stack m) where
+  src := src m lab
+  dst := work m lab
+  tmp := tmp m
+  sd := by simp
+  ts := by simp
+  td := by simp
+
+def afterField : Bool → Stage | false => .read true | true => .pair .vertices
+def afterClear : Bool → Stage | false => .clear true | true => .read false
+def pairPC : TournamentTM2ArcScore.Label → Stage | .done => .clear false | l => .pair l
+
+def program (m : ℕ) : Stage → Command (Stack m) Stage
+  | .copy lab => forwardStmt (copyPorts m lab) (.copy lab) (.back lab)
+  | .back lab => backStmt (copyPorts m lab) (.back lab) (if lab then .read false else .copy true)
+  | .read lab => popCase (work m lab) (jump (if lab then .malformed else .done)) fun z =>
+      if z = .comma then jump (afterField lab) else
+      if z = token then .push (current m lab) (fun _ => token) (jump (.read lab)) else jump .malformed
+  | .pair pc => liftStmt pairPC (TournamentTM2ArcScore.program 0 pc)
+  | .clear lab => clearStatement (current m lab) (.clear lab) (afterClear lab)
+  | .done | .malformed => .halt
+
+def machine (m : ℕ) : FinTM2 where
+  K := Stack m
+  k₀ := src m false
+  k₁ := .inl (.inr (TournamentTM2ArcScore.ix 0 2))
+  Γ _ := Symbol
+  Λ := Stage
+  main := .copy false
+  σ := Bool
+  initialState := false
+  m := program m
+
+structure Data (m n : ℕ) where
+  adj : Fin n → Fin n → Bool
+  vertex : Fin n
+  label : ℕ
+  out : List Symbol
+  ext : Fin m → List Symbol
+
+def auxiliary {m} (s t w z cp : List Symbol) (ext : Fin m → List Symbol) : Role ⊕ Fin m → List Symbol
+  | .inl (.source false) => s | .inl (.source true) => t
+  | .inl (.work false) => w | .inl (.work true) => z | .inl .tmp => cp
+  | .inr i => ext i
+
+def bank {m n} (d : Data m n) (s t : List Symbol) (u b c : ℕ) (w z cp : List Symbol) : Stack m → List Symbol :=
+  frame (TournamentTM2ArcScore.bank (m := 0) n u d.vertex b d.label c (matrixWord d.adj) d.out (fun _ => []))
+    (auxiliary s t w z cp d.ext)
+
+private def scanBank {m n} (lab : Bool) (d : Data m n) (s t : List Symbol) (other c : ℕ)
+    (ow : List Symbol) (a : ℕ) (inp : List Symbol) :=
+  if lab then bank d s t other a c ow inp [] else bank d s t a other c inp ow []
+
+private theorem seq {X : Type*} {f : X → X} {x y z : X} {i j : ℕ}
+    (h : f^[i] x = y) (k : f^[j] y = z) : f^[i+j] x = z := by
+  rw [Nat.add_comm i j, Function.iterate_add_apply, h, k]
+
+variable {m n : ℕ} (d : Data m n) (s t : List Symbol) (lab : Bool) (other c : ℕ) (ow : List Symbol)
+
+@[simp] private theorem getWork (a : ℕ) (inp : List Symbol) :
+    scanBank lab d s t other c ow a inp (work m lab) = inp := by cases lab <;> rfl
+
+@[simp] private theorem getCurrent (a : ℕ) (inp : List Symbol) :
+    scanBank lab d s t other c ow a inp (current m lab) = unary a := by cases lab <;> rfl
+
+private theorem setWork (a : ℕ) (inp x : List Symbol) : Function.update (scanBank lab d s t other c ow a inp)
+    (work m lab) x = scanBank lab d s t other c ow a x := by
+  cases lab <;> funext p <;> rcases p with p|(p|p) <;> first | rfl | cases p with
+    | source b => cases b <;> rfl | work b => cases b <;> rfl | tmp => rfl
+
+private theorem setCurrent (a b : ℕ) (inp : List Symbol) : Function.update (scanBank lab d s t other c ow a inp)
+    (current m lab) (unary b) = scanBank lab d s t other c ow b inp := by
+  cases lab <;> funext p <;> rcases p with (p|i)|p <;> first | rfl | cases p <;> rfl | fin_cases i <;> rfl
+
+private theorem read_field (x init : ℕ) (tail : List Symbol) :
+    (next (TM2.step (program m)))^[x+1]
+      (some (cfg (.read lab) (scanBank lab d s t other c ow init (field x ++ tail)))) =
+    some (cfg (afterField lab) (scanBank lab d s t other c ow (init+x) tail)) := by
+  induction x generalizing init with
+  | zero =>
+    simp [field, unary, next, cfg, TM2.step, program, TM2.stepAux, popCase, jump, setWork]
+  | succ x ih =>
+    have h : next (TM2.step (program m))
+        (some (cfg (.read lab) (scanBank lab d s t other c ow init (field (x+1) ++ tail)))) =
+        some (cfg (.read lab) (scanBank lab d s t other c ow (init+1) (field x ++ tail))) := by
+      have hn := setCurrent d s t lab other c ow init (init+1) (field x ++ tail)
+      simp only [unary, List.replicate_succ] at hn
+      simp [field, unary, List.replicate_succ, next, cfg, TM2.step, program, TM2.stepAux, popCase, jump, token, setWork,
+        TournamentTM2UnaryDouble.unary] at hn ⊢
+      exact hn
+    rw [Function.iterate_succ_apply, h, ih]
+    rw [show init+1+x = init+(x+1) by omega]
+
+private theorem clear_field (a : ℕ) (inp : List Symbol) :
+    (next (TM2.step (program m)))^[a+1] (some (cfg (.clear lab) (scanBank lab d s t other c ow a inp))) =
+      some (cfg (afterClear lab) (scanBank lab d s t other c ow 0 inp)) := by
+  have h := TournamentTM2Cleanup.clear_bank_exact (program m) (current m lab) (.clear lab) (afterClear lab) rfl
+    (scanBank lab d s t other c ow a inp)
+  rw [getCurrent] at h
+  have hclear : Function.update (scanBank lab d s t other c ow a inp) (current m lab) [] =
+      scanBank lab d s t other c ow 0 inp := setCurrent d s t lab other c ow a 0 inp
+  simpa only [unary, List.length_replicate, hclear, TournamentTM2Cleanup.config, cfg] using h
+
+private theorem arc_run (u : Fin n) (b c : ℕ) (w z : List Symbol) :
+    (next (TM2.step (program m)))^[TournamentTM2ArcScore.elapsed n u d.vertex b d.label]
+      (some (cfg (.pair .vertices) (bank d s t u b c w z []))) =
+      some (cfg (.clear false) (bank d s t u b (c+arcScore d.adj (u,b) (d.vertex,d.label)) w z [])) := by
+  have code (l : TournamentTM2ArcScore.Label) (h : l ≠ .done) :
+      program m (pairPC l) = liftStmt pairPC (TournamentTM2ArcScore.program 0 l) := by
+    cases l <;> first | rfl | contradiction
+  let h := TournamentTM2Embedding.terminal_run_lift pairPC (auxiliary s t w z [] d.ext) (TournamentTM2ArcScore.program 0)
+    (program m) .done rfl code _ _ rfl (TournamentTM2ArcScore.pair_in_time (m := 0) d.adj u d.vertex b d.label c d.out (fun _ => []))
+  exact h.evals_in_steps
+
+def idWord {n} (p : List (Fin n × ℕ)) := record (p.map (fun x => x.1.val))
+def labelWord {n} (p : List (Fin n × ℕ)) := record (p.map Prod.snd)
+
+def itemTime {m n} (d : Data m n) (x : Fin n × ℕ) := (x.1.val+1)+(x.2+1)+
+  TournamentTM2ArcScore.elapsed n x.1 d.vertex x.2 d.label+(x.1.val+1)+(x.2+1)
+
+def scanTime {m n} (d : Data m n) (p : List (Fin n × ℕ)) := (p.map (itemTime d)).sum+1
+
+theorem scan_exact (p : List (Fin n × ℕ)) (acc : ℕ) :
+    (next (TM2.step (program m)))^[scanTime d p]
+      (some (cfg (.read false) (bank d s t 0 0 acc (idWord p) (labelWord p) []))) =
+      some (cfg .done (bank d s t 0 0 (acc+prefixScore d.adj p (d.vertex,d.label)) [] [] [])) := by
+  induction p generalizing acc with
+  | nil => rfl
+  | cons x p ih =>
+    rcases x with ⟨u,b⟩
+    let w := idWord p
+    let z := labelWord p
+    let add := arcScore d.adj (u,b) (d.vertex,d.label)
+    have h₁ := read_field d s t false 0 acc (field b ++ z) u.val 0 w
+    have h₂ := read_field d s t true u.val acc w b 0 z
+    have h₃ := arc_run d s t u b acc w z
+    have h₄ := clear_field d s t false b (acc+add) z u.val w
+    have h₅ := clear_field d s t true 0 (acc+add) w b z
+    simp only [Nat.zero_add,scanBank,if_true,Bool.false_eq_true,if_false,afterField] at h₁ h₂
+    simp only [scanBank,if_true,Bool.false_eq_true,if_false,afterClear] at h₄ h₅
+    have all := seq (seq (seq (seq (seq h₁ h₂) h₃) h₄) h₅) (ih (acc+add))
+    simpa only [scanTime,List.map_cons,List.sum_cons,itemTime,idWord,labelWord,TournamentTM2UnaryRecordRead.record_cons,
+      scanBank,Bool.false_eq_true,if_false,if_true,w,z,add,prefixScore,sumNat,Nat.add_assoc] using all
+
+private theorem copy_ids (c : ℕ) :
+    (next (TM2.step (program m)))^[2*s.length+2] (some (cfg (.copy false) (bank d s t 0 0 c [] [] []))) =
+      some (cfg (.copy true) (bank d s t 0 0 c s [] [])) := by
+  have fr (l w cp : List Symbol) : (copyPorts m false).frame (bank d s t 0 0 c [] [] []) l w cp = bank d l t 0 0 c w [] cp := by
+    funext p; rcases p with p|(p|p)
+    · rfl
+    · cases p with | source b => cases b <;> rfl | work b => cases b <;> rfl | tmp => rfl
+    · rfl
+  simpa only [fr, List.append_nil] using word_exact (program m) (copyPorts m false) (.copy false) (.back false) (.copy true) rfl rfl
+    (bank d s t 0 0 c [] [] []) s []
+
+private theorem copy_labels (c : ℕ) :
+    (next (TM2.step (program m)))^[2*t.length+2] (some (cfg (.copy true) (bank d s t 0 0 c s [] []))) =
+      some (cfg (.read false) (bank d s t 0 0 c s t [])) := by
+  have fr (l w cp : List Symbol) : (copyPorts m true).frame (bank d s t 0 0 c s [] []) l w cp = bank d s l 0 0 c s w cp := by
+    funext p; rcases p with p|(p|p)
+    · rfl
+    · cases p with | source b => cases b <;> rfl | work b => cases b <;> rfl | tmp => rfl
+    · rfl
+  simpa only [fr, List.append_nil] using word_exact (program m) (copyPorts m true) (.copy true) (.back true) (.read false) rfl rfl
+    (bank d s t 0 0 c s [] []) t []
+
+def elapsed {m n} (d : Data m n) (p : List (Fin n × ℕ)) :=
+  2*(idWord p).length+2+(2*(labelWord p).length+2)+scanTime d p
+
+theorem prefix_exact (p : List (Fin n × ℕ)) (acc : ℕ) :
+    (next (TM2.step (program m)))^[elapsed d p]
+      (some (cfg (.copy false) (bank d (idWord p) (labelWord p) 0 0 acc [] [] []))) =
+    some (cfg .done (bank d (idWord p) (labelWord p) 0 0
+      (acc+prefixScore d.adj p (d.vertex,d.label)) [] [] [])) :=
+  seq (seq (copy_ids d (idWord p) (labelWord p) acc) (copy_labels d (idWord p) (labelWord p) acc))
+    (scan_exact d (idWord p) (labelWord p) p acc)
+
+theorem pair_comm (adj : Fin n → Fin n → Bool) (x y : Fin n × ℕ) : arcScore adj x y = arcScore adj y x := by
+  rcases x with ⟨u,a⟩
+  rcases y with ⟨v,b⟩
+  simp only [arcScore,Fin.ext_iff,Fin.lt_def]
+  split_ifs <;> first | rfl | omega
+
+theorem sum_comm (p : List (Fin n × ℕ)) : prefixScore d.adj p (d.vertex,d.label) = sampleScore d.adj p (d.vertex,d.label) := by
+  induction p with
+  | nil => rfl
+  | cons x p ih =>
+    simp only [prefixScore,sampleScore,sumNat] at ih ⊢
+    rw [pair_comm d.adj x (d.vertex,d.label), ih]
+
+theorem sample_exact (p : List (Fin n × ℕ)) (acc : ℕ) :
+    (next (TM2.step (program m)))^[elapsed d p]
+      (some (cfg (.copy false) (bank d (idWord p) (labelWord p) 0 0 acc [] [] []))) =
+    some (cfg .done (bank d (idWord p) (labelWord p) 0 0
+      (acc+sampleScore d.adj p (d.vertex,d.label)) [] [] [])) := by
+  rw [← sum_comm]
+  exact prefix_exact d p acc
+
+def bound {m n} (d : Data m n) (p : List (Fin n × ℕ)) :=
+  4*((idWord p).length+(labelWord p).length)+p.length*(5*n^2+6*n+2*d.label+5)+5
+
+theorem elapsed_le (p : List (Fin n × ℕ)) : elapsed d p ≤ bound d p := by
+  induction p with
+  | nil => simp [elapsed,bound,idWord,labelWord,scanTime]
+  | cons x p ih =>
+    have h := TournamentTM2ArcScore.elapsed_le x.1 d.vertex x.2 d.label
+    have hm := Nat.min_le_right x.2 d.label
+    simp only [elapsed,bound,scanTime,idWord,labelWord,itemTime,List.map_cons,List.sum_cons,
+      TournamentTM2UnaryRecordRead.record_cons,List.length_append,TournamentTM2UnaryRecordRead.field_length,
+      List.length_cons,Nat.add_mul,one_mul] at ih ⊢
+    omega
+
+def prefix_in_time (p : List (Fin n × ℕ)) (acc : ℕ) :
+    StateTransition.EvalsToInTime (machine m).step (cfg (.copy false) (bank d (idWord p) (labelWord p) 0 0 acc [] [] []))
+      (some (cfg .done (bank d (idWord p) (labelWord p) 0 0 (acc+prefixScore d.adj p (d.vertex,d.label)) [] [] []))) (bound d p) :=
+  ⟨⟨_,prefix_exact d p acc⟩,elapsed_le d p⟩
+
+end TournamentTM2ScoreSum
+
+end
+
+-- Source module: TournamentTM2WeightedScore
+section
+
+namespace TournamentTM2WeightedScore
+
+open Computability Turing
+open TournamentTM2UnaryDouble (Symbol Command unary)
+open TournamentTM2Arithmetic (cfg MulPorts addStatement multiplyStatement multiply_exact)
+open TournamentTM2BoolScan (moveStatement)
+open TournamentTM2Cleanup (clearStatement clear_bank_exact)
+open TournamentTM2ScoreSum (idWord labelWord)
+open TournamentTimedTransfer (next)
+open TournamentNaturalScoring (prefixScore sampleScore score)
+
+abbrev Stack := TournamentTM2ScoreSum.Stack 10
+abbrev ext (i : Fin 10) : Stack := .inr (.inr i)
+abbrev prefixCount : Stack := .inl (.inr (TournamentTM2ArcScore.ix 0 2))
+abbrev trialLabel : Stack := .inl (.inr (TournamentTM2ArcScore.ix 0 1))
+abbrev scoreStack : Stack := ext 6
+abbrev Pass := TournamentTM2ScoreSum.Stage
+
+set_option backward.isDefEq.respectTransparency false in
+inductive Phase where | first | second | sample deriving DecidableEq, Fintype
+
+set_option backward.isDefEq.respectTransparency false in
+inductive Stage where
+  | pass (sample : Bool) (pc : Pass)
+  | mul (p : Phase) | add (p : Phase) | back (p : Phase) | restore (p : Phase) | clear (p : Phase)
+  | done
+  deriving DecidableEq, Fintype
+
+def swapPort : Stack → Stack
+  | .inl (.inr i) => if i.val=2 then ext 2 else .inl (.inr i)
+  | .inr (.inl (.source false)) => ext 0
+  | .inr (.inl (.source true)) => ext 1
+  | .inr (.inr i) => match i.val with
+    | 0 => TournamentTM2ScoreSum.src 10 false
+    | 1 => TournamentTM2ScoreSum.src 10 true
+    | 2 => prefixCount
+    | _ => ext i
+  | p => p
+
+def swapPorts : Stack ≃ Stack := ⟨swapPort,swapPort,by decide,by decide⟩
+def ports (sample : Bool) : Stack ≃ Stack := if sample then swapPorts else Equiv.refl _
+
+def passPC (sample : Bool) : Pass → Stage
+  | .done => if sample then .mul .first else .pass true (.copy false)
+  | l => .pass sample l
+
+def src : Phase → Stack | .first => prefixCount | .second => ext 5 | .sample => ext 2
+def dst : Phase → Stack | .first => ext 5 | .second | .sample => scoreStack
+def times : Phase → Stack | .first | .second => ext 3 | .sample => ext 4
+def afterMul : Phase → Stage | .first => .mul .second | .second => .mul .sample | .sample => .clear .first
+def afterClear : Phase → Stage | .first => .clear .second | .second => .clear .sample | .sample => .done
+
+def mulPorts (p : Phase) : MulPorts Stack where
+  src := src p
+  dst := dst p
+  tmp := ext 7
+  times := times p
+  saved := ext 8
+  sd := by cases p <;> decide
+  ts := by cases p <;> decide
+  td := by cases p <;> decide
+  separate := by cases p <;> decide
+  timesOutside := by cases p <;> decide
+  savedOutside := by cases p <;> decide
+
+/-- First combine t and the prefix sum, then t and that product, and finally
+future and the sample sum. Both passes and all arithmetic share one program. -/
+def program : Stage → Command Stack Stage
+  | .pass sm pc => TournamentTM2Relabel.statement (ports sm) (passPC sm) (TournamentTM2ScoreSum.program 10 pc)
+  | .mul p => multiplyStatement (mulPorts p) (.add p) (.restore p)
+  | .add p => addStatement (mulPorts p).toAddPorts (.add p) (.back p)
+  | .back p => moveStatement (ext 7) (src p) (.back p) (.mul p)
+  | .restore p => moveStatement (ext 8) (times p) (.restore p) (afterMul p)
+  | .clear p => clearStatement (src p) (.clear p) (afterClear p)
+  | .done => .halt
+
+def machine : FinTM2 where
+  K := Stack
+  k₀ := .inl (.inl .matrix)
+  k₁ := scoreStack
+  Γ _ := Symbol
+  Λ := Stage
+  main := .pass false (.copy false)
+  σ := Bool
+  initialState := false
+  m := program
+
+structure Data (n : ℕ) where
+  adj : Fin n → Fin n → Bool
+  vertex : Fin n
+  label : ℕ
+  p : List (Fin n × ℕ)
+  s : List (Fin n × ℕ)
+  t : ℕ
+  future : ℕ
+  out : List Symbol
+  saved : List Symbol
+
+def selected {n} (d : Data n) (sm : Bool) := if sm then d.s else d.p
+
+def passData {n} (d : Data n) (sm : Bool) (other part total : ℕ) : TournamentTM2ScoreSum.Data 10 n where
+  adj := d.adj
+  vertex := d.vertex
+  label := d.label
+  out := d.out
+  ext i := match i.val with
+    | 0 => idWord (selected d (!sm)) | 1 => labelWord (selected d (!sm))
+    | 2 => unary other | 3 => unary d.t | 4 => unary d.future | 5 => unary part
+    | 6 => unary total | 7 | 8 => [] | _ => d.saved
+
+def passBank {n} (d : Data n) (sm : Bool) (own other part total : ℕ) :=
+  TournamentTM2ScoreSum.bank (passData d sm other part total) (idWord (selected d sm)) (labelWord (selected d sm)) 0 0 own [] [] []
+
+def bank {n} (d : Data n) (pre samp part total : ℕ) := passBank d false pre samp part total
+
+private theorem port_bank {n} (d : Data n) (sm : Bool) (own other part total : ℕ) :
+    passBank d sm own other part total ∘ (ports sm).symm =
+      bank d (if sm then other else own) (if sm then own else other) part total := by
+  cases sm
+  · rfl
+  · funext k
+    rcases k with (s | i) | (r | j)
+    · cases s <;> rfl
+    · fin_cases i <;> rfl
+    · cases r with | source b => cases b <;> rfl | work b => cases b <;> rfl | tmp => rfl
+    · fin_cases j <;> rfl
+
+def sumTime {n} (d : Data n) (p : List (Fin n × ℕ)) := TournamentTM2ScoreSum.elapsed (passData d false 0 0 0) p
+
+private theorem scan {n} (d : Data n) (sm : Bool) (own other part total : ℕ) :
+    let inc := prefixScore d.adj (selected d sm) (d.vertex,d.label)
+    (next (TM2.step program))^[sumTime d (selected d sm)] (some (cfg (.pass sm (.copy false))
+      (bank d (if sm then other else own) (if sm then own else other) part total))) =
+      some (cfg (passPC sm .done) (bank d (if sm then other else own+inc) (if sm then own+inc else other) part total)) := by
+  dsimp only
+  have code (l : Pass) (h : l ≠ .done) : program (passPC sm l) =
+      TournamentTM2Relabel.statement (ports sm) (passPC sm) (TournamentTM2ScoreSum.program 10 l) := by
+    cases l <;> first | rfl | contradiction
+  let d' := passData d sm other part total
+  let xs := selected d sm
+  let h := TournamentTM2Relabel.terminal_run (ports sm) (passPC sm) (TournamentTM2ScoreSum.program 10) program
+    .done rfl code _ _ rfl (TournamentTM2ScoreSum.prefix_in_time d' xs own)
+  have run := h.evals_in_steps
+  change (next (TM2.step program))^[sumTime d xs] (some (cfg (.pass sm (.copy false))
+    (passBank d sm own other part total ∘ (ports sm).symm))) =
+    some (cfg (passPC sm .done) (passBank d sm (own+prefixScore d.adj xs (d.vertex,d.label)) other part total ∘ (ports sm).symm)) at run
+  simpa only [port_bank] using run
+
+def val : Phase → ℕ → ℕ → ℕ → ℕ
+  | .first, pre, _, _ => pre | .second, _, _, part => part | .sample, _, samp, _ => samp
+def dstVal : Phase → ℕ → ℕ → ℕ
+  | .first, part, _ => part | .second, _, total | .sample, _, total => total
+def factor {n} (d : Data n) : Phase → ℕ | .first | .second => d.t | .sample => d.future
+def mulTime (times x : ℕ) := times*(2*x+4)+2
+
+def productBank {n} (d : Data n) (p : Phase) (pre samp part total : ℕ) :=
+  let z := dstVal p part total + factor d p * val p pre samp part
+  match p with
+  | .first => bank d pre samp z total
+  | .second | .sample => bank d pre samp part z
+
+private theorem product {n} (d : Data n) (p : Phase) (pre samp part total : ℕ) :
+    (next (TM2.step program))^[mulTime (factor d p) (val p pre samp part)]
+      (some (cfg (.mul p) (bank d pre samp part total))) =
+    some (cfg (afterMul p) (productBank d p pre samp part total)) := by
+  let x := val p pre samp part
+  let a := dstVal p part total
+  let f := factor d p
+  have before : (mulPorts p).frame (bank d pre samp part total) (unary x) (unary a) [] (unary f) [] =
+      bank d pre samp part total := by
+    cases p <;> funext k <;> rcases k with (s | i) | (r | j)
+    all_goals first
+      | cases s <;> rfl
+      | fin_cases i <;> rfl
+      | fin_cases j <;> rfl
+      | cases r with
+        | source b => cases b <;> rfl
+        | work b => cases b <;> rfl
+        | tmp => rfl
+  have after : (mulPorts p).frame (bank d pre samp part total) (unary x) (unary (a+f*x)) [] (unary f) [] =
+      productBank d p pre samp part total := by
+    cases p <;> funext k <;> rcases k with (s | i) | (r | j)
+    all_goals first
+      | cases s <;> rfl
+      | fin_cases i <;> rfl
+      | fin_cases j <;> rfl
+      | cases r with
+        | source b => cases b <;> rfl
+        | work b => cases b <;> rfl
+        | tmp => rfl
+  simpa only [before,after,mulTime,x,f] using multiply_exact program (mulPorts p) (.mul p) (.add p) (.back p)
+    (.restore p) (afterMul p) rfl rfl rfl rfl (bank d pre samp part total) x f a
+
+def cleared {n} (d : Data n) (p : Phase) (pre samp part total : ℕ) :=
+  match p with
+  | .first => bank d 0 samp part total | .second => bank d pre samp 0 total | .sample => bank d pre 0 part total
+
+private theorem clear {n} (d : Data n) (p : Phase) (pre samp part total : ℕ) :
+    (next (TM2.step program))^[val p pre samp part+1] (some (cfg (.clear p) (bank d pre samp part total))) =
+      some (cfg (afterClear p) (cleared d p pre samp part total)) := by
+  have get : bank d pre samp part total (src p) = unary (val p pre samp part) := by cases p <;> rfl
+  have erase : Function.update (bank d pre samp part total) (src p) [] = cleared d p pre samp part total := by
+    cases p <;> funext k <;> rcases k with (s | i) | (r | j)
+    all_goals first
+      | cases s <;> rfl
+      | fin_cases i <;> rfl
+      | fin_cases j <;> rfl
+      | cases r with
+        | source b => cases b <;> rfl
+        | work b => cases b <;> rfl
+        | tmp => rfl
+  have h := clear_bank_exact program (src p) (.clear p) (afterClear p) rfl (bank d pre samp part total)
+  rw [get,erase] at h
+  simpa only [unary,List.length_replicate,TournamentTM2Cleanup.config,cfg] using h
+
+private theorem seq {X : Type*} {f : X → X} {x y z : X} {i j : ℕ}
+    (h : f^[i] x=y) (k : f^[j] y=z) : f^[i+j] x=z := by
+  rw [Nat.add_comm i j,Function.iterate_add_apply,h,k]
+
+def arithmeticTime (t f a b : ℕ) := mulTime t a + mulTime t (t*a) + mulTime f b + (a+1)+(t*a+1)+(b+1)
+
+def elapsed {n} (d : Data n) :=
+  sumTime d d.p+sumTime d d.s+arithmeticTime d.t d.future
+    (prefixScore d.adj d.p (d.vertex,d.label)) (sampleScore d.adj d.s (d.vertex,d.label))
+
+def value {n} (d : Data n) := score d.adj d.t d.p d.future d.s d.vertex d.label
+
+/-- Accumulate one complete candidate score and clear the two component sums
+and intermediate product, leaving the candidate, inputs, and saved words intact. -/
+theorem score_exact {n} (d : Data n) (acc : ℕ) :
+    (next (TM2.step program))^[elapsed d] (some (cfg (.pass false (.copy false)) (bank d 0 0 0 acc))) =
+      some (cfg .done (bank d 0 0 0 (acc+value d))) := by
+  let a := prefixScore d.adj d.p (d.vertex,d.label)
+  let b := sampleScore d.adj d.s (d.vertex,d.label)
+  have h₁ := scan d false 0 0 0 acc
+  have h₂ := scan d true 0 a 0 acc
+  have hs : prefixScore d.adj d.s (d.vertex,d.label)=b := TournamentTM2ScoreSum.sum_comm (passData d false 0 0 0) d.s
+  simp only [selected,Bool.false_eq_true,if_false,if_true,Nat.zero_add,passPC] at h₁ h₂
+  rw [hs] at h₂
+  have h₃ := product d .first a b 0 acc
+  have h₄ := product d .second a b (d.t*a) acc
+  have h₅ := product d .sample a b (d.t*a) (acc+d.t*(d.t*a))
+  have h₆ := clear d .first a b (d.t*a) (acc+d.t*(d.t*a)+d.future*b)
+  have h₇ := clear d .second 0 b (d.t*a) (acc+d.t*(d.t*a)+d.future*b)
+  have h₈ := clear d .sample 0 b 0 (acc+d.t*(d.t*a)+d.future*b)
+  simp only [productBank,dstVal,val,factor,afterMul,Nat.zero_add] at h₃ h₄ h₅
+  simp only [cleared,val,afterClear] at h₆ h₇ h₈
+  have h := seq (seq (seq (seq (seq (seq (seq h₁ h₂) h₃) h₄) h₅) h₆) h₇) h₈
+  have finish : acc+d.t*(d.t*a)+d.future*b = acc+value d := by
+    simp only [value,score,a,b]; ring
+  rw [finish] at h
+  simpa only [elapsed,arithmeticTime,a,b,Nat.add_assoc] using h
+
+def sumBound {n} (d : Data n) (xs : List (Fin n × ℕ)) := TournamentTM2ScoreSum.bound (passData d false 0 0 0) xs
+def bound {n} (d : Data n) := sumBound d d.p + sumBound d d.s + arithmeticTime d.t d.future d.p.length d.s.length
+
+theorem elapsed_le {n} (d : Data n) : elapsed d ≤ bound d := by
+  have hp := TournamentTM2ScoreSum.elapsed_le (passData d false 0 0 0) d.p
+  have hs := TournamentTM2ScoreSum.elapsed_le (passData d false 0 0 0) d.s
+  apply Nat.add_le_add (Nat.add_le_add hp hs)
+  have ha : prefixScore d.adj d.p (d.vertex,d.label) ≤ d.p.length :=
+    TournamentNaturalScoring.sumNat_le_length _ (fun _ => TournamentNaturalScoring.arcScore_le_one _ _ _) _
+  have hb : sampleScore d.adj d.s (d.vertex,d.label) ≤ d.s.length :=
+    TournamentNaturalScoring.sumNat_le_length _ (fun _ => TournamentNaturalScoring.arcScore_le_one _ _ _) _
+  unfold arithmeticTime mulTime
+  gcongr
+
+def score_in_time {n} (d : Data n) (acc : ℕ) : StateTransition.EvalsToInTime machine.step
+    (cfg (.pass false (.copy false)) (bank d 0 0 0 acc)) (some (cfg .done (bank d 0 0 0 (acc+value d)))) (bound d) :=
+  ⟨⟨_,score_exact d acc⟩, elapsed_le d⟩
+
+end TournamentTM2WeightedScore
+
+end
+
+-- Source module: TournamentTM2MemoCell
+section
+
+namespace TournamentTM2MemoCell
+
+open Computability Turing
+open TournamentTM2UnaryDouble (Command Symbol unary token jump)
+open TournamentTM2Arithmetic (cfg AddPorts)
+open TournamentTM2UnaryRecordRead (field record)
+open TournamentTimedTransfer (next stackFrame)
+open TournamentTM2BoolScan (frame_update_input frame_update_acc frame_input frame_acc)
+
+variable {K L : Type} [DecidableEq K]
+
+/-- A well-formed unary field is read into a caller counter. The delimiter is
+consumed and the next unread symbol stays at the top of the stream. -/
+def takeStatement (src dst : K) (again doneLabel : L) : Command K L :=
+  .pop src (fun _ s => decide (s = some .comma)) (.branch id (jump doneLabel)
+    (.push dst (fun _ => token) (jump again)))
+
+theorem take_exact (M : L → Command K L) {src dst : K} (hne : src ≠ dst) (again doneLabel : L)
+    (code : M again = takeStatement src dst again doneLabel) (base : K → List Symbol)
+    (x a : ℕ) (tail : List Symbol) :
+    (next (TM2.step M))^[x+1]
+      (some (cfg again (stackFrame base src dst (field x ++ tail) (unary a)))) =
+      some (cfg doneLabel (stackFrame base src dst tail (unary (a+x)))) := by
+  let q := fun (l : L) xs n => some (cfg l (stackFrame base src dst xs (unary n)))
+  have read (xs : List Symbol) (b : ℕ) : next (TM2.step M) (q again (token::xs) b) = q again xs (b+1) := by
+    simp [q, next, cfg, TM2.step, code, takeStatement, TM2.stepAux, jump, frame_update_input,
+      frame_update_acc base hne, frame_acc base hne, unary, List.replicate_succ]
+  have delimiter (b : ℕ) : next (TM2.step M) (q again (.comma::tail) b) = q doneLabel tail b := by
+    simp [q, next, cfg, TM2.step, code, takeStatement, TM2.stepAux, jump, frame_update_input]
+  change (next (TM2.step M))^[x+1] (q again (field x ++ tail) a) = q doneLabel tail (a+x)
+  induction x generalizing a with
+  | zero => simpa [field, unary] using delimiter a
+  | succ x ih =>
+    have peel : field (x+1) ++ tail = token :: (field x ++ tail) := by simp [field, unary, List.replicate_succ]
+    rw [peel, Function.iterate_succ_apply, read, ih, show a+1+x=a+(x+1) by omega]
+
+/-- Pop exactly one field count before each value. A zero width jumps directly
+to the continuation, including when a nonempty later cell is still on the stream. -/
+def guardStatement (p : AddPorts K) (read doneLabel : L) : Command K L :=
+  .pop p.src (fun _ s => s.isSome) (.branch id (jump read) (jump doneLabel))
+
+def emit (save : Bool) (p : AddPorts K) (s : Symbol) (l : L) : Command K L :=
+  if save then .push p.tmp (fun _ => s) (jump l) else jump l
+
+def readStatement (save : Bool) (p : AddPorts K) (read guardLabel : L) : Command K L :=
+  .pop p.dst (fun _ s => decide (s = some .comma)) (.branch id
+    (emit save p .comma guardLabel) (emit save p token read))
+
+def saved (save : Bool) (xs b : List Symbol) := if save then xs.reverse ++ b else b
+
+/-- Remove exactly the requested ranking fields. In copy mode keep their
+reverse on the temporary stack. The remaining cell stream stays intact. -/
+theorem payload_exact (M : L → Command K L) (p : AddPorts K) (save : Bool) (guardLabel read doneLabel : L)
+    (hg : M guardLabel = guardStatement p read doneLabel) (hr : M read = readStatement save p read guardLabel)
+    (base : K → List Symbol) (xs : List ℕ) (tail buf : List Symbol) :
+    (next (TM2.step M))^[xs.length+1+(record xs).length]
+      (some (cfg guardLabel (p.frame base (unary xs.length) (record xs ++ tail) buf))) =
+      some (cfg doneLabel (p.frame base [] tail (saved save (record xs) buf))) := by
+  let q := fun (l : L) n w b => some (cfg l (p.frame base (unary n) w b))
+  have test (n : ℕ) (s b : List Symbol) : next (TM2.step M) (q guardLabel (n+1) s b) = q read n s b := by
+    simp [q, next, cfg, TM2.step, hg, guardStatement, TM2.stepAux, jump, unary, List.replicate_succ]
+  have empty (s b : List Symbol) : next (TM2.step M) (q guardLabel 0 s b) = q doneLabel 0 s b := by
+    simp [q, next, cfg, TM2.step, hg, guardStatement, TM2.stepAux, jump, unary]
+  have bit (n : ℕ) (s b : List Symbol) : next (TM2.step M) (q read n (token::s) b) =
+      q read n s (saved save [token] b) := by
+    cases save <;> simp [q, next, cfg, TM2.step, hr, readStatement, emit, TM2.stepAux, jump, saved]
+  have comma (n : ℕ) (s b : List Symbol) : next (TM2.step M) (q read n (.comma::s) b) =
+      q guardLabel n s (saved save [.comma] b) := by
+    cases save <;> simp [q, next, cfg, TM2.step, hr, readStatement, emit, TM2.stepAux, jump, saved]
+  have value (x n : ℕ) (s b : List Symbol) :
+      (next (TM2.step M))^[x+1] (q read n (field x ++ s) b) =
+        q guardLabel n s (saved save (field x) b) := by
+    induction x generalizing b with
+    | zero => simpa [field, unary] using comma n s b
+    | succ x ih =>
+      have pe : field (x+1) = token :: field x := by simp [field, unary, List.replicate_succ]
+      rw [pe, List.cons_append, Function.iterate_succ_apply, bit, ih]
+      cases save <;> simp [saved, List.reverse_cons, List.append_assoc]
+  change (next (TM2.step M))^[xs.length+1+(record xs).length]
+    (q guardLabel xs.length (record xs ++ tail) buf) = q doneLabel 0 tail (saved save (record xs) buf)
+  induction xs generalizing buf with
+  | nil => simpa [saved] using empty tail buf
+  | cons x xs ih =>
+    have span : (x::xs).length+1+(record (x::xs)).length =
+        (xs.length+1+(record xs).length) + ((x+1)+1) := by simp; omega
+    rw [span, Function.iterate_add_apply, Function.iterate_succ_apply (next (TM2.step M)) (x+1),
+      List.length_cons, test, TournamentTM2UnaryRecordRead.record_cons, List.append_assoc, value, ih]
+    cases save <;> simp [saved, List.reverse_append, List.append_assoc]
+
+/-- Transfer an arbitrary reversed word to an output stack without changing
+the old output suffix. The finite dispatch inspects one alphabet symbol per step. -/
+def moveStatement (src dst : K) (again doneLabel : L) : Command K L :=
+  TournamentTM2RecordCopy.popCase src (jump doneLabel) fun s => .push dst (fun _ => s) (jump again)
+
+theorem move_exact (M : L → Command K L) {src dst : K} (hne : src ≠ dst) (again doneLabel : L)
+    (code : M again = moveStatement src dst again doneLabel) (base : K → List Symbol) (xs out : List Symbol) :
+    (next (TM2.step M))^[xs.length+1] (some (cfg again (stackFrame base src dst xs out))) =
+      some (cfg doneLabel (stackFrame base src dst [] (xs.reverse++out))) := by
+  let q := fun (l : L) s d => some (cfg l (stackFrame base src dst s d))
+  have step (s : Symbol) (ss bs : List Symbol) :
+      next (TM2.step M) (q again (s::ss) bs) = q again ss (s::bs) := by
+    cases s with
+    | bit b => cases b <;> simp [q, next, cfg, TM2.step, code, moveStatement, TournamentTM2RecordCopy.popCase,
+        TM2.stepAux, jump, frame_update_input, frame_update_acc base hne, frame_acc base hne]
+    | _ => simp [q, next, cfg, TM2.step, code, moveStatement, TournamentTM2RecordCopy.popCase,
+        TM2.stepAux, jump, frame_update_input, frame_update_acc base hne, frame_acc base hne]
+  change (next (TM2.step M))^[xs.length+1] (q again xs out) = q doneLabel [] (xs.reverse++out)
+  induction xs generalizing out with
+  | nil => simp [q, next, cfg, TM2.step, code, moveStatement, TournamentTM2RecordCopy.popCase, TM2.stepAux, jump]
+  | cons s ss ih =>
+    rw [List.length_cons, Function.iterate_succ_apply, step, ih]
+    simp [List.reverse_cons, List.append_assoc]
+
+end TournamentTM2MemoCell
+
+end
+
+-- Source module: TournamentTM2MemoLookup
+section
+
+namespace TournamentTM2MemoLookup
+
+open Computability Turing
+open TournamentTM2UnaryDouble (Symbol unary Command jump)
+open TournamentTM2Arithmetic (AddPorts cfg)
+open TournamentTimedTransfer (next stackFrame)
+open TournamentTM2UnaryRecordRead (field record)
+open TournamentRankingEncoding (encode)
+open TournamentIntervalDP (Rank)
+open TournamentUnaryRecordStorage (cellWord)
+
+set_option backward.isDefEq.respectTransparency false in
+inductive Slot where
+  | table | scan | output | queryWidth | queryStart | width | start | tmp | buffer
+  deriving DecidableEq, Fintype
+
+abbrev Stack (m : ℕ) := Slot ⊕ Fin m
+abbrev port {m : ℕ} (s : Slot) : Stack m := .inl s
+
+set_option backward.isDefEq.respectTransparency false in
+inductive Label where
+  | copy | copyBack | seek | takeWidth | takeStart
+  | cmpW | backW (o : Ordering) | cmpA | backA (o : Ordering)
+  | clearStart (save : Bool) | guardField (save : Bool) | readField (save : Bool)
+  | flush | discard | hit | miss
+  deriving DecidableEq, Fintype
+
+def afterWidth : Ordering → Label
+  | .eq => .cmpA
+  | _ => .clearStart false
+
+def afterStart (o : Ordering) : Label := .clearStart (decide (o = .eq))
+def afterFields (save : Bool) : Label := if save then .flush else .seek
+
+def copyPorts (m : ℕ) : AddPorts (Stack m) := ⟨port .table,port .scan,port .tmp,by simp,by simp,by simp⟩
+def widthPorts (m : ℕ) : AddPorts (Stack m) :=
+  ⟨port .width,port .queryWidth,port .tmp,by simp,by simp,by simp⟩
+def startPorts (m : ℕ) : AddPorts (Stack m) :=
+  ⟨port .start,port .queryStart,port .tmp,by simp,by simp,by simp⟩
+def dataPorts (m : ℕ) : AddPorts (Stack m) :=
+  ⟨port .width,port .scan,port .buffer,by simp,by simp,by simp⟩
+
+def program (m : ℕ) : Label → Command (Stack m) Label
+  | .copy => TournamentTM2RecordCopy.forwardStmt (copyPorts m) .copy .copyBack
+  | .copyBack => TournamentTM2RecordCopy.backStmt (copyPorts m) .copyBack .seek
+  | .seek => .peek (port .scan) (fun _ s => s.isSome) (.branch id (jump .takeWidth) (jump .miss))
+  | .takeWidth => TournamentTM2MemoCell.takeStatement (port .scan) (port .width) .takeWidth .takeStart
+  | .takeStart => TournamentTM2MemoCell.takeStatement (port .scan) (port .start) .takeStart .cmpW
+  | .cmpW => TournamentTM2UnaryCompare.compareStatement (widthPorts m) .cmpW .backW
+  | .backW o => TournamentTM2UnaryCompare.restoreStatement (widthPorts m) (.backW o) (afterWidth o)
+  | .cmpA => TournamentTM2UnaryCompare.compareStatement (startPorts m) .cmpA .backA
+  | .backA o => TournamentTM2UnaryCompare.restoreStatement (startPorts m) (.backA o) (afterStart o)
+  | .clearStart keep => TournamentTM2Cleanup.clearStatement (port .start) (.clearStart keep) (.guardField keep)
+  | .guardField keep => TournamentTM2MemoCell.guardStatement (dataPorts m) (.readField keep) (afterFields keep)
+  | .readField keep => TournamentTM2MemoCell.readStatement keep (dataPorts m) (.readField keep) (.guardField keep)
+  | .flush => TournamentTM2MemoCell.moveStatement (port .buffer) (port .output) .flush .discard
+  | .discard => TournamentTM2Cleanup.clearStatement (port .scan) .discard .hit
+  | .hit | .miss => .halt
+
+def machine (m : ℕ) : FinTM2 where
+  K := Stack m
+  k₀ := port .table
+  k₁ := port .output
+  Γ _ := Symbol
+  Λ := Label
+  main := .copy
+  σ := Bool
+  initialState := false
+  m := program m
+
+/-- Width/start query and original table never change after the preparatory copy. -/
+structure Input (m : ℕ) where
+  table : List Symbol
+  width : ℕ
+  start : ℕ
+  extra : Fin m → List Symbol
+
+structure Work where
+  scan : List Symbol := []
+  output : List Symbol := []
+  width : ℕ := 0
+  start : ℕ := 0
+  buf : List Symbol := []
+
+def bank {m : ℕ} (i : Input m) (s : Work) : Stack m → List Symbol
+  | .inl .table => i.table
+  | .inl .scan => s.scan
+  | .inl .output => s.output
+  | .inl .queryWidth => unary i.width
+  | .inl .queryStart => unary i.start
+  | .inl .width => unary s.width
+  | .inl .start => unary s.start
+  | .inl .tmp => []
+  | .inl .buffer => s.buf
+  | .inr k => i.extra k
+
+def config {m : ℕ} (l : Label) (i : Input m) (s : Work) := cfg l (bank i s)
+
+private theorem chain {A : Type*} {f : A → A} {x y z : A} {a b : ℕ}
+    (ha : f^[a] x = y) (hb : f^[b] y = z) : f^[a+b] x = z := by
+  rw [Nat.add_comm a b, Function.iterate_add_apply, ha, hb]
+
+variable {m : ℕ} (i : Input m)
+
+theorem copy_exact (out : List Symbol) :
+    (next (TM2.step (program m)))^[2*i.table.length+2] (some (config .copy i {output:=out})) =
+      some (config .seek i {scan:=i.table,output:=out}) := by
+  let s : Work := {output:=out}
+  have fr (w : List Symbol) : (copyPorts m).frame (bank i s) i.table w [] = bank i {s with scan:=w} := by
+    funext k
+    rcases k with l | k
+    · cases l <;> rfl
+    · rfl
+  have h := TournamentTM2RecordCopy.word_exact (program m) (copyPorts m) .copy .copyBack .seek rfl rfl
+    (bank i s) i.table []
+  rw [List.append_nil, fr, fr] at h
+  exact h
+
+private theorem read_width (w : ℕ) (tail out : List Symbol) :
+    (next (TM2.step (program m)))^[w+1] (some (config .takeWidth i {scan:=field w++tail,output:=out})) =
+      some (config .takeStart i {scan:=tail,output:=out,width:=w}) := by
+  let s : Work := {output:=out}
+  have fr (z : List Symbol) (x : ℕ) : stackFrame (bank i s) (port .scan) (port .width) z (unary x) =
+      bank i {s with scan:=z,width:=x} := by
+    funext k
+    rcases k with l | k
+    · cases l <;> rfl
+    · rfl
+  have h := TournamentTM2MemoCell.take_exact (program m) (src:=port .scan) (dst:=port .width)
+    (by simp) .takeWidth .takeStart rfl (bank i s) w 0 tail
+  rw [Nat.zero_add, fr, fr] at h
+  exact h
+
+private theorem read_start (w a : ℕ) (tail out : List Symbol) :
+    (next (TM2.step (program m)))^[a+1] (some (config .takeStart i {scan:=field a++tail,output:=out,width:=w})) =
+      some (config .cmpW i {scan:=tail,output:=out,width:=w,start:=a}) := by
+  let s : Work := {output:=out,width:=w}
+  have fr (z : List Symbol) (x : ℕ) : stackFrame (bank i s) (port .scan) (port .start) z (unary x) =
+      bank i {s with scan:=z,start:=x} := by
+    funext k
+    rcases k with l | k
+    · cases l <;> rfl
+    · rfl
+  have h := TournamentTM2MemoCell.take_exact (program m) (src:=port .scan) (dst:=port .start)
+    (by simp) .takeStart .cmpW rfl (bank i s) a 0 tail
+  rw [Nat.zero_add, fr, fr] at h
+  exact h
+
+def keyTime (qw qa w a : ℕ) := 2*min w qw+2 + (if w=qw then 2*min a qa+2 else 0)
+def keyMatches (qw qa w a : ℕ) := decide (w=qw ∧ a=qa)
+
+private theorem compare_key (w a : ℕ) (z out : List Symbol) :
+    (next (TM2.step (program m)))^[keyTime i.width i.start w a]
+      (some (config .cmpW i {scan:=z,output:=out,width:=w,start:=a})) =
+      some (config (.clearStart (keyMatches i.width i.start w a)) i {scan:=z,output:=out,width:=w,start:=a}) := by
+  let s : Work := {scan:=z,output:=out,width:=w,start:=a}
+  have hw := TournamentTM2UnaryCompare.compare_bank_exact (program m) (widthPorts m) .cmpW .backW afterWidth
+    rfl (fun _ => rfl) (bank i s) w i.width rfl rfl rfl
+  by_cases h : w = i.width
+  · rw [show compare w i.width = .eq by simp [h], show afterWidth .eq = .cmpA from rfl] at hw
+    have ha := TournamentTM2UnaryCompare.compare_bank_exact (program m) (startPorts m) .cmpA .backA afterStart
+      rfl (fun _ => rfl) (bank i s) a i.start rfl rfl rfl
+    simpa [keyTime,h,keyMatches,afterStart,Nat.compare_eq_eq,config,s] using chain hw ha
+  · have ho : afterWidth (compare w i.width) = .clearStart false := by
+      cases e : compare w i.width <;> simp_all [afterWidth]
+    rw [ho] at hw
+    simpa [keyTime,h,keyMatches,config,s] using hw
+
+private theorem clear_start (save : Bool) (w a : ℕ) (z out : List Symbol) :
+    (next (TM2.step (program m)))^[a+1] (some (config (.clearStart save) i {scan:=z,output:=out,width:=w,start:=a})) =
+      some (config (.guardField save) i {scan:=z,output:=out,width:=w}) := by
+  let s : Work := {scan:=z,output:=out,width:=w,start:=a}
+  have fr : Function.update (bank i s) (port .start) [] = bank i {s with start:=0} := by
+    funext k
+    rcases k with l | k
+    · cases l <;> rfl
+    · rfl
+  have h := TournamentTM2Cleanup.clear_bank_exact (program m) (port .start) (.clearStart save) (.guardField save)
+    rfl (bank i s)
+  rw [fr] at h
+  simpa only [TournamentTM2Cleanup.config, config, cfg, s, show (bank i s (port .start)).length = a by simp [s,bank,unary]] using h
+
+private theorem payload (save : Bool) (xs : List ℕ) (tail out : List Symbol) :
+    (next (TM2.step (program m)))^[xs.length+1+(record xs).length]
+      (some (config (.guardField save) i {scan:=record xs++tail,output:=out,width:=xs.length})) =
+      some (config (afterFields save) i {scan:=tail,output:=out,buf:=TournamentTM2MemoCell.saved save (record xs) []}) := by
+  let s : Work := {output:=out}
+  have fr (r : ℕ) (z b : List Symbol) :
+      (dataPorts m).frame (bank i s) (unary r) z b = bank i {s with scan:=z,width:=r,buf:=b} := by
+    funext k
+    rcases k with l | k
+    · cases l <;> rfl
+    · rfl
+  have h := TournamentTM2MemoCell.payload_exact (program m) (dataPorts m) save (.guardField save) (.readField save)
+    (afterFields save) rfl rfl (bank i s) xs tail []
+  change (next (TM2.step (program m)))^[_] (some (cfg _ ((dataPorts m).frame (bank i s) (unary xs.length) _ _))) =
+      some (cfg _ ((dataPorts m).frame (bank i s) (unary 0) _ _)) at h
+  rw [fr, fr] at h
+  exact h
+
+def cellTime (qw qa w a payloadLength : ℕ) :=
+  1+(w+1)+(a+1)+keyTime qw qa w a+(a+1)+(w+1+payloadLength)
+
+theorem cell_exact {w : ℕ} (a : ℕ) (p : Rank w) (tail out : List Symbol) :
+    (next (TM2.step (program m)))^[cellTime i.width i.start w a (record (encode p)).length]
+      (some (config .seek i {scan:=cellWord a p++tail,output:=out})) =
+      some (config (afterFields (keyMatches i.width i.start w a)) i
+        {scan:=tail,output:=out,buf:=TournamentTM2MemoCell.saved (keyMatches i.width i.start w a) (record (encode p)) []}) := by
+  let xs := encode p
+  have len : xs.length = w := by simp [xs,encode]
+  have start : (next (TM2.step (program m)))^[1]
+      (some (config .seek i {scan:=cellWord a p++tail,output:=out})) =
+      some (config .takeWidth i {scan:=field w++(field a++(record xs++tail)),output:=out}) := by
+    have ne : (field w).head?.isSome = true := by
+      cases w <;> simp [field,unary,List.replicate_succ]
+    simp [next, config, cfg, TM2.step, program, TM2.stepAux, jump, bank, ne, cellWord, List.append_assoc, xs]
+  have hw := read_width i w (field a++(record xs++tail)) out
+  have ha := read_start i w a (record xs++tail) out
+  have hcmp := compare_key i w a (record xs++tail) out
+  have hclear := clear_start i (keyMatches i.width i.start w a) w a (record xs++tail) out
+  have hread := payload i (keyMatches i.width i.start w a) xs tail out
+  rw [len] at hread
+  exact chain (chain (chain (chain (chain start hw) ha) hcmp) hclear) hread
+
+theorem cellTime_le {w : ℕ} (a : ℕ) (p : Rank w) :
+    cellTime i.width i.start w a (record (encode p)).length ≤ 5*(cellWord a p).length := by
+  unfold cellWord cellTime keyTime
+  simp only [List.length_append, TournamentTM2UnaryRecordRead.field_length]
+  split <;> omega
+
+abbrev Cell := Σ w : ℕ, ℕ × Rank w
+
+def payloadWord (c : Cell) := record (encode c.2.2)
+def wordOf (c : Cell) := cellWord c.2.1 c.2.2
+def words (cs : List Cell) := cs.flatMap wordOf
+
+def result (qw qa : ℕ) : List Cell → Option (List Symbol)
+  | [] => none
+  | c :: cs => if keyMatches qw qa c.1 c.2.1 then some (payloadWord c) else result qw qa cs
+
+def scanTime (qw qa : ℕ) : List Cell → ℕ
+  | [] => 1
+  | c :: cs => cellTime qw qa c.1 c.2.1 (payloadWord c).length +
+      if keyMatches qw qa c.1 c.2.1 then (payloadWord c).length+1+((words cs).length+1)
+      else scanTime qw qa cs
+
+def returnLabel : Option (List Symbol) → Label
+  | some _ => .hit
+  | none => .miss
+
+private theorem flush_exact (zs tail out : List Symbol) :
+    (next (TM2.step (program m)))^[zs.length+1+(tail.length+1)]
+      (some (config .flush i {scan:=tail,output:=out,buf:=zs.reverse})) =
+      some (config .hit i {output:=zs++out}) := by
+  let s : Work := {scan:=tail,output:=out}
+  have fr (b z : List Symbol) : stackFrame (bank i s) (port .buffer) (port .output) b z =
+      bank i {s with buf:=b,output:=z} := by
+    funext k
+    rcases k with l | k
+    · cases l <;> rfl
+    · rfl
+  have mv := TournamentTM2MemoCell.move_exact (program m) (src:=port .buffer) (dst:=port .output)
+    (by simp) .flush .discard rfl (bank i s) zs.reverse out
+  rw [List.length_reverse, List.reverse_reverse, fr, fr] at mv
+  let t : Work := {scan:=tail,output:=zs++out}
+  have cl := TournamentTM2Cleanup.clear_bank_exact (program m) (port .scan) .discard .hit rfl (bank i t)
+  have eq : Function.update (bank i t) (port .scan) [] = bank i {t with scan:=[]} := by
+    funext k
+    rcases k with l | k
+    · cases l <;> rfl
+    · rfl
+  rw [eq] at cl
+  have clear : (next (TM2.step (program m)))^[tail.length+1] (some (config .discard i t)) =
+      some (config .hit i {output:=zs++out}) := cl
+  exact chain mv clear
+
+theorem scan_exact (cs : List Cell) (out : List Symbol) :
+    (next (TM2.step (program m)))^[scanTime i.width i.start cs]
+      (some (config .seek i {scan:=words cs,output:=out})) =
+      some (config (returnLabel (result i.width i.start cs)) i
+        {output:=(result i.width i.start cs).getD [] ++ out}) := by
+  induction cs with
+  | nil => simp [scanTime, words, result, returnLabel, config, next, cfg, TM2.step, program, TM2.stepAux, jump, bank]
+  | cons c cs ih =>
+    rcases c with ⟨w,a,p⟩
+    have h := cell_exact i a p (words cs) out
+    cases e : keyMatches i.width i.start w a with
+    | false =>
+      simp only [e, afterFields, TournamentTM2MemoCell.saved, Bool.false_eq_true, if_false] at h
+      simpa [scanTime,result,words,wordOf,payloadWord,e] using chain h ih
+    | true =>
+      simp only [e, afterFields, TournamentTM2MemoCell.saved, if_true, List.append_nil] at h
+      have tail := flush_exact i (record (encode p)) (words cs) out
+      simpa [scanTime,result,words,wordOf,payloadWord,e,returnLabel] using chain h tail
+
+theorem scanTime_le (cs : List Cell) : scanTime i.width i.start cs ≤ 6*(words cs).length+2 := by
+  induction cs with
+  | nil => simp [scanTime,words]
+  | cons c cs ih =>
+    rcases c with ⟨w,a,p⟩
+    have hc := cellTime_le i a p
+    have plen : (record (encode p)).length ≤ (cellWord a p).length := by simp [cellWord]; omega
+    change _ ≤ 6*(cellWord a p++words cs).length+2
+    rw [List.length_append]
+    simp only [scanTime,payloadWord]
+    split <;> omega
+
+def lookupTime (qw qa : ℕ) (cs : List Cell) := 2*(words cs).length+2+scanTime qw qa cs
+
+/-- Hit and miss are distinct live continuations. Width zero returns a successful
+empty ranking on a matching header. The entire original table, query, caller
+words and preexisting output suffix are preserved. Every work stack is empty. -/
+theorem lookup_exact (cs : List Cell) (hi : i.table = words cs) (out : List Symbol) :
+    (next (machine m).step)^[lookupTime i.width i.start cs] (some (config .copy i {output:=out})) =
+      some (config (returnLabel (result i.width i.start cs)) i {output:=(result i.width i.start cs).getD []++out}) := by
+  have h := copy_exact i out
+  rw [hi] at h
+  exact chain h (scan_exact i cs out)
+
+def lookup_in_time (cs : List Cell) (hi : i.table = words cs) (out : List Symbol) :
+    StateTransition.EvalsToInTime (machine m).step (config .copy i {output:=out})
+      (some (config (returnLabel (result i.width i.start cs)) i {output:=(result i.width i.start cs).getD []++out}))
+      (8*i.table.length+4) where
+  steps := lookupTime i.width i.start cs
+  evals_in_steps := lookup_exact i cs hi out
+  steps_le_m := by
+    rw [hi,lookupTime]
+    have h := scanTime_le i cs
+    omega
+
+def rowCells (r : Σ w : ℕ, List (Rank w)) : List Cell :=
+  List.ofFn fun a : Fin r.2.length => ⟨r.1,a.val,r.2[a.val]⟩
+
+def cells (table : TournamentIntervalMemo.Table) := table.flatMap rowCells
+
+theorem row_words (r : Σ w : ℕ, List (Rank w)) : words (rowCells r) = TournamentUnaryRecordStorage.rowWord r := by
+  simp only [words, rowCells, List.flatMap_def, List.map_ofFn, Function.comp_def, wordOf,
+    TournamentUnaryRecordStorage.rowWord]
+
+theorem table_words (table : TournamentIntervalMemo.Table) : words (cells table) = TournamentUnaryRecordStorage.tableWord table := by
+  induction table with
+  | nil => rfl
+  | cons r rs ih =>
+    change words (rowCells r ++ cells rs) = TournamentUnaryRecordStorage.rowWord r ++ TournamentUnaryRecordStorage.tableWord rs
+    rw [words,List.flatMap_append]
+    change words (rowCells r) ++ words (cells rs) = _
+    rw [row_words,ih]
+
+private theorem result_append (w a : ℕ) (xs ys : List Cell) :
+    result w a (xs++ys) = (result w a xs).orElse (fun _ => result w a ys) := by
+  induction xs with
+  | nil => rfl
+  | cons c cs ih =>
+    by_cases k : keyMatches w a c.1 c.2.1 = true <;> simp [result,k,ih]
+
+private theorem result_of_unique (w a : ℕ) (xs : List Cell) (answer : List Symbol)
+    (ex : ∃ c ∈ xs, keyMatches w a c.1 c.2.1 = true)
+    (value : ∀ c ∈ xs, keyMatches w a c.1 c.2.1 = true → payloadWord c = answer) :
+    result w a xs = some answer := by
+  induction xs with
+  | nil => simp at ex
+  | cons c cs ih =>
+    by_cases k : keyMatches w a c.1 c.2.1 = true
+    · simp [result,k,value c (by simp) k]
+    · simp only [result,if_neg k]
+      apply ih
+      · obtain ⟨d,hd,hk⟩ := ex
+        refine ⟨d,?_,hk⟩
+        rcases List.mem_cons.mp hd with rfl | h
+        · contradiction
+        · exact h
+      · exact fun d h hk => value d (by simp [h]) hk
+
+private theorem result_none (w a : ℕ) (xs : List Cell) (h : ∀ c ∈ xs, keyMatches w a c.1 c.2.1 ≠ true) :
+    result w a xs = none := by
+  induction xs with
+  | nil => rfl
+  | cons c cs ih => simp [result,h c (by simp),ih (fun d hd => h d (by simp [hd]))]
+
+/-- Every successful query of the dependent memo table has the same serialized
+result in the scan, including the first matching row of an arbitrary table. -/
+theorem result_of_lookup {w a : ℕ} (table : TournamentIntervalMemo.Table) (p : Rank w)
+    (found : TournamentIntervalMemo.lookup? a w table = some p) :
+    result w a (cells table) = some (record (encode p)) := by
+  induction table with
+  | nil => simp [TournamentIntervalMemo.lookup?] at found
+  | cons row rest ih =>
+    rcases row with ⟨rw,ps⟩
+    change result w a (rowCells ⟨rw,ps⟩ ++ cells rest) = _
+    rw [result_append]
+    by_cases hw : rw = w
+    · subst rw
+      simp only [TournamentIntervalMemo.lookup?] at found
+      obtain ⟨ha,hp⟩ := List.getElem?_eq_some_iff.mp found
+      have hit : result w a (rowCells ⟨w,ps⟩) = some (record (encode p)) := by
+        apply result_of_unique
+        · refine ⟨⟨w,a,ps[a]⟩,?_,by simp [keyMatches]⟩
+          exact List.mem_ofFn.mpr ⟨⟨a,ha⟩,rfl⟩
+        · intro c hc hm
+          obtain ⟨j,rfl⟩ := List.mem_ofFn.mp hc
+          have hj : j.val = a := by simpa [keyMatches] using hm
+          subst a
+          change record (encode ps[j.val]) = record (encode p)
+          rw [hp]
+      simp [hit]
+    · have skip : result w a (rowCells ⟨rw,ps⟩) = none := by
+        apply result_none
+        intro c hc
+        obtain ⟨j,rfl⟩ := List.mem_ofFn.mp hc
+        simp [keyMatches,hw]
+      simp only [skip,Option.orElse_none]
+      exact ih (by simpa [TournamentIntervalMemo.lookup?,hw] using found)
+
+/-- Initial representation for a table query. The physical controller is independent
+of the table, available intervals, queried width/start, and any graph oracle. -/
+def tableInput {m : ℕ} (qw qa : ℕ) (table : TournamentIntervalMemo.Table) (extra : Fin m → List Symbol) : Input m :=
+  ⟨TournamentUnaryRecordStorage.tableWord table,qw,qa,extra⟩
+
+def table_hit_in_time {m w a : ℕ} (table : TournamentIntervalMemo.Table) (p : Rank w)
+    (h : TournamentIntervalMemo.lookup? a w table = some p) (extra : Fin m → List Symbol) (out : List Symbol) :
+    StateTransition.EvalsToInTime (machine m).step
+      (config .copy (tableInput w a table extra) {output:=out})
+      (some (config .hit (tableInput w a table extra) {output:=record (encode p)++out}))
+      (8*(TournamentUnaryRecordStorage.tableWord table).length+4) := by
+  let inp := tableInput w a table extra
+  have z := lookup_in_time inp (cells table) (table_words table).symm out
+  have found : result inp.width inp.start (cells table) = some (record (encode p)) := result_of_lookup table p h
+  rw [found] at z
+  exact z
+
+/-- Every processed legal interval in the actual partially built memo table
+is located and its reference ranking copied in time linear in the serialized table length. -/
+def build_hit_in_time {m n : ℕ} (adj : TournamentIntervalDP.Adjacency n) (oracle : TournamentIntervalMemo.Oracle n)
+    (layers : ℕ) (hl : layers ≤ n+1) (a w : ℕ) (valid : a+w ≤ n) (doneWidth : w < layers)
+    (extra : Fin m → List Symbol) (out : List Symbol) :
+    let t := TournamentIntervalMemo.build adj oracle layers hl
+    StateTransition.EvalsToInTime (machine m).step (config .copy (tableInput w a t extra) {output:=out})
+      (some (config .hit (tableInput w a t extra) {output:=record (encode (TournamentIntervalDP.solve adj oracle a w valid))++out}))
+      (8*(TournamentUnaryRecordStorage.tableWord t).length+4) :=
+  table_hit_in_time _ _ (TournamentIntervalMemo.lookup_build adj oracle layers hl a w valid doneWidth) extra out
+
+/-- In particular a lookup in the completed table has a uniform bound in n.
+This time starts with the serialized table and the two unary query counters already in place. -/
+def full_build_in_time {m n : ℕ} (adj : TournamentIntervalDP.Adjacency n) (oracle : TournamentIntervalMemo.Oracle n)
+    (a w : ℕ) (valid : a+w ≤ n) (extra : Fin m → List Symbol) (out : List Symbol) :
+    let t := TournamentIntervalMemo.build adj oracle (n+1) le_rfl
+    StateTransition.EvalsToInTime (machine m).step (config .copy (tableInput w a t extra) {output:=out})
+      (some (config .hit (tableInput w a t extra) {output:=record (encode (TournamentIntervalDP.solve adj oracle a w valid))++out}))
+      (8*(n+2)^4+4) := by
+  let z := build_hit_in_time adj oracle (n+1) le_rfl a w valid (by omega) extra out
+  exact { z with steps_le_m := z.steps_le_m.trans (Nat.add_le_add_right
+    (Nat.mul_le_mul_left 8 (TournamentUnaryRecordStorage.full_table_length adj oracle)) 4) }
+
+private theorem lookup_row_entry (table : TournamentIntervalMemo.Table) (uniq : (table.map Sigma.fst).Nodup)
+    (r : Σ w : ℕ, List (Rank w)) (hr : r ∈ table) (j : Fin r.2.length) :
+    TournamentIntervalMemo.lookup? j.val r.1 table = some r.2[j.val] := by
+  induction table with
+  | nil => simp at hr
+  | cons t ts ih =>
+    have h := List.nodup_cons.mp uniq
+    rcases List.mem_cons.mp hr with eq | ht
+    · subst t
+      simp [TournamentIntervalMemo.lookup?,j.isLt]
+    · have hw : t.1 ≠ r.1 := by
+        intro he
+        exact h.1 (List.mem_map.mpr ⟨r,ht,he.symm⟩)
+      simpa [TournamentIntervalMemo.lookup?,hw] using ih h.2 ht
+
+/-- Distinct row widths guarantee agreement for *all* queries, also when a
+row exists but its requested start is out of range. -/
+theorem result_eq_lookup (w a : ℕ) (table : TournamentIntervalMemo.Table) (uniq : (table.map Sigma.fst).Nodup) :
+    result w a (cells table) = (TournamentIntervalMemo.lookup? a w table).map (fun p => record (encode p)) := by
+  cases found : TournamentIntervalMemo.lookup? a w table with
+  | some p => exact result_of_lookup table p found
+  | none =>
+    apply result_none
+    intro c hc hm
+    obtain ⟨r,hr,hc⟩ := List.mem_flatMap.mp hc
+    rcases r with ⟨rw,ps⟩
+    obtain ⟨j,rfl⟩ := List.mem_ofFn.mp hc
+    have same : rw = w ∧ j.val = a := by simpa [keyMatches] using hm
+    obtain ⟨rfl,rfl⟩ := same
+    have hh := lookup_row_entry table uniq ⟨rw,ps⟩ hr j
+    rw [found] at hh
+    contradiction
+
+theorem build_widths {n : ℕ} (adj : TournamentIntervalDP.Adjacency n) (oracle : TournamentIntervalMemo.Oracle n)
+    (layers : ℕ) (hl : layers ≤ n+1) :
+    ((TournamentIntervalMemo.build adj oracle layers hl).map Sigma.fst) = (List.range layers).reverse := by
+  induction layers with
+  | zero => rfl
+  | succ d ih => simp [TournamentIntervalMemo.build,ih (by omega),List.range_succ]
+
+theorem build_widths_nodup {n : ℕ} (adj : TournamentIntervalDP.Adjacency n) (oracle : TournamentIntervalMemo.Oracle n)
+    (layers : ℕ) (hl : layers ≤ n+1) : ((TournamentIntervalMemo.build adj oracle layers hl).map Sigma.fst).Nodup := by
+  rw [build_widths]
+  simpa using (List.nodup_range (n := layers))
+
+def table_result_in_time {m : ℕ} (qw qa : ℕ) (table : TournamentIntervalMemo.Table)
+    (uniq : (table.map Sigma.fst).Nodup) (extra : Fin m → List Symbol) (out : List Symbol) :
+    let ans := (TournamentIntervalMemo.lookup? qa qw table).map (fun p => record (encode p))
+    StateTransition.EvalsToInTime (machine m).step (config .copy (tableInput qw qa table extra) {output:=out})
+      (some (config (returnLabel ans) (tableInput qw qa table extra) {output:=ans.getD []++out}))
+      (8*(TournamentUnaryRecordStorage.tableWord table).length+4) := by
+  have z := lookup_in_time (tableInput qw qa table extra) (cells table) (table_words table).symm out
+  simpa only [tableInput,result_eq_lookup qw qa table uniq] using z
+
+/-- Callable successful lookup. The enclosing code supplies every non-hit
+instruction after relabeling. Its live hit label may continue into arbitrary code. -/
+def caller_table_hit_in_time {m w a : ℕ} {K L : Type} [DecidableEq K]
+    (ports : Stack m ≃ K) (M : L → Command K L) (labels : Label → L)
+    (code : ∀ pc, pc ≠ .hit → M (labels pc) = TournamentTM2Relabel.statement ports labels (program m pc))
+    (table : TournamentIntervalMemo.Table) (p : Rank w) (found : TournamentIntervalMemo.lookup? a w table = some p)
+    (extra : Fin m → List Symbol) (out : List Symbol) :
+    let inp := tableInput w a table extra
+    StateTransition.EvalsToInTime (TM2.step M) (cfg (labels .copy) ((bank inp {output:=out}) ∘ ports.symm))
+      (some (cfg (labels .hit) ((bank inp {output:=record (encode p)++out}) ∘ ports.symm)))
+      (8*(TournamentUnaryRecordStorage.tableWord table).length+4) :=
+  TournamentTM2Relabel.terminal_run ports labels (program m) M .hit rfl code _ _ rfl
+    (table_hit_in_time table p found extra out)
+
+end TournamentTM2MemoLookup
+
+end
+
+-- Source module: TournamentTM2RadixCounter
+section
+
+namespace TournamentTM2RadixCounter
+
+open Computability Turing
+open TournamentTM2UnaryDouble (Symbol Command unary token jump)
+open TournamentTM2Arithmetic (AddPorts cfg)
+open TournamentTimedTransfer (next stackFrame)
+
+/-- One runtime digit of radix used+free+1. Its value is used. -/
+structure Digit where
+  used : ℕ
+  free : ℕ
+  deriving DecidableEq, Repr
+
+def radix (d : Digit) := d.used+d.free+1
+
+def field (d : Digit) : List Symbol :=
+  unary d.used ++ List.replicate d.free (.bit false) ++ [.comma]
+
+/-- Least significant digit first. The logical sample is read in the reverse order. -/
+def word (xs : List Digit) := xs.flatMap field
+
+structure Cut where
+  overflow : Bool
+  zeros : List Digit
+  rest : List Digit
+  deriving Repr
+
+def cut : List Digit → Cut
+  | [] => ⟨true,[],[]⟩
+  | ⟨v,0⟩ :: xs =>
+    let c := cut xs
+    {c with zeros := ⟨0,v⟩ :: c.zeros}
+  | ⟨v,r+1⟩ :: xs => ⟨false,[],⟨v+1,r⟩ :: xs⟩
+
+def advance (xs : List Digit) := (cut xs).zeros ++ (cut xs).rest
+
+def value : List Digit → ℕ
+  | [] => 0
+  | d::xs => d.used + radix d * value xs
+
+def capacity (xs : List Digit) := (xs.map radix).prod
+
+theorem value_lt (xs : List Digit) : value xs < capacity xs := by
+  induction xs with
+  | nil => decide
+  | cons d xs ih =>
+    change d.used + radix d * value xs < radix d * capacity xs
+    have mul : radix d * (value xs + 1) ≤ radix d * capacity xs := Nat.mul_le_mul_left _ ih
+    rw [Nat.mul_succ] at mul
+    have : d.used < radix d := by unfold radix; omega
+    omega
+
+theorem advance_radices (xs : List Digit) : (advance xs).map radix = xs.map radix := by
+  induction xs with
+  | nil => rfl
+  | cons d xs ih =>
+    rcases d with ⟨v,_|r⟩
+    · change radix ⟨0,v⟩ :: (advance xs).map radix = radix ⟨v,0⟩ :: xs.map radix
+      simp [radix,ih]
+    · simp [advance, cut,radix,Nat.add_comm,Nat.add_left_comm]
+
+/-- Integer place-value rank increases by one, with exactly one capacity subtracted on overflow. -/
+theorem advance_value (xs : List Digit) :
+    value (advance xs) + (if (cut xs).overflow then capacity xs else 0) = value xs+1 := by
+  induction xs with
+  | nil => decide
+  | cons d xs ih =>
+    rcases d with ⟨v,_|r⟩
+    · change (0 + radix ⟨0,v⟩ * value (advance xs)) +
+        (if (cut xs).overflow then radix ⟨v,0⟩ * capacity xs else 0) = v + radix ⟨v,0⟩ * value xs + 1
+      cases h : (cut xs).overflow <;> simp [h,radix] at ih ⊢ <;> nlinarith
+    · change (v+1+radix ⟨v+1,r⟩*value xs)+(if false then capacity _ else 0) = v+radix ⟨v,r+1⟩*value xs+1
+      simp [radix]; ring
+
+theorem overflow_iff (xs : List Digit) : (cut xs).overflow = true ↔ value xs+1 = capacity xs := by
+  have rank := advance_value xs
+  have v := value_lt xs
+  have h := value_lt (advance xs)
+  have c : capacity (advance xs) = capacity xs := congrArg List.prod (advance_radices xs)
+  rw [c] at h
+  cases e : (cut xs).overflow <;> simp [e] at rank ⊢ <;> omega
+
+theorem overflow_zero (xs : List Digit) (h : (cut xs).overflow = true) : value (advance xs) = 0 := by
+  have v := advance_value xs
+  simp only [h, ↓reduceIte, (overflow_iff xs).1 h] at v
+  omega
+
+set_option backward.isDefEq.respectTransparency false in
+inductive Stage where
+  | scan | keep | roll | restore (overflow : Bool) | done (overflow : Bool)
+  deriving DecidableEq, Fintype
+
+variable {K L : Type} [DecidableEq K]
+
+/-- src holds the digits, dst holds temporarily removed one tokens, and tmp
+collects reset low digits in reverse order. All jumps clear the Boolean register. -/
+def code (p : AddPorts K) (link : Stage → L) : Stage → Command K L
+  | .scan => TournamentTM2RecordCopy.popCase p.src (jump (link (.restore true))) fun s =>
+      match s with
+      | .bit true => .push p.dst (fun _ => token) (jump (link .scan))
+      | .bit false => .push p.src (fun _ => token) (jump (link .keep))
+      | .comma => jump (link .roll)
+      | _ => jump (link (.restore true))
+  | .keep => .pop p.dst (fun _ s => s.isSome) (.branch id
+      (.push p.src (fun _ => token) (jump (link .keep))) (jump (link (.restore false))))
+  | .roll => .pop p.dst (fun _ s => s.isSome) (.branch id
+      (.push p.tmp (fun _ => .bit false) (jump (link .roll)))
+      (.push p.tmp (fun _ => .comma) (jump (link .scan))))
+  | .restore b => TournamentTM2MemoCell.moveStatement p.tmp p.src (link (.restore b)) (link (.done b))
+  | .done _ => .halt
+
+def Implements (M : L → Command K L) (p : AddPorts K) (link : Stage → L) : Prop :=
+  ∀ s, (∀ b, s ≠ .done b) → M (link s) = code p link s
+
+def phaseTime : List Digit → ℕ
+  | [] => 1
+  | ⟨v,0⟩::xs => 2*v+2+phaseTime xs
+  | ⟨v,_+1⟩::_ => 2*v+2
+
+def exactTime (xs : List Digit) := phaseTime xs + ((word (cut xs).zeros).length+1)
+
+private theorem chain {A : Type*} {f : A → A} {x y z : A} {a b : ℕ}
+    (ha : f^[a] x = y) (hb : f^[b] y = z) : f^[a+b] x = z := by
+  rw [Nat.add_comm a b,Function.iterate_add_apply,ha,hb]
+
+variable (M : L → Command K L) (p : AddPorts K) (link : Stage → L) (ok : Implements M p link)
+    (base : K → List Symbol)
+
+private def q (l : Stage) (w : List Symbol) (n : ℕ) (pending : List Symbol) :=
+  some (cfg (link l) (p.frame base w (unary n) pending))
+
+include ok in
+private theorem scan_run (v start : ℕ) (tail pending : List Symbol) :
+    (next (TM2.step M))^[v] (q p link base .scan (unary v++tail) start pending) =
+      q p link base .scan tail (start+v) pending := by
+  have one (s : List Symbol) (n : ℕ) : next (TM2.step M) (q p link base .scan (token::s) n pending) =
+      q p link base .scan s (n+1) pending := by
+    simp [q,next,cfg,TM2.step,ok .scan (by simp),code,TournamentTM2RecordCopy.popCase,TM2.stepAux,jump,
+      unary,List.replicate_succ]
+  induction v generalizing start with
+  | zero => simp [unary]
+  | succ v ih =>
+    rw [show unary (v+1)++tail=token::(unary v++tail) by simp [unary,List.replicate_succ],
+      Function.iterate_succ_apply,one,ih,show start+1+v=start+(v+1) by omega]
+
+include ok in
+private theorem keep_run (v : ℕ) (tail pending : List Symbol) :
+    (next (TM2.step M))^[v+1] (q p link base .keep tail v pending) =
+      q p link base (.restore false) (unary v++tail) 0 pending := by
+  have one (s : List Symbol) (n : ℕ) : next (TM2.step M) (q p link base .keep s (n+1) pending) =
+      q p link base .keep (token::s) n pending := by
+    simp [q,next,cfg,TM2.step,ok .keep (by simp),code,TM2.stepAux,jump,unary,List.replicate_succ]
+  induction v generalizing tail with
+  | zero => simp [q,next,cfg,TM2.step,ok .keep (by simp),code,TM2.stepAux,jump,unary]
+  | succ v ih =>
+    rw [Function.iterate_succ_apply,one,ih]
+    simp [unary,List.replicate_succ',List.append_assoc]
+
+include ok in
+private theorem roll_run (v : ℕ) (tail pending : List Symbol) :
+    (next (TM2.step M))^[v+1] (q p link base .roll tail v pending) =
+      q p link base .scan tail 0 (.comma::(List.replicate v (.bit false)++pending)) := by
+  have one (s : List Symbol) (n : ℕ) : next (TM2.step M) (q p link base .roll tail (n+1) s) =
+      q p link base .roll tail n (.bit false::s) := by
+    simp [q,next,cfg,TM2.step,ok .roll (by simp),code,TM2.stepAux,jump,unary,List.replicate_succ]
+  induction v generalizing pending with
+  | zero => simp [q,next,cfg,TM2.step,ok .roll (by simp),code,TM2.stepAux,jump,unary]
+  | succ v ih =>
+    rw [Function.iterate_succ_apply,one,ih]
+    simp [List.replicate_succ',List.append_assoc]
+
+include ok in
+theorem phase_exact (xs : List Digit) (pending : List Symbol) :
+    (next (TM2.step M))^[phaseTime xs] (q p link base .scan (word xs) 0 pending) =
+      q p link base (.restore (cut xs).overflow) (word (cut xs).rest) 0
+        ((word (cut xs).zeros).reverse ++ pending) := by
+  induction xs generalizing pending with
+  | nil => simp [phaseTime,cut,word,q,next,cfg,TM2.step,ok .scan (by simp),code,TournamentTM2RecordCopy.popCase,
+      TM2.stepAux,jump]
+  | cons d xs ih =>
+    rcases d with ⟨v,_|r⟩
+    · let t := word xs
+      have hs := scan_run M p link ok base v 0 (.comma::t) pending
+      rw [Nat.zero_add] at hs
+      have comma : (next (TM2.step M))^[1] (q p link base .scan (.comma::t) v pending) =
+          q p link base .roll t v pending := by
+        simp [q,next,cfg,TM2.step,ok .scan (by simp),code,TournamentTM2RecordCopy.popCase,TM2.stepAux,jump]
+      have h := chain (chain (chain hs comma) (roll_run M p link ok base v t pending)) (ih _)
+      simpa [phaseTime,cut,word,field,t,unary,List.reverse_append,List.append_assoc,Nat.two_mul,Nat.add_assoc,
+        Nat.add_comm,Nat.add_left_comm] using h
+    · let t := List.replicate r (.bit false) ++ [.comma] ++ word xs
+      have hs := scan_run M p link ok base v 0 (.bit false::t) pending
+      rw [Nat.zero_add] at hs
+      have flip : (next (TM2.step M))^[1] (q p link base .scan (.bit false::t) v pending) =
+          q p link base .keep (token::t) v pending := by
+        simp [q,next,cfg,TM2.step,ok .scan (by simp),code,TournamentTM2RecordCopy.popCase,TM2.stepAux,jump]
+      have h := chain (chain hs flip) (keep_run M p link ok base v (token::t) pending)
+      have rstep : List.replicate (r+1) (.bit false : Symbol) = .bit false :: List.replicate r (.bit false) :=
+        List.replicate_succ
+      have vstep : List.replicate (v+1) token = List.replicate v token ++ [token] := List.replicate_succ'
+      simpa [phaseTime,cut,word,field,t,unary,rstep,vstep,List.append_assoc,
+        Nat.two_mul,Nat.add_assoc,Nat.add_comm,Nat.add_left_comm] using h
+
+include ok in
+theorem advance_exact (xs : List Digit) :
+    (next (TM2.step M))^[exactTime xs] (some (cfg (link .scan) (p.frame base (word xs) [] []))) =
+      some (cfg (link (.done (cut xs).overflow)) (p.frame base (word (advance xs)) [] [])) := by
+  let c := cut xs
+  have fr (s w : List Symbol) : stackFrame (p.frame base [] [] []) p.tmp p.src s w = p.frame base w [] s := by
+    funext k
+    by_cases ht : k = p.tmp
+    · subst k; simp [stackFrame]
+    by_cases hs : k = p.src
+    · subst k; simp [stackFrame,p.ts.symm]
+    simp [stackFrame,ht,hs,AddPorts.frame,Function.update]
+  have h := phase_exact M p link ok base xs []
+  simp only [List.append_nil] at h
+  have back := TournamentTM2MemoCell.move_exact M p.ts (link (.restore c.overflow)) (link (.done c.overflow))
+    (ok _ (by simp)) (p.frame base [] [] []) (word c.zeros).reverse (word c.rest)
+  rw [List.length_reverse,List.reverse_reverse,fr,fr] at back
+  have total := chain h back
+  simpa only [q,c,exactTime,advance,word,List.flatMap_append,unary,List.replicate_zero] using total
+
+theorem phaseTime_le (xs : List Digit) : phaseTime xs ≤ 2*(word xs).length+1 := by
+  induction xs with
+  | nil => decide
+  | cons d xs ih =>
+    rcases d with ⟨v,_|r⟩ <;> simp [phaseTime,word,field,unary] at ih ⊢
+    omega
+
+theorem reset_size_le (xs : List Digit) : (word (cut xs).zeros).length ≤ (word xs).length := by
+  induction xs with
+  | nil => rfl
+  | cons d xs ih =>
+    rcases d with ⟨v,_|r⟩ <;> simp [cut,word,field,unary] at ih ⊢
+    omega
+
+theorem exactTime_le (xs : List Digit) : exactTime xs ≤ 3*(word xs).length+2 := by
+  unfold exactTime
+  have h := phaseTime_le xs
+  have z := reset_size_le xs
+  omega
+
+def ownPorts : AddPorts (Fin 3) := ⟨0,1,2,by decide,by decide,by decide⟩
+
+def machine : FinTM2 where
+  K := Fin 3
+  k₀ := ownPorts.src
+  k₁ := ownPorts.src
+  Γ _ := Symbol
+  Λ := Stage
+  main := .scan
+  σ := Bool
+  initialState := false
+  m := code ownPorts id
+
+def advance_in_time (xs : List Digit) (savedBank : Fin 3 → List Symbol) :
+    StateTransition.EvalsToInTime machine.step (cfg Stage.scan (ownPorts.frame savedBank (word xs) [] []))
+      (some (cfg (Stage.done (cut xs).overflow) (ownPorts.frame savedBank (word (advance xs)) [] [])))
+      (3*(word xs).length+2) :=
+  ⟨⟨_,advance_exact (code ownPorts id) ownPorts id (fun _ _ => rfl) savedBank xs⟩,exactTime_le xs⟩
+
+end TournamentTM2RadixCounter
+
+end
+
+-- Source module: TournamentTM2RadixEnumeration
+section
+
+namespace TournamentTM2RadixEnumeration
+
+open TournamentTM2RadixCounter
+open TournamentCandidateSearch (samples length_samples)
+open TournamentBranchEnumeration (sampleOptions count enumerate Rule)
+
+def digitOf {b : ℕ} (i : Fin b) : Digit := ⟨i.val, b - (i.val + 1)⟩
+
+@[simp] theorem radix_digitOf {b : ℕ} (i : Fin b) : radix (digitOf i) = b := by
+  simp only [radix,digitOf]
+  omega
+
+def digitsFor {b : ℕ} : (d : ℕ) → (Fin d → Fin b) → List Digit
+  | 0, _ => []
+  | d+1, f => digitsFor d (Fin.tail f) ++ [digitOf (f 0)]
+
+@[simp] theorem capacity_append (xs ys : List Digit) :
+    capacity (xs++ys) = capacity xs * capacity ys := by simp [capacity]
+
+theorem value_append (xs ys : List Digit) : value (xs++ys) = value xs + capacity xs * value ys := by
+  induction xs with
+  | nil => simp [value,capacity]
+  | cons x xs ih => simp [value,ih,capacity]; ring
+
+@[simp] theorem capacity_digitsFor {b : ℕ} (d : ℕ) (f : Fin d → Fin b) :
+    capacity (digitsFor d f) = b^d := by
+  induction d with
+  | zero => rfl
+  | succ d ih =>
+    rw [digitsFor,capacity_append,ih]
+    simp [capacity,pow_succ]
+
+theorem value_digitsFor_succ {b : ℕ} (d : ℕ) (f : Fin (d+1) → Fin b) :
+    value (digitsFor (d+1) f) = (f 0).val * b^d + value (digitsFor d (Fin.tail f)) := by
+  rw [digitsFor,value_append,capacity_digitsFor]
+  simp [digitOf,value,Nat.mul_comm,Nat.add_comm]
+
+variable {α β : Type*}
+
+/-- Index a rectangular flatMap when every branch has the same runtime length. -/
+theorem flatMap_at (xs : List α) (f : α → List β) (w : ℕ) (h : ∀ a ∈ xs, (f a).length = w)
+    (i j : ℕ) (a : α) (b : β) (hi : xs[i]? = some a) (hj : (f a)[j]? = some b) :
+    (xs.flatMap f)[i*w+j]? = some b := by
+  induction xs generalizing i with
+  | nil => simp at hi
+  | cons x xs ih =>
+    have hw := h x (by simp)
+    cases i with
+    | zero =>
+      simp only [List.getElem?_cons_zero,Option.some.injEq] at hi
+      subst x
+      have jlt : j < (f a).length := (List.getElem?_eq_some_iff.mp hj).1
+      simpa [List.getElem?_append_left jlt] using hj
+    | succ i =>
+      simp only [List.getElem?_cons_succ] at hi
+      have bound : (f x).length ≤ (i+1)*w+j := by rw [hw,Nat.succ_mul]; omega
+      rw [List.flatMap_cons,List.getElem?_append_right bound,hw,Nat.succ_mul,
+        show i*w+w+j-w=i*w+j by omega]
+      exact ih (fun y hy => h y (by simp [hy])) i hi
+
+theorem product_at (xs : List α) (ys : List β) (i j : ℕ) (a : α) (b : β)
+    (hi : xs[i]? = some a) (hj : ys[j]? = some b) :
+    (xs ×ˢ ys)[i*ys.length+j]? = some (a,b) := by
+  exact flatMap_at xs (fun x => ys.map (x,·)) ys.length (by simp) i j a (a,b) hi (by simp [hj])
+
+/-- The most significant draw is the first function index, while the physical head is the last. -/
+theorem samples_at (xs : List α) (d : ℕ) (f : Fin d → Fin xs.length) :
+    (samples xs d)[value (digitsFor d f)]? = some (fun i => xs.get (f i)) := by
+  induction d with
+  | zero =>
+    simp only [samples,digitsFor,value,List.getElem?_cons_zero,Option.some.injEq]
+    funext i; exact Fin.elim0 i
+  | succ d ih =>
+    rw [samples,value_digitsFor_succ,List.getElem?_map,← length_samples xs d,
+      product_at _ _ _ _ (xs.get (f 0)) _ (by simp) (ih (Fin.tail f))]
+    simp only [Option.map_some,Option.some.injEq]
+    funext i
+    refine Fin.cases ?_ (fun j => ?_) i <;> rfl
+
+abbrev alphabet (k : ℕ) (vs : List α) := vs ×ˢ List.finRange k
+abbrev draws (t : ℕ) (vs : List α) := if vs.isEmpty then 0 else t^2
+abbrev Choice (k t : ℕ) (vs : List α) := Fin (draws t vs) → Fin (alphabet k vs).length
+
+def decode (k t : ℕ) (vs : List α) (f : Choice k t vs) : List (α × Fin k) :=
+  List.ofFn (fun i => (alphabet k vs).get (f i))
+
+theorem sampleOptions_at (k t : ℕ) (vs : List α) (f : Choice k t vs) :
+    (sampleOptions k t vs)[value (digitsFor _ f)]? = some (decode k t vs f) := by
+  simp only [sampleOptions,List.getElem?_map,samples_at,decode,Option.map_some]
+
+/-- Each element chooses the original draw positions for one block. Later blocks are less significant. -/
+def Schedule (k t : ℕ) : List (List α) → Type
+  | [] => PUnit
+  | _::bs => Choice k t bs.flatten × Schedule k t bs
+
+def pack (k t : ℕ) : (bs : List (List α)) → Schedule k t bs → List Digit
+  | [], _ => []
+  | _::bs, s => pack k t bs s.2 ++ digitsFor _ s.1
+
+def emit {k : ℕ} (rule : Rule α k) (t : ℕ) (p : List (α × Fin k)) :
+    (bs : List (List α)) → Schedule k t bs → List (α × Fin k)
+  | [], _ => []
+  | b::bs, s =>
+    let sample := decode k t bs.flatten s.1
+    let tagged := b.map (TournamentSamplingStep.tag (rule p bs.flatten.length sample))
+    tagged ++ emit rule t (p++tagged) bs s.2
+
+theorem capacity_pack (k t : ℕ) (bs : List (List α)) (s : Schedule k t bs) :
+    capacity (pack k t bs s) = count k t bs := by
+  induction bs with
+  | nil => rfl
+  | cons b bs ih =>
+    rw [pack,capacity_append,ih,capacity_digitsFor,count,TournamentBranchEnumeration.length_sampleOptions]
+    simp [alphabet,draws,List.length_product,Nat.mul_comm]
+
+/-- Index into the actual original enumerate, preserving order and all duplicate branches. -/
+theorem enumerate_at {k : ℕ} (rule : Rule α k) (t : ℕ) (p : List (α × Fin k))
+    (bs : List (List α)) (s : Schedule k t bs) :
+    (enumerate rule t p bs)[value (pack k t bs s)]? = some (emit rule t p bs s) := by
+  induction bs generalizing p with
+  | nil => rfl
+  | cons b bs ih =>
+    let opts := sampleOptions k t bs.flatten
+    let tagFor := fun sm => b.map (TournamentSamplingStep.tag (rule p bs.flatten.length sm))
+    let tailFor := fun sm => (enumerate rule t (p++tagFor sm) bs).map (tagFor sm ++ ·)
+    have widths (a) (_ : a ∈ opts) : (tailFor a).length = count k t bs := by
+      simp [tailFor,TournamentBranchEnumeration.length_enumerate]
+    have hit := flatMap_at opts tailFor _ widths _ (value (pack k t bs s.2)) _
+      (emit rule t p (b::bs) s) (sampleOptions_at k t bs.flatten s.1)
+      (by
+        simp only [tailFor,List.getElem?_map,ih,Option.map_some]
+        rfl)
+    rw [pack,value_append,capacity_pack,Nat.add_comm,Nat.mul_comm]
+    exact hit
+
+private theorem splitIndex (a b i : ℕ) (h : i < a*b) :
+    i/b < a ∧ i%b < b ∧ (i/b)*b+i%b = i := by
+  have hb : 0 < b := by by_contra! hn; simp [Nat.eq_zero_of_le_zero hn] at h
+  exact ⟨(Nat.div_lt_iff_lt_mul hb).2 h, Nat.mod_lt _ hb, Nat.div_add_mod' i b⟩
+
+theorem digitsFor_surj (b d i : ℕ) (h : i < b^d) : ∃ f : Fin d → Fin b, value (digitsFor d f) = i := by
+  induction d generalizing i with
+  | zero =>
+    refine ⟨Fin.elim0,?_⟩
+    change 0 = i
+    simpa using (Nat.eq_zero_of_le_zero (by simpa using h : i ≤ 0)).symm
+  | succ d ih =>
+    have ⟨hh,ht,eqn⟩ := splitIndex b (b^d) i (by simpa [pow_succ,Nat.mul_comm] using h)
+    obtain ⟨tail,he⟩ := ih _ ht
+    refine ⟨Fin.cons ⟨i/(b^d),hh⟩ tail,?_⟩
+    simpa [value_digitsFor_succ,he] using eqn
+
+theorem pack_surj (k t : ℕ) (bs : List (List α)) (i : ℕ) (hi : i < count k t bs) :
+    ∃ s : Schedule k t bs, value (pack k t bs s) = i := by
+  induction bs generalizing i with
+  | nil =>
+    refine ⟨PUnit.unit,?_⟩
+    change 0 = i
+    change i < 1 at hi
+    omega
+  | cons b bs ih =>
+    let n := count k t bs
+    let m := (sampleOptions k t bs.flatten).length
+    obtain ⟨hh,ht,eqn⟩ := splitIndex m n i hi
+    have hm : m = (alphabet k bs.flatten).length^(draws t bs.flatten) := by
+      simp [m,alphabet,draws,TournamentBranchEnumeration.length_sampleOptions,List.length_product]
+    obtain ⟨head,he⟩ := digitsFor_surj _ _ _ (hm ▸ hh)
+    obtain ⟨tail,te⟩ := ih _ ht
+    refine ⟨(head,tail),?_⟩
+    simpa [pack,value_append,capacity_pack,he,te,n,Nat.mul_comm,Nat.add_comm] using eqn
+
+/-- Every index of the original dense search has a physical mixed-base digit record with that ordinal. -/
+theorem enumerate_coverage {k : ℕ} (rule : Rule α k) (t : ℕ) (p : List (α × Fin k))
+    (bs : List (List α)) (i : ℕ) (hi : i < count k t bs) :
+    ∃ s : Schedule k t bs, value (pack k t bs s) = i ∧ (enumerate rule t p bs)[i]? = some (emit rule t p bs s) := by
+  obtain ⟨s,hs⟩ := pack_surj k t bs i hi
+  exact ⟨s,hs,hs ▸ enumerate_at rule t p bs s⟩
+
+theorem digitsFor_radices {b : ℕ} (d : ℕ) (f : Fin d → Fin b) :
+    (digitsFor d f).map radix = List.replicate d b := by
+  induction d with
+  | zero => rfl
+  | succ d ih => simp [digitsFor,ih,List.replicate_succ']
+
+theorem pack_radices (k t : ℕ) (bs : List (List α)) (s s' : Schedule k t bs) :
+    (pack k t bs s).map radix = (pack k t bs s').map radix := by
+  induction bs with
+  | nil => rfl
+  | cons b bs ih => simp [pack,digitsFor_radices,ih s.2 s'.2]
+
+theorem digits_ext {xs ys : List Digit} (hs : xs.map radix = ys.map radix) (hv : value xs = value ys) : xs = ys := by
+  induction xs generalizing ys with
+  | nil => cases ys <;> simp_all
+  | cons x xs ih =>
+    cases ys with
+    | nil => simp at hs
+    | cons y ys =>
+      simp only [List.map_cons,List.cons.injEq] at hs
+      obtain ⟨hr,ht⟩ := hs
+      have head (d : Digit) (zs : List Digit) : value (d::zs) % radix d = d.used := by
+        rw [value,Nat.add_mul_mod_self_left,Nat.mod_eq_of_lt]
+        unfold radix; omega
+      have hu : x.used = y.used := by rw [← head x xs,← head y ys,hv,hr]
+      have eq : x = y := by cases x; cases y; simp [radix] at hr hu; congr 1; omega
+      subst y
+      simp only [value,Nat.add_left_cancel_iff] at hv
+      exact congrArg (x :: ·) (ih ht (Nat.mul_left_cancel (by unfold radix; omega) hv))
+
+/-- The next physical record is itself a packed original schedule, with the correct next branch. -/
+theorem advance_schedule {k : ℕ} (rule : Rule α k) (t : ℕ) (p : List (α × Fin k))
+    (bs : List (List α)) (s : Schedule k t bs) :
+    ∃ s' : Schedule k t bs, advance (pack k t bs s) = pack k t bs s' ∧
+      (enumerate rule t p bs)[value (advance (pack k t bs s))]? = some (emit rule t p bs s') := by
+  let xs := pack k t bs s
+  have h : capacity (advance xs) = capacity xs := congrArg List.prod (advance_radices xs)
+  have lt : value (advance xs) < count k t bs := (value_lt _).trans_eq (h.trans (capacity_pack k t bs s))
+  obtain ⟨s',hv,hit⟩ := enumerate_coverage rule t p bs _ lt
+  exact ⟨s',digits_ext ((advance_radices xs).trans (pack_radices k t bs s s')) hv.symm,hit⟩
+
+end TournamentTM2RadixEnumeration
+
+end
+
+-- Source module: TournamentTM2RadixInit
+section
+
+namespace TournamentTM2RadixInit
+
+open Computability Turing
+open TournamentTM2UnaryDouble (Symbol Command token unary jump)
+open TournamentTM2Arithmetic (AddPorts MulPorts cfg)
+open TournamentTM2RadixCounter (Digit word field)
+open TournamentTimedTransfer (next stackFrame)
+
+set_option backward.isDefEq.respectTransparency false in
+inductive Label where
+  | check | copy | copyBack | loop | scan | restore | ready | noChoices
+  deriving DecidableEq, Fintype
+
+variable {K L : Type} [DecidableEq K]
+
+/-- The five ports, in frame order, are number of digits, fuel, scratch,
+actual radix, output. Both runtime arguments are restored. -/
+def code (p : MulPorts K) (link : Label → L) : Label → Command K L
+  | .check => .peek p.src (fun _ s => s.isSome) (.branch id
+      (.peek p.times (fun _ s => s.isSome) (.branch id (jump (link .copy)) (jump (link .noChoices))))
+      (jump (link .ready)))
+  | .copy => TournamentTM2Arithmetic.addStatement p.toAddPorts (link .copy) (link .copyBack)
+  | .copyBack => TournamentTM2BoolScan.moveStatement p.tmp p.src (link .copyBack) (link .loop)
+  | .loop => .pop p.dst (fun _ s => s.isSome) (.branch id
+      (.push p.saved (fun _ => .comma) (.pop p.times (fun _ _ => false)
+        (.push p.tmp (fun _ => token) (jump (link .scan))))) (jump (link .ready)))
+  | .scan => .pop p.times (fun _ s => s.isSome) (.branch id
+      (.push p.tmp (fun _ => token) (.push p.saved (fun _ => .bit false) (jump (link .scan))))
+      (jump (link .restore)))
+  | .restore => TournamentTM2BoolScan.moveStatement p.tmp p.times (link .restore) (link .loop)
+  | .ready | .noChoices => .halt
+
+def Implements (M : L → Command K L) (p : MulPorts K) (link : Label → L) :=
+  ∀ q, q ≠ .ready → q ≠ .noChoices → M (link q) = code p link q
+
+def zeroDigits (d b : ℕ) : List Digit := List.replicate d ⟨0,b-1⟩
+
+def valid (d b : ℕ) : Bool := decide (d = 0 ∨ 0 < b)
+
+def result (d b : ℕ) (out : List Symbol) :=
+  if valid d b then word (zeroDigits d b) ++ out else out
+
+def exitLabel (d b : ℕ) := if valid d b then Label.ready else .noChoices
+
+def elapsed (d b : ℕ) := if d=0 ∨ b=0 then 1 else d*(2*b+2) + 2*d + 4
+
+@[simp] private theorem src_get (p : MulPorts K) (f x a t n s) : p.frame f x a t n s p.src = x :=
+  by simp [MulPorts.frame]
+@[simp] private theorem dst_get (p : MulPorts K) (f x a t n s) : p.frame f x a t n s p.dst = a :=
+  by simp [MulPorts.frame]
+@[simp] private theorem tmp_get (p : MulPorts K) (f x a t n s) : p.frame f x a t n s p.tmp = t :=
+  by simp [MulPorts.frame]
+@[simp] private theorem src_set (p : MulPorts K) (f x a t n s v) :
+    Function.update (p.frame f x a t n s) p.src v = p.frame f v a t n s := by simp [MulPorts.frame]
+@[simp] private theorem dst_set (p : MulPorts K) (f x a t n s v) :
+    Function.update (p.frame f x a t n s) p.dst v = p.frame f x v t n s := by simp [MulPorts.frame]
+@[simp] private theorem tmp_set (p : MulPorts K) (f x a t n s v) :
+    Function.update (p.frame f x a t n s) p.tmp v = p.frame f x a v n s := by simp [MulPorts.frame]
+
+variable (M : L → Command K L) (p : MulPorts K) (link : Label → L) (ok : Implements M p link)
+    (base : K → List Symbol)
+
+private def q (l : Label) (d f s b : ℕ) (out : List Symbol) :=
+  some (cfg (link l) (p.frame base (unary d) (unary f) (unary s) (unary b) out))
+
+private theorem chain {A : Type*} {f : A → A} {x y z : A} {a b : ℕ}
+    (ha : f^[a] x = y) (hb : f^[b] y = z) : f^[a+b] x = z := by
+  rw [Nat.add_comm a b,Function.iterate_add_apply,ha,hb]
+
+include ok in
+private theorem scan_exact (d f s b : ℕ) (out : List Symbol) :
+    (next (TM2.step M))^[b+1] (q p link base .scan d f s b out) =
+      q p link base .restore d f (s+b) 0 (List.replicate b (.bit false)++out) := by
+  have one (a r : ℕ) (w : List Symbol) :
+      next (TM2.step M) (q p link base .scan d f a (r+1) w) = q p link base .scan d f (a+1) r (.bit false::w) := by
+    simp [q,cfg,next,TM2.step,ok .scan (by decide) (by decide),code,TM2.stepAux,jump,unary,List.replicate_succ]
+  induction b generalizing s out with
+  | zero => simp [q,cfg,next,TM2.step,ok .scan (by decide) (by decide),code,TM2.stepAux,jump,unary]
+  | succ b ih =>
+    rw [Function.iterate_succ_apply,one,ih]
+    simp [List.replicate_succ',List.append_assoc,show s+1+b=s+(b+1) by omega]
+
+include ok in
+private theorem restore_exact (d f s b : ℕ) (out : List Symbol) :
+    (next (TM2.step M))^[s+1] (q p link base .restore d f s b out) = q p link base .loop d f 0 (b+s) out := by
+  have one (r a : ℕ) : next (TM2.step M) (q p link base .restore d f (r+1) a out) =
+      q p link base .restore d f r (a+1) out := by
+    simp [q,cfg,next,TM2.step,ok .restore (by decide) (by decide),code,TournamentTM2BoolScan.moveStatement,
+      TournamentTM2UnaryDouble.restoreStmt,TM2.stepAux,jump,unary,List.replicate_succ]
+  induction s generalizing b with
+  | zero => simp [q,cfg,next,TM2.step,ok .restore (by decide) (by decide),code,TournamentTM2BoolScan.moveStatement,
+      TournamentTM2UnaryDouble.restoreStmt,TM2.stepAux,jump,unary]
+  | succ s ih => rw [Function.iterate_succ_apply,one,ih,show b+1+s=b+(s+1) by omega]
+
+include ok in
+theorem emit_exact (d fuel r : ℕ) (out : List Symbol) :
+    (next (TM2.step M))^[fuel*(2*(r+1)+2)+1] (q p link base .loop d fuel 0 (r+1) out) =
+      q p link base .ready d 0 0 (r+1) (word (zeroDigits fuel (r+1))++out) := by
+  have one (f : ℕ) (w : List Symbol) : (next (TM2.step M))^[1] (q p link base .loop d (f+1) 0 (r+1) w) =
+      q p link base .scan d f 1 r (.comma::w) := by
+    simp [q,cfg,next,TM2.step,ok .loop (by decide) (by decide),code,TM2.stepAux,jump,unary,List.replicate_succ]
+  induction fuel generalizing out with
+  | zero => simp [q,cfg,next,TM2.step,ok .loop (by decide) (by decide),code,TM2.stepAux,jump,unary,word,zeroDigits]
+  | succ f ih =>
+    have h := chain (one f out) (scan_exact M p link ok base d f 1 r (.comma::out))
+    rw [show 1+r = r+1 by omega] at h
+    have restore := restore_exact M p link ok base d f (r+1) 0 (List.replicate r (.bit false) ++ .comma :: out)
+    rw [Nat.zero_add] at restore
+    have complete := chain (chain h restore) (ih _)
+    have time : 1+(r+1)+(r+1+1)+(f*(2*(r+1)+2)+1)=(f+1)*(2*(r+1)+2)+1 := by ring
+    rw [time] at complete
+    simpa [zeroDigits,List.replicate_succ',word,field,unary,List.append_assoc] using complete
+
+include ok in
+theorem init_exact (d b : ℕ) (out : List Symbol) :
+    (next (TM2.step M))^[elapsed d b]
+      (some (cfg (link .check) (p.frame base (unary d) [] [] (unary b) out))) =
+      some (cfg (link (exitLabel d b)) (p.frame base (unary d) [] [] (unary b) (result d b out))) := by
+  cases d with
+  | zero =>
+    simp [elapsed,exitLabel,result,valid,zeroDigits,word,cfg,next,TM2.step,ok .check (by decide) (by decide),
+      code,TM2.stepAux,jump,unary]
+  | succ d =>
+    cases b with
+    | zero =>
+      simp [elapsed,exitLabel,result,valid,cfg,next,TM2.step,ok .check (by decide) (by decide),code,TM2.stepAux,jump,
+        unary,List.replicate_succ]
+    | succ b =>
+      have first : (next (TM2.step M))^[1] (q p link base .check (d+1) 0 0 (b+1) out) =
+          q p link base .copy (d+1) 0 0 (b+1) out := by
+        simp [q,cfg,next,TM2.step,ok .check (by decide) (by decide),code,TM2.stepAux,jump,unary,List.replicate_succ]
+      have cp : (next (TM2.step M))^[2*(d+1)+2] (q p link base .copy (d+1) 0 0 (b+1) out) =
+          q p link base .loop (d+1) (d+1) 0 (b+1) out :=
+        TournamentTM2Arithmetic.copy_exact M p.toAddPorts _ _ _ (ok .copy (by decide) (by decide))
+          (ok .copyBack (by decide) (by decide)) (stackFrame base p.times p.saved (unary (b+1)) out) (d+1)
+      have h := chain (chain first cp) (emit_exact M p link ok base (d+1) (d+1) b out)
+      have time : 1+(2*(d+1)+2)+((d+1)*(2*(b+1)+2)+1) = elapsed (d+1) (b+1) := by simp [elapsed]; ring
+      rw [time] at h
+      simpa [q,exitLabel,result,valid,unary] using h
+
+theorem word_length (d b : ℕ) (hb : 0 < b) : (word (zeroDigits d b)).length = d*b := by
+  cases b with
+  | zero => omega
+  | succ b =>
+    induction d with
+    | zero => simp [word,zeroDigits]
+    | succ d ih => simp [zeroDigits,List.replicate_succ,word,field,unary,Nat.succ_mul] at ih ⊢; omega
+
+theorem elapsed_le (d b : ℕ) : elapsed d b ≤ 2*(result d b []).length+4*d+4 := by
+  by_cases h : d=0 ∨ b=0
+  · simp [elapsed,h]
+  · have hb : 0 < b := by omega
+    simp [elapsed,h,result,valid,hb,word_length]
+    ring_nf
+    omega
+
+def ports : MulPorts (Fin 5) where
+  src := 0
+  dst := 1
+  tmp := 2
+  times := 3
+  saved := 4
+  sd := by decide
+  ts := by decide
+  td := by decide
+  separate := by decide
+  timesOutside := by decide
+  savedOutside := by decide
+
+def machine : FinTM2 where
+  K := Fin 5
+  k₀ := ports.src
+  k₁ := ports.saved
+  Γ _ := Symbol
+  Λ := Label
+  main := .check
+  σ := Bool
+  initialState := false
+  m := code ports id
+
+def init_in_time (base : Fin 5 → List Symbol) (d b : ℕ) (out : List Symbol) :
+    StateTransition.EvalsToInTime machine.step (cfg Label.check (ports.frame base (unary d) [] [] (unary b) out))
+      (some (cfg (exitLabel d b) (ports.frame base (unary d) [] [] (unary b) (result d b out))))
+      (2*(result d b []).length+4*d+4) :=
+  ⟨⟨_,init_exact (code ports id) ports id (fun _ _ _ => rfl) base d b out⟩,elapsed_le d b⟩
+
+end TournamentTM2RadixInit
+
+end
+
+-- Source module: TournamentTM2RadixLoop
+section
+
+namespace TournamentTM2RadixLoop
+
+open Computability Turing
+open TournamentTM2UnaryDouble (Symbol Command jump token unary)
+open TournamentTM2Arithmetic (AddPorts cfg)
+open TournamentTimedTransfer (next)
+open TournamentTM2RadixCounter (Digit Stage radix word field value capacity advance exactTime cut)
+
+def zeroed (xs : List Digit) : List Digit := (xs.map radix).map (fun b => ⟨0,b-1⟩)
+
+theorem zeroed_radices (xs : List Digit) : (zeroed xs).map radix = xs.map radix := by
+  induction xs with
+  | nil => rfl
+  | cons x xs ih =>
+    change radix ⟨0,radix x-1⟩ :: (zeroed xs).map radix = radix x :: xs.map radix
+    simp [radix,ih]
+
+@[simp] theorem zeroed_value (xs : List Digit) : value (zeroed xs) = 0 := by
+  induction xs with
+  | nil => rfl
+  | cons x xs ih => change 0+radix _ * value (zeroed xs) = 0; simp [ih]
+
+theorem zeroed_capacity (xs : List Digit) : capacity (zeroed xs) = capacity xs :=
+  congrArg List.prod (zeroed_radices xs)
+
+theorem advance_zeroed (xs : List Digit) : zeroed (advance xs) = zeroed xs :=
+  congrArg (List.map (fun b => (⟨0,b-1⟩ : Digit))) (TournamentTM2RadixCounter.advance_radices xs)
+
+theorem advance_capacity (xs : List Digit) : capacity (advance xs) = capacity xs :=
+  congrArg List.prod (TournamentTM2RadixCounter.advance_radices xs)
+
+theorem length_word (xs : List Digit) : (word xs).length = (xs.map radix).sum := by
+  induction xs with
+  | nil => rfl
+  | cons x xs ih => simp [word,field,unary,radix] at ih ⊢; omega
+
+theorem advance_length (xs : List Digit) : (word (advance xs)).length = (word xs).length := by
+  rw [length_word,length_word,TournamentTM2RadixCounter.advance_radices]
+
+theorem iter_radices (i : ℕ) (ds : List Digit) : (advance^[i] ds).map radix = ds.map radix := by
+  induction i with
+  | zero => rfl
+  | succ i ih => rw [Function.iterate_succ_apply',TournamentTM2RadixCounter.advance_radices,ih]
+
+private theorem no_wrap (xs : List Digit) (h : value xs+1 < capacity xs) :
+    (cut xs).overflow = false ∧ value (advance xs) = value xs+1 := by
+  have b : (cut xs).overflow = false := by
+    cases e : (cut xs).overflow
+    · rfl
+    · have := (TournamentTM2RadixCounter.overflow_iff xs).mp e; omega
+  exact ⟨b,by simpa [b] using TournamentTM2RadixCounter.advance_value xs⟩
+
+private theorem wraps (xs : List Digit) (h : value xs+1 = capacity xs) :
+    (cut xs).overflow = true ∧ advance xs = zeroed xs := by
+  have b := (TournamentTM2RadixCounter.overflow_iff xs).mpr h
+  exact ⟨b,TournamentTM2RadixEnumeration.digits_ext
+    ((TournamentTM2RadixCounter.advance_radices xs).trans (zeroed_radices xs).symm)
+    ((TournamentTM2RadixCounter.overflow_zero xs b).trans (zeroed_value xs).symm)⟩
+
+variable {X K L : Type} [DecidableEq K]
+
+def visits : ℕ → List Digit → List (List Digit)
+  | 0,_ => []
+  | n+1,xs => xs :: visits n (advance xs)
+
+/-- Every certified body invocation uses one distinct index in increasing original order. -/
+theorem visit_values (n : ℕ) (xs : List Digit) (h : value xs+n ≤ capacity xs) :
+    (visits n xs).map value = List.range' (value xs) n := by
+  induction n generalizing xs with
+  | zero => rfl
+  | succ n ih =>
+    cases n with
+    | zero => rfl
+    | succ n =>
+      obtain ⟨_,hv⟩ := no_wrap xs (by omega)
+      have ok : value (advance xs)+(n+1) ≤ capacity (advance xs) := by rw [advance_capacity,hv]; omega
+      rw [visits,List.map_cons,ih _ ok,List.range'_succ,hv]
+      rfl
+
+def result (body : List Digit → X → X) : ℕ → List Digit → X → X
+  | 0, _, x => x
+  | n+1, ds, x => result body n (advance ds) (body ds x)
+
+def elapsed (body : List Digit → X → X) (steps : List Digit → X → ℕ) : ℕ → List Digit → X → ℕ
+  | 0, _, _ => 0
+  | n+1, ds, x => (steps ds x + exactTime ds) + elapsed body steps n (advance ds) (body ds x)
+
+theorem elapsed_le (body : List Digit → X → X) (steps : List Digit → X → ℕ) (T : ℕ)
+    (ub : ∀ ds x, steps ds x ≤ T) (n : ℕ) (ds : List Digit) (x : X) :
+    elapsed body steps n ds x ≤ n*(T+3*(word ds).length+2) := by
+  induction n generalizing ds x with
+  | zero => simp [elapsed]
+  | succ n ih =>
+    have h := ih (advance ds) (body ds x)
+    rw [advance_length] at h
+    have c := TournamentTM2RadixCounter.exactTime_le ds
+    have b := ub ds x
+    rw [elapsed,Nat.succ_mul]
+    omega
+
+private theorem chain {A : Type*} {f : A → A} {x y z : A} {a b : ℕ}
+    (ha : f^[a] x = y) (hb : f^[b] y = z) : f^[a+b] x = z := by
+  rw [Nat.add_comm a b,Function.iterate_add_apply,ha,hb]
+
+section Execution
+
+variable (M : L → Command K L) (p : AddPorts K) (link : Stage → L)
+    (ok : TournamentTM2RadixCounter.Implements M p link)
+    (bank : X → K → List Symbol) (body : List Digit → X → X) (steps : List Digit → X → ℕ)
+
+/-- Both destination labels of the primitive are live: false aliases the
+caller's candidate entry and true is the final continuation. -/
+def BodyExact (shape : List ℕ) : Prop := ∀ ds x, ds.map radix = shape → (next (TM2.step M))^[steps ds x]
+    (some (cfg (link (.done false)) (p.frame (bank x) (word ds) [] []))) =
+    some (cfg (link .scan) (p.frame (bank (body ds x)) (word ds) [] []))
+
+include ok in
+theorem loop_exact (shape : List ℕ) (runBody : BodyExact M p link bank body steps shape)
+    (n : ℕ) (ds : List Digit) (x : X) (hshape : ds.map radix = shape) (h : value ds+(n+1) = capacity ds) :
+    (next (TM2.step M))^[elapsed body steps (n+1) ds x]
+      (some (cfg (link (.done false)) (p.frame (bank x) (word ds) [] []))) =
+      some (cfg (link (.done true)) (p.frame (bank (result body (n+1) ds x)) (word (zeroed ds)) [] [])) := by
+  have first (zs : List Digit) (a : X) (hs : zs.map radix = shape) := chain (runBody zs a hs)
+    (TournamentTM2RadixCounter.advance_exact M p link ok (bank (body zs a)) zs)
+  induction n generalizing ds x with
+  | zero =>
+    obtain ⟨hb,hw⟩ := wraps ds h
+    simpa [elapsed,result,hb,hw] using first ds x hshape
+  | succ n ih =>
+    obtain ⟨hb,hv⟩ := no_wrap ds (by omega)
+    have hn : value (advance ds)+(n+1) = capacity (advance ds) := by rw [advance_capacity,hv]; omega
+    have f := first ds x hshape
+    rw [hb] at f
+    simpa only [elapsed,result,advance_zeroed] using (chain f (ih _ _ ((TournamentTM2RadixCounter.advance_radices ds).trans hshape) hn))
+
+include ok in
+theorem full_exact (ds : List Digit) (x : X) (runBody : BodyExact M p link bank body steps (ds.map radix))
+    (hz : value ds = 0) :
+    (next (TM2.step M))^[elapsed body steps (capacity ds) ds x]
+      (some (cfg (link (.done false)) (p.frame (bank x) (word ds) [] []))) =
+      some (cfg (link (.done true)) (p.frame (bank (result body (capacity ds) ds x)) (word ds) [] [])) := by
+  obtain ⟨n,hn⟩ : ∃ n, capacity ds=n+1 := Nat.exists_eq_succ_of_ne_zero (by have := TournamentTM2RadixCounter.value_lt ds; omega)
+  have eq : zeroed ds = ds := TournamentTM2RadixEnumeration.digits_ext (zeroed_radices ds) ((zeroed_value ds).trans hz.symm)
+  rw [hn]
+  simpa only [eq] using loop_exact M p link ok bank body steps _ runBody n ds x rfl (by omega)
+
+include ok in
+theorem checkpoint_exact (shape : List ℕ) (runBody : BodyExact M p link bank body steps shape)
+    (i : ℕ) (ds : List Digit) (x : X) (hs : ds.map radix = shape) (hi : value ds+i < capacity ds) :
+    (next (TM2.step M))^[elapsed body steps i ds x]
+      (some (cfg (link (.done false)) (p.frame (bank x) (word ds) [] []))) =
+      some (cfg (link (.done false)) (p.frame (bank (result body i ds x)) (word (advance^[i] ds)) [] [])) ∧
+      value (advance^[i] ds) = value ds+i := by
+  induction i generalizing ds x with
+  | zero => simp [elapsed,result]
+  | succ i ih =>
+    obtain ⟨hb,hv⟩ := no_wrap ds (by omega)
+    have lt : value (advance ds)+i < capacity (advance ds) := by rw [advance_capacity,hv]; omega
+    have h := chain (runBody ds x hs)
+      (TournamentTM2RadixCounter.advance_exact M p link ok (bank (body ds x)) ds)
+    rw [hb] at h
+    obtain ⟨rest,rank⟩ := ih (advance ds) (body ds x) ((TournamentTM2RadixCounter.advance_radices ds).trans hs) lt
+    refine ⟨?_,?_⟩
+    · simpa only [elapsed,result,Function.iterate_succ_apply] using chain h rest
+    · rw [Function.iterate_succ_apply,rank,hv]; omega
+
+include ok in
+/-- At each candidate entry of the actual machine, the physical word specifies
+the candidate found at precisely that index of the original dense algorithm. -/
+theorem original_checkpoint {V : Type*} {k : ℕ} (rule : TournamentBranchEnumeration.Rule V k)
+    (t : ℕ) (prior : List (V × Fin k)) (blocks : List (List V))
+    (start : TournamentTM2RadixEnumeration.Schedule k t blocks)
+    (x : X) (runBody : BodyExact M p link bank body steps ((TournamentTM2RadixEnumeration.pack k t blocks start).map radix))
+    (hz : value (TournamentTM2RadixEnumeration.pack k t blocks start) = 0)
+    (i : ℕ) (hi : i < TournamentBranchEnumeration.count k t blocks) :
+    let ds := TournamentTM2RadixEnumeration.pack k t blocks start
+    ∃ s : TournamentTM2RadixEnumeration.Schedule k t blocks,
+      (next (TM2.step M))^[elapsed body steps i ds x]
+        (some (cfg (link (.done false)) (p.frame (bank x) (word ds) [] []))) =
+        some (cfg (link (.done false)) (p.frame (bank (result body i ds x))
+          (word (TournamentTM2RadixEnumeration.pack k t blocks s)) [] [])) ∧
+      (TournamentBranchEnumeration.enumerate rule t prior blocks)[i]? =
+        some (TournamentTM2RadixEnumeration.emit rule t prior blocks s) := by
+  let ds := TournamentTM2RadixEnumeration.pack k t blocks start
+  have hv : value ds+i < capacity ds := by
+    simpa only [ds,hz,Nat.zero_add,TournamentTM2RadixEnumeration.capacity_pack] using hi
+  obtain ⟨config,ordinal⟩ := checkpoint_exact M p link ok bank body steps _ runBody i ds x rfl hv
+  obtain ⟨s,hs,hit⟩ := TournamentTM2RadixEnumeration.enumerate_coverage rule t prior blocks i hi
+  have eq := TournamentTM2RadixEnumeration.digits_ext
+    ((iter_radices i ds).trans (TournamentTM2RadixEnumeration.pack_radices k t blocks start s))
+    (ordinal.trans (by simpa only [ds,hz,Nat.zero_add] using hs.symm))
+  exact ⟨s,eq ▸ config,hit⟩
+
+include ok in
+def full_in_time (T : ℕ) (ds : List Digit) (x : X)
+    (runBody : ∀ zs a, zs.map radix = ds.map radix → StateTransition.EvalsToInTime (TM2.step M)
+      (cfg (link (.done false)) (p.frame (bank a) (word zs) [] []))
+      (some (cfg (link .scan) (p.frame (bank (body zs a)) (word zs) [] []))) T)
+    (hz : value ds = 0) :
+    StateTransition.EvalsToInTime (TM2.step M)
+      (cfg (link (.done false)) (p.frame (bank x) (word ds) [] []))
+      (some (cfg (link (.done true)) (p.frame (bank (result body (capacity ds) ds x)) (word ds) [] [])))
+      (capacity ds*(T+3*(word ds).length+2)) := by
+  let s := fun (zs : List Digit) (a : X) => if h : zs.map radix = ds.map radix then (runBody zs a h).steps else 0
+  have ub (zs a) : s zs a ≤ T := by
+    by_cases h : zs.map radix = ds.map radix
+    · simpa [s,h] using (runBody zs a h).steps_le_m
+    · simp [s,h]
+  have exactBody : BodyExact M p link bank body s (ds.map radix) := by
+    intro zs a h
+    rw [show s zs a = (runBody zs a h).steps by simp only [s,dif_pos h]]
+    exact (runBody zs a h).evals_in_steps
+  exact ⟨⟨_,full_exact M p link ok bank body s ds x exactBody hz⟩,
+    elapsed_le body s T ub _ ds x⟩
+
+end Execution
+
+namespace TraceExample
+
+def ports : AddPorts (Fin 5) := ⟨0,1,2,by decide,by decide,by decide⟩
+
+def program : Stage → Command (Fin 5) Stage
+  | .done false => .peek ports.src (fun _ s => decide (s = some (.bit true)))
+      (.push 3 (fun b => .bit b) (jump .scan))
+  | s => TournamentTM2RadixCounter.code ports id s
+
+theorem implements : TournamentTM2RadixCounter.Implements program ports id := by
+  intro s hs
+  cases s with
+  | done b => exact (hs b rfl).elim
+  | _ => rfl
+
+def machine : FinTM2 where
+  K := Fin 5
+  k₀ := ports.src
+  k₁ := 3
+  Γ _ := Symbol
+  Λ := Stage
+  main := .done false
+  σ := Bool
+  initialState := false
+  m := program
+
+def bank (trace : List Symbol) : Fin 5 → List Symbol := fun j => if j=3 then trace else [.bra,.ket]
+
+def recordHead (ds : List Digit) (trace : List Symbol) : List Symbol :=
+  .bit (decide ((word ds).head? = some (.bit true))) :: trace
+
+private theorem getTrace (ds : List Digit) (trace : List Symbol) :
+    ports.frame (bank trace) (word ds) [] [] 3 = trace := by
+  simp [ports,AddPorts.frame,TournamentTimedTransfer.stackFrame,Function.update,bank]
+
+private theorem setTrace (ds : List Digit) (trace newTrace : List Symbol) :
+    Function.update (ports.frame (bank trace) (word ds) [] []) 3 newTrace =
+      ports.frame (bank newTrace) (word ds) [] [] := by
+  funext i; fin_cases i <;> rfl
+
+theorem body_exact (shape : List ℕ) : BodyExact program ports id bank recordHead (fun _ _ => 1) shape := by
+  intro ds x _
+  simp [cfg,next,TM2.step,program,TM2.stepAux,jump,recordHead,getTrace,setTrace]
+
+theorem trace_exact (ds : List Digit) (trace : List Symbol) (hz : value ds = 0) :
+    (next machine.step)^[elapsed recordHead (fun _ _ => 1) (capacity ds) ds trace]
+      (some (cfg (Stage.done false) (ports.frame (bank trace) (word ds) [] []))) =
+      some (cfg (Stage.done true) (ports.frame (bank (result recordHead (capacity ds) ds trace)) (word ds) [] [])) :=
+  full_exact program ports id implements bank recordHead _ ds trace (body_exact _) hz
+
+theorem trace_halt_exact (ds : List Digit) (trace : List Symbol) (hz : value ds = 0) :
+    (next machine.step)^[elapsed recordHead (fun _ _ => 1) (capacity ds) ds trace+1]
+      (some (cfg (Stage.done false) (ports.frame (bank trace) (word ds) [] []))) =
+      some ⟨none,false,ports.frame (bank (result recordHead (capacity ds) ds trace)) (word ds) [] []⟩ := by
+  rw [Function.iterate_succ_apply',trace_exact ds trace hz]
+  rfl
+
+end TraceExample
+
+end TournamentTM2RadixLoop
+
+end
+
+-- Source module: TournamentTM2EncodeRanking
+section
+
+namespace TournamentTM2EncodeRanking
+
+open Turing Computability
+open TournamentTM2UnaryDouble (Symbol Command unary token jump)
+open TournamentTM2Arithmetic (cfg)
+open TournamentTM2UnaryRecordRead (record field)
+open TournamentTimedTransfer (next)
+
+abbrev Stack (m : ℕ) := TournamentTM2EncodeNatural.Stack (m+2)
+abbrev src {m : ℕ} : Stack m := some (some (some (some 0)))
+abbrev rev {m : ℕ} : Stack m := some (some (some (some 1)))
+abbrev count {m : ℕ} : Stack m := TournamentTM2EncodeNatural.count
+abbrev output {m : ℕ} : Stack m := TournamentTM2EncodeNatural.output
+
+set_option backward.isDefEq.respectTransparency false in
+inductive Label where
+  | flip | fieldStart | collect | encode (l : TournamentTM2EncodeNatural.Label) | done
+  deriving DecidableEq, Fintype
+
+def encodeLink : TournamentTM2EncodeNatural.Label → Label
+  | .done => .fieldStart
+  | l => .encode l
+
+def code {Λ : Type} (m : ℕ) (link : Label → Λ) : Label → Command (Stack m) Λ
+  | .flip => TournamentTM2RecordCopy.popCase src (jump (link .fieldStart)) fun s =>
+      .push rev (fun _ => s) (jump (link .flip))
+  | .fieldStart => .pop rev (fun _ s => s.isSome) (.branch id
+      (.push src (fun _ => .comma) (jump (link .collect))) (jump (link .done)))
+  | .collect => .peek rev (fun _ s => decide (s = some token)) (.branch id
+      (.pop rev (fun _ _ => false)
+        (.push src (fun _ => token) (.push count (fun _ => token) (jump (link .collect)))))
+      (jump (link (.encode .boot))))
+  | .encode l => TournamentTM2EncodeNatural.command (fun s => link (encodeLink s)) l
+  | .done => .halt
+
+def Implements {m : ℕ} {Λ : Type} (M : Λ → Command (Stack m) Λ) (link : Label → Λ) :=
+  ∀ l, l ≠ .done → M (link l) = code m link l
+
+def saved {m : ℕ} (source reversed : List Symbol) (base : Fin (m+2) → List Symbol) (i : Fin (m+2)) :=
+  if i = 0 then source else if i = 1 then reversed else base i
+
+def bank {m : ℕ} (c : ℕ) (source reversed out : List Symbol)
+    (base : Fin (m+2) → List Symbol) : Stack m → List Symbol
+  | none => unary c
+  | some none | some (some none) => []
+  | some (some (some none)) => out
+  | some (some (some (some i))) => saved source reversed base i
+
+def state {m Λ} (pc : Λ) (c : ℕ) (source reversed out : List Symbol) (base : Fin (m+2) → List Symbol) :=
+  cfg pc (bank c source reversed out base)
+
+section Bank
+variable {m : ℕ} (c : ℕ) (source reversed out : List Symbol) (base : Fin (m+2) → List Symbol)
+
+@[simp] private theorem get_src : bank c source reversed out base src = source := by simp [bank,saved]
+@[simp] private theorem get_rev : bank c source reversed out base rev = reversed := by simp [bank,saved]
+@[simp] private theorem get_count : bank c source reversed out base count = unary c := rfl
+
+@[simp] private theorem set_src (w : List Symbol) : Function.update (bank c source reversed out base) src w =
+    bank c w reversed out base := by
+  funext i
+  rcases i with _ | (_ | (_ | (_ | i))) <;> try rfl
+  by_cases h : i = 0
+  · subst i; simp [bank,saved,src]
+  · simp [bank,saved,src,h]
+
+@[simp] private theorem set_rev (w : List Symbol) : Function.update (bank c source reversed out base) rev w =
+    bank c source w out base := by
+  funext i
+  rcases i with _ | (_ | (_ | (_ | i))) <;> try rfl
+  by_cases h : i = 1
+  · subst i; simp [bank,saved,rev]
+  · simp [bank,saved,rev,h]
+
+@[simp] private theorem set_count (d : ℕ) : Function.update (bank c source reversed out base) count (unary d) =
+    bank d source reversed out base := by
+  funext i
+  rcases i with _ | (_ | (_ | (_ | i))) <;> rfl
+
+@[simp] private theorem push_count : Function.update (bank c source reversed out base) count (token :: unary c) =
+    bank (c+1) source reversed out base := by
+  exact set_count c source reversed out base (c+1)
+end Bank
+
+private theorem chain {X : Type*} {f : X → X} {x y z : X} {i j : ℕ}
+    (a : f^[i] x = y) (b : f^[j] y = z) : f^[i+j] x = z := by
+  rw [Nat.add_comm, Function.iterate_add_apply, a, b]
+
+def reversedFields (xs : List ℕ) := xs.flatMap fun x => .comma :: unary x
+
+private theorem record_reverse (xs : List ℕ) : (record xs).reverse = reversedFields xs.reverse := by
+  induction xs with
+  | nil => rfl
+  | cons x xs ih => simp [ih,reversedFields,field,unary]
+
+private theorem unary_push (a : ℕ) (tail : List Symbol) : unary a ++ token :: tail = unary (a+1) ++ tail := by
+  unfold unary
+  rw [List.replicate_succ', List.append_assoc]
+  rfl
+
+variable {m : ℕ} {Λ : Type} (M : Λ → Command (Stack m) Λ) (link : Label → Λ)
+  (ok : Implements M link) (base : Fin (m+2) → List Symbol)
+
+include ok in
+private theorem scalar_run (x : ℕ) (source reversed out : List Symbol) :
+    (next (TM2.step M))^[TournamentTM2EncodeNatural.exactTime x]
+      (some (state (link (.encode .boot)) x source reversed out base)) =
+      some (state (link .fieldStart) 0 source reversed (TournamentTM2EncodeNatural.field x ++ out) base) := by
+  have hk : TournamentTM2EncodeNatural.Implements M (fun s => link (encodeLink s)) := by
+    intro l hl
+    cases l <;> first | exact ok (.encode _) (by simp) | contradiction
+  have boundary (p : TournamentTM2EncodeNatural.Label) (c : ℕ) (out : List Symbol) :
+      TournamentTM2EncodeNatural.config (fun s => link (encodeLink s)) p c 0 [] out
+        (saved source reversed base) = state (link (encodeLink p)) c source reversed out base := by
+    unfold TournamentTM2EncodeNatural.config state cfg
+    congr 1
+    funext i
+    rcases i with _ | (_ | (_ | (_ | i))) <;> rfl
+  have h := TournamentTM2EncodeNatural.caller_exact M (fun s => link (encodeLink s)) hk
+    (saved source reversed base) x out
+  rw [boundary,boundary] at h
+  exact h
+
+include ok in
+private theorem flip_run (source reversed out : List Symbol) :
+    (next (TM2.step M))^[source.length+1] (some (state (link .flip) 0 source reversed out base)) =
+      some (state (link .fieldStart) 0 [] (source.reverse ++ reversed) out base) := by
+  induction source generalizing reversed with
+  | nil => simp [state,next,cfg,TM2.step,ok .flip (by decide),code,TournamentTM2RecordCopy.popCase,TM2.stepAux,jump]
+  | cons z zs ih =>
+    have h : next (TM2.step M) (some (state (link .flip) 0 (z::zs) reversed out base)) =
+        some (state (link .flip) 0 zs (z::reversed) out base) := by
+      cases z with
+      | bit b => cases b <;> simp [state,next,cfg,TM2.step,ok .flip (by decide),code,TournamentTM2RecordCopy.popCase,TM2.stepAux,jump]
+      | _ => simp [state,next,cfg,TM2.step,ok .flip (by decide),code,TournamentTM2RecordCopy.popCase,TM2.stepAux,jump]
+    rw [List.length_cons,Function.iterate_succ_apply,h,ih]
+    simp
+
+include ok in
+private theorem collect_run (x : ℕ) (todo : List ℕ) (a : ℕ) (source out : List Symbol) :
+    (next (TM2.step M))^[x+1]
+      (some (state (link .collect) a source (unary x ++ reversedFields todo) out base)) =
+      some (state (link (.encode .boot)) (a+x) (unary x ++ source) (reversedFields todo) out base) := by
+  induction x generalizing a source with
+  | zero => cases todo <;> simp [state,next,cfg,TM2.step,ok .collect (by decide),code,TM2.stepAux,jump,unary,reversedFields]
+  | succ x ih =>
+    have h : next (TM2.step M)
+        (some (state (link .collect) a source (unary (x+1) ++ reversedFields todo) out base)) =
+        some (state (link .collect) (a+1) (token::source) (unary x ++ reversedFields todo) out base) := by
+      simp [state,next,cfg,TM2.step,ok .collect (by decide),code,TM2.stepAux,jump,unary,List.replicate_succ]
+      exact push_count a (token::source) (unary x ++ reversedFields todo) out base
+    rw [Function.iterate_succ_apply,h,ih,unary_push,show a+1+x=a+(x+1) by omega]
+
+def fieldTime (x : ℕ) := 1+(x+1)+TournamentTM2EncodeNatural.exactTime x
+def rowsTime (xs : List ℕ) := (xs.map fieldTime).sum+1
+
+include ok in
+private theorem fields_run (todo : List ℕ) (source out : List Symbol) :
+    (next (TM2.step M))^[rowsTime todo]
+      (some (state (link .fieldStart) 0 source (reversedFields todo) out base)) =
+      some (state (link .done) 0 (record todo.reverse ++ source) []
+        (todo.reverse.flatMap TournamentTM2EncodeNatural.field ++ out) base) := by
+  induction todo generalizing source out with
+  | nil => simp [rowsTime,reversedFields,state,next,cfg,TM2.step,ok .fieldStart (by decide),code,TM2.stepAux,jump]
+  | cons x xs ih =>
+    have start : (next (TM2.step M))^[1]
+        (some (state (link .fieldStart) 0 source (reversedFields (x::xs)) out base)) =
+        some (state (link .collect) 0 (.comma::source) (unary x ++ reversedFields xs) out base) := by
+      simp [reversedFields,state,next,cfg,TM2.step,ok .fieldStart (by decide),code,TM2.stepAux,jump]
+    have collect := collect_run M link ok base x xs 0 (.comma::source) out
+    simp only [Nat.zero_add] at collect
+    have enc := scalar_run M link ok base x (unary x ++ .comma::source) (reversedFields xs) out
+    have rest := ih (unary x ++ .comma::source) (TournamentTM2EncodeNatural.field x ++ out)
+    have total := chain (chain (chain start collect) enc) rest
+    simpa [rowsTime,fieldTime,field,List.append_assoc,Nat.add_assoc] using total
+
+def time (xs : List ℕ) := (record xs).length+1+rowsTime xs.reverse
+
+include ok in
+/-- Preserve the unary rank record and prepend the exact original binary
+ranking encoding, in vertex order, to an arbitrary output suffix. -/
+theorem ranking_exact (xs : List ℕ) (out : List Symbol) :
+    (next (TM2.step M))^[time xs] (some (state (link .flip) 0 (record xs) [] out base)) =
+      some (state (link .done) 0 (record xs) []
+        (xs.flatMap TournamentTM2EncodeNatural.field ++ out) base) := by
+  have h₁ := flip_run M link ok base (record xs) [] out
+  rw [List.append_nil,record_reverse] at h₁
+  have h₂ := fields_run M link ok base xs.reverse [] out
+  simp only [List.reverse_reverse,List.append_nil] at h₂
+  exact chain h₁ h₂
+
+private theorem rows_le (xs : List ℕ) : rowsTime xs ≤ 6*xs.sum+5*xs.length+1 := by
+  induction xs with
+  | nil => simp [rowsTime]
+  | cons x xs ih =>
+    have h := TournamentTM2EncodeNatural.exactTime_le x
+    have hb := TournamentNaturalAnswer.bitLength_le x
+    simp only [rowsTime,List.map_cons,List.sum_cons,List.length_cons] at ih ⊢
+    unfold fieldTime at ih ⊢
+    omega
+
+theorem time_le (xs : List ℕ) : time xs ≤ 7*(record xs).length+2 := by
+  have h := rows_le xs.reverse
+  simp only [List.sum_reverse,List.length_reverse] at h
+  unfold time
+  rw [TournamentUnaryRecordStorage.record_length]
+  omega
+
+abbrev machine (m : ℕ) : FinTM2 where
+  K := Stack m
+  k₀ := src
+  k₁ := output
+  Γ _ := Symbol
+  Λ := Label
+  main := .flip
+  σ := Bool
+  initialState := false
+  m := code m id
+
+def ranking_in_time (xs : List ℕ) (out : List Symbol) (base : Fin (m+2) → List Symbol) :
+    StateTransition.EvalsToInTime (machine m).step (state Label.flip 0 (record xs) [] out base)
+      (some (state Label.done 0 (record xs) [] (xs.flatMap TournamentTM2EncodeNatural.field ++ out) base))
+      (7*(record xs).length+2) :=
+  ⟨⟨_, ranking_exact (code m id) id (fun _ _ => rfl) base xs out⟩, time_le xs⟩
+
+def permutation_in_time {n : ℕ} (π : Equiv.Perm (Fin n)) (out : List Symbol)
+    (base : Fin (m+2) → List Symbol) :
+    StateTransition.EvalsToInTime (machine m).step
+      (state Label.flip 0 (record (TournamentRankingEncoding.encode π)) [] out base)
+      (some (state Label.done 0 (record (TournamentRankingEncoding.encode π)) []
+        ((TournamentRankingEncoding.encode π).flatMap
+          OMA.S_opg_ptas_for_feedback_arc_set_in_tournaments.encodeNatural ++ out) base)) (7*n^2+2) := by
+  have h := ranking_in_time (TournamentRankingEncoding.encode π) out base
+  refine { h with steps_le_m := h.steps_le_m.trans ?_ }
+  exact Nat.add_le_add_right (Nat.mul_le_mul_left _ (TournamentUnaryRecordStorage.rank_length π)) _
+
+end TournamentTM2EncodeRanking
+
+end
+
+-- Source module: TournamentTM2RankingOutput
+section
+
+namespace TournamentTM2RankingOutput
+
+open Turing Computability
+open TournamentTM2UnaryDouble (Symbol Command)
+open TournamentTM2Arithmetic (cfg)
+open TournamentTM2UnaryRecordRead (record)
+open TournamentTimedTransfer (next)
+
+abbrev Stack := TournamentTM2EncodeRanking.Stack 0
+abbrev Label := TournamentTM2EncodeRanking.Label ⊕ Unit
+abbrev pc : TournamentTM2EncodeRanking.Label → Label := Sum.inl
+abbrev finalPC : Label := .inr ()
+
+def program : Label → Command Stack Label
+  | .inl .done => TournamentTM2Cleanup.clearStatement TournamentTM2EncodeRanking.src (pc .done) finalPC
+  | .inl l => TournamentTM2Relabel.statement (Equiv.refl Stack) pc (TournamentTM2EncodeRanking.code 0 id l)
+  | .inr _ => .halt
+
+abbrev machine : FinTM2 where
+  K := Stack
+  k₀ := TournamentTM2EncodeRanking.src
+  k₁ := TournamentTM2EncodeRanking.output
+  Γ _ := Symbol
+  Λ := Label
+  main := pc .flip
+  σ := Bool
+  initialState := false
+  m := program
+
+def state (p : Label) (source out : List Symbol) :=
+  TournamentTM2EncodeRanking.state p 0 source [] out (fun _ : Fin 2 => [])
+
+private theorem initial_state (source : List Symbol) : initList machine source = state (pc .flip) source [] := by
+  unfold initList state TournamentTM2EncodeRanking.state cfg
+  congr 1
+  funext i
+  rcases i with _ | (_ | (_ | (_ | i))) <;> try rfl
+  fin_cases i <;> rfl
+
+def in_caller (xs : List ℕ) : StateTransition.EvalsToInTime machine.step
+    (state (pc .flip) (record xs) [])
+    (some (state (pc .done) (record xs) (xs.flatMap TournamentTM2EncodeNatural.field)))
+    (7*(record xs).length+2) := by
+  have code : ∀ p, p ≠ .done → program (pc p) =
+      TournamentTM2Relabel.statement (Equiv.refl Stack) pc (TournamentTM2EncodeRanking.code 0 id p) := by
+    intro p hp
+    cases p <;> first | rfl | contradiction
+  have h := TournamentTM2Relabel.terminal_run (Equiv.refl Stack) pc
+    (TournamentTM2EncodeRanking.code 0 id) program .done rfl code _ _ rfl
+    (TournamentTM2EncodeRanking.ranking_in_time xs [] (fun _ : Fin 2 => []))
+  have boundary (p : TournamentTM2EncodeRanking.Label) (source out : List Symbol) :
+      TournamentTM2Relabel.config (Equiv.refl Stack) pc
+        (TournamentTM2EncodeRanking.state p 0 source [] out (fun _ : Fin 2 => [])) =
+        state (pc p) source out := rfl
+  simp only [List.append_nil] at h
+  rw [boundary,boundary] at h
+  exact h
+
+private theorem clear_state (source out : List Symbol) :
+    Function.update (TournamentTM2EncodeRanking.bank 0 source [] out (fun _ : Fin 2 => []))
+      TournamentTM2EncodeRanking.src [] =
+      TournamentTM2EncodeRanking.bank 0 [] [] out (fun _ : Fin 2 => []) := by
+  funext i
+  rcases i with _ | (_ | (_ | (_ | i))) <;> try rfl
+  fin_cases i <;> rfl
+
+private theorem halted_state (out : List Symbol) : machine.step (state finalPC [] out) = some (haltList machine out) := by
+  change some (⟨none,false,TournamentTM2EncodeRanking.bank 0 [] [] out (fun _ : Fin 2 => [])⟩ : machine.Cfg) = _
+  congr 1
+  unfold haltList
+  congr 1
+  funext i
+  rcases i with _ | (_ | (_ | (_ | i))) <;> try rfl
+  fin_cases i <;> rfl
+
+def clean_in_time (source out : List Symbol) : StateTransition.EvalsToInTime machine.step
+    (state (pc .done) source out) (some (haltList machine out)) (source.length+2) where
+  steps := source.length+1+1
+  evals_in_steps := by
+    have h := TournamentTM2Cleanup.clear_bank_exact program TournamentTM2EncodeRanking.src
+      (pc .done) finalPC rfl (TournamentTM2EncodeRanking.bank 0 source [] out (fun _ : Fin 2 => []))
+    have source_at : TournamentTM2EncodeRanking.bank 0 source [] out (fun _ : Fin 2 => [])
+        TournamentTM2EncodeRanking.src = source := rfl
+    rw [source_at,clear_state] at h
+    change (next machine.step)^[source.length+1+1] (some (state (pc .done) source out)) = _
+    rw [Function.iterate_succ_apply']
+    rw [show (next machine.step)^[source.length+1] (some (state (pc .done) source out)) =
+      some (state finalPC [] out) from h]
+    exact halted_state out
+  steps_le_m := by omega
+
+/-- A fixed six-stack machine converts the internal unary list to the original
+binary ranking format and reaches the canonical output-only halted state. -/
+def outputs_in_time (xs : List ℕ) : TM2OutputsInTime machine (record xs)
+    (some (xs.flatMap OMA.S_opg_ptas_for_feedback_arc_set_in_tournaments.encodeNatural))
+    (8*(record xs).length+4) := by
+  have h := StateTransition.EvalsToInTime.trans machine.step _ _ _ _ _
+    (in_caller xs) (clean_in_time (record xs) (xs.flatMap TournamentTM2EncodeNatural.field))
+  rw [← initial_state] at h
+  refine { h with steps_le_m := h.steps_le_m.trans ?_ }
+  omega
+
+def permutation_outputs_in_time {n : ℕ} (π : Equiv.Perm (Fin n)) :
+    TM2OutputsInTime machine (record (TournamentRankingEncoding.encode π))
+      (some ((TournamentRankingEncoding.encode π).flatMap
+        OMA.S_opg_ptas_for_feedback_arc_set_in_tournaments.encodeNatural)) (8*n^2+4) := by
+  have h := outputs_in_time (TournamentRankingEncoding.encode π)
+  refine { h with steps_le_m := h.steps_le_m.trans ?_ }
+  exact Nat.add_le_add_right (Nat.mul_le_mul_left _ (TournamentUnaryRecordStorage.rank_length π)) _
+
+end TournamentTM2RankingOutput
+
+end
+
+-- Source module: TournamentTM2IndexOf
+section
+
+namespace TournamentTM2IndexOf
+
+open Turing Computability
+open TournamentTM2UnaryDouble (Symbol Command unary token jump)
+open TournamentTM2Arithmetic (cfg AddPorts)
+open TournamentTM2UnaryRecordRead (record field)
+open TournamentTimedTransfer (next stackFrame)
+
+set_option backward.isDefEq.respectTransparency false in
+inductive Slot where
+  | source | scan | value | target | index | tmp
+  deriving DecidableEq, Fintype
+
+abbrev Stack (m : ℕ) := Slot ⊕ Fin m
+
+set_option backward.isDefEq.respectTransparency false in
+inductive Label where
+  | copy | copyBack | test | take | compare | restore (o : Ordering)
+  | clearValue (hit : Bool) | clearScan | advance | done
+  deriving DecidableEq, Fintype
+
+def copyPorts (m : ℕ) : AddPorts (Stack m) :=
+  ⟨.inl .source,.inl .scan,.inl .tmp,by simp,by simp,by simp⟩
+def comparePorts (m : ℕ) : AddPorts (Stack m) :=
+  ⟨.inl .value,.inl .target,.inl .tmp,by simp,by simp,by simp⟩
+
+def clearReturn (hit : Bool) : Label := if hit then .clearScan else .advance
+
+def code {Λ : Type} (m : ℕ) (link : Label → Λ) : Label → Command (Stack m) Λ
+  | .copy => TournamentTM2RecordCopy.forwardStmt (copyPorts m) (link .copy) (link .copyBack)
+  | .copyBack => TournamentTM2RecordCopy.backStmt (copyPorts m) (link .copyBack) (link .test)
+  | .test => .peek (.inl .scan) (fun _ s => s.isSome)
+      (.branch id (jump (link .take)) (jump (link .done)))
+  | .take => TournamentTM2MemoCell.takeStatement (.inl .scan) (.inl .value) (link .take) (link .compare)
+  | .compare => TournamentTM2UnaryCompare.compareStatement (comparePorts m) (link .compare) (fun o => link (.restore o))
+  | .restore o => TournamentTM2UnaryCompare.restoreStatement (comparePorts m) (link (.restore o))
+      (link (.clearValue (decide (o = .eq))))
+  | .clearValue h => TournamentTM2Cleanup.clearStatement (.inl .value) (link (.clearValue h)) (link (clearReturn h))
+  | .clearScan => TournamentTM2Cleanup.clearStatement (.inl .scan) (link .clearScan) (link .done)
+  | .advance => .push (.inl .index) (fun _ => token) (jump (link .test))
+  | .done => .halt
+
+def Implements {m : ℕ} {Λ : Type} (M : Λ → Command (Stack m) Λ) (link : Label → Λ) :=
+  ∀ l, l ≠ .done → M (link l) = code m link l
+
+def bank {m : ℕ} (source scan : List Symbol) (x q i : ℕ) (extra : Fin m → List Symbol) : Stack m → List Symbol
+  | .inl .source => source | .inl .scan => scan | .inl .value => unary x
+  | .inl .target => unary q | .inl .index => unary i | .inl .tmp => []
+  | .inr j => extra j
+
+def state {m Λ} (l : Λ) (source scan : List Symbol) (x q i : ℕ) (extra : Fin m → List Symbol) :=
+  cfg l (bank source scan x q i extra)
+
+private theorem chain {X : Type*} {f : X → X} {x y z : X} {i j : ℕ}
+    (a : f^[i] x = y) (b : f^[j] y = z) : f^[i+j] x = z := by
+  rw [Nat.add_comm,Function.iterate_add_apply,a,b]
+
+section Frames
+variable {m : ℕ} (source scan : List Symbol) (x q i : ℕ) (extra : Fin m → List Symbol)
+
+@[simp] private theorem get_value : bank source scan x q i extra (.inl .value) = unary x := rfl
+@[simp] private theorem get_scan : bank source scan x q i extra (.inl .scan) = scan := rfl
+
+@[simp] private theorem set_value (y : ℕ) :
+    Function.update (bank source scan x q i extra) (.inl .value) (unary y) = bank source scan y q i extra := by
+  funext k
+  rcases k with s | j
+  · cases s <;> rfl
+  · rfl
+
+@[simp] private theorem clear_value_bank :
+    Function.update (bank source scan x q i extra) (.inl .value) [] = bank source scan 0 q i extra :=
+  set_value source scan x q i extra 0
+
+@[simp] private theorem set_scan (word : List Symbol) :
+    Function.update (bank source scan x q i extra) (.inl .scan) word = bank source word x q i extra := by
+  funext k
+  rcases k with s | j
+  · cases s <;> rfl
+  · rfl
+
+private theorem take_frame :
+    stackFrame (bank source [] 0 q i extra) (.inl .scan) (.inl .value) scan (unary x) =
+      bank source scan x q i extra := by
+  funext k
+  rcases k with s | j
+  · cases s <;> rfl
+  · rfl
+
+private theorem compare_frame :
+    (comparePorts m).frame (bank source scan 0 0 i extra) (unary x) (unary q) [] =
+      bank source scan x q i extra := by
+  funext k
+  rcases k with s | j
+  · cases s <;> rfl
+  · rfl
+
+private theorem copy_frame (a b : List Symbol) :
+    (copyPorts m).frame (bank [] [] 0 q i extra) a b [] = bank a b 0 q i extra := by
+  funext k
+  rcases k with s | j
+  · cases s <;> rfl
+  · rfl
+end Frames
+
+variable {m : ℕ} {Λ : Type} (M : Λ → Command (Stack m) Λ) (link : Label → Λ)
+  (ok : Implements M link) (extra : Fin m → List Symbol)
+
+include ok in
+private theorem take_run (source tail : List Symbol) (x q i : ℕ) :
+    (next (TM2.step M))^[x+1] (some (state (link .take) source (field x ++ tail) 0 q i extra)) =
+      some (state (link .compare) source tail x q i extra) := by
+  have h := TournamentTM2MemoCell.take_exact M (by simp : (Sum.inl Slot.scan : Stack m) ≠ .inl .value)
+    (link .take) (link .compare) (ok .take (by decide)) (bank source [] 0 q i extra) x 0 tail
+  simpa only [take_frame,Nat.zero_add,state] using h
+
+include ok in
+private theorem compare_run (source scan : List Symbol) (x q i : ℕ) :
+    (next (TM2.step M))^[2*min x q+2] (some (state (link .compare) source scan x q i extra)) =
+      some (state (link (.clearValue (decide (x=q)))) source scan x q i extra) := by
+  have h := TournamentTM2UnaryCompare.compare_exact M (comparePorts m) (link .compare)
+    (fun o => link (.restore o)) (fun o => link (.clearValue (decide (o = .eq))))
+    (ok .compare (by decide)) (fun o => ok (.restore o) (by simp)) (bank source scan 0 0 i extra) x q
+  rw [compare_frame] at h
+  have e : decide (compare x q = Ordering.eq) = decide (x=q) := by
+    simp only [Nat.compare_eq_ite_lt]
+    split_ifs <;> simp_all <;> omega
+  simpa only [e,state] using h
+
+include ok in
+private theorem clear_value (hit : Bool) (source scan : List Symbol) (x q i : ℕ) :
+    (next (TM2.step M))^[x+1] (some (state (link (.clearValue hit)) source scan x q i extra)) =
+      some (state (link (clearReturn hit)) source scan 0 q i extra) := by
+  have h := TournamentTM2Cleanup.clear_bank_exact M (.inl .value) (link (.clearValue hit))
+    (link (clearReturn hit)) (ok (.clearValue hit) (by simp)) (bank source scan x q i extra)
+  simpa only [get_value,unary,List.length_replicate,clear_value_bank,
+    state,cfg,TournamentTM2Cleanup.config] using h
+
+include ok in
+private theorem clear_scan (source scan : List Symbol) (q i : ℕ) :
+    (next (TM2.step M))^[scan.length+1] (some (state (link .clearScan) source scan 0 q i extra)) =
+      some (state (link .done) source [] 0 q i extra) := by
+  have h := TournamentTM2Cleanup.clear_bank_exact M (.inl .scan) (link .clearScan)
+    (link .done) (ok .clearScan (by decide)) (bank source scan 0 q i extra)
+  simpa only [get_scan,set_scan,state,cfg,TournamentTM2Cleanup.config] using h
+
+def scanTime (q : ℕ) : List ℕ → ℕ
+  | [] => 1
+  | x::xs => ((1+(x+1))+(2*min x q+2))+(x+1)+
+      if x=q then (record xs).length+1 else 1+scanTime q xs
+
+include ok in
+theorem scan_exact (source : List Symbol) (q : ℕ) (xs : List ℕ) (i : ℕ) :
+    (next (TM2.step M))^[scanTime q xs] (some (state (link .test) source (record xs) 0 q i extra)) =
+      some (state (link .done) source [] 0 q (i+xs.idxOf q) extra) := by
+  induction xs generalizing i with
+  | nil => simp [scanTime,state,next,cfg,TM2.step,ok .test (by decide),code,TM2.stepAux,jump,record]
+  | cons x xs ih =>
+    have first : (next (TM2.step M))^[1] (some (state (link .test) source (record (x::xs)) 0 q i extra)) =
+        some (state (link .take) source (field x ++ record xs) 0 q i extra) := by
+      cases x <;> simp [state,next,cfg,TM2.step,ok .test (by decide),code,TM2.stepAux,jump,bank,field,unary,List.replicate_succ]
+    have take := take_run M link ok extra source (record xs) x q i
+    have cmp := compare_run M link ok extra source (record xs) x q i
+    have cl := clear_value M link ok extra (decide (x=q)) source (record xs) x q i
+    have firstPart := chain (chain (chain first take) cmp) cl
+    by_cases hit : x=q
+    · simp only [hit,decide_true,clearReturn,if_true] at firstPart
+      have last := clear_scan M link ok extra source (record xs) q i
+      have h := chain firstPart last
+      simpa [scanTime,hit] using h
+    · simp only [hit,decide_false,clearReturn,Bool.false_eq_true,if_false] at firstPart
+      have inc : (next (TM2.step M))^[1] (some (state (link .advance) source (record xs) 0 q i extra)) =
+          some (state (link .test) source (record xs) 0 q (i+1) extra) := by
+        simp [state,next,cfg,TM2.step,ok .advance (by decide),code,TM2.stepAux,jump]
+        funext k
+        rcases k with s | j
+        · cases s <;> rfl
+        · rfl
+      have h := chain firstPart (chain inc (ih (i+1)))
+      simpa [scanTime,hit,List.idxOf_cons_ne xs hit,Nat.add_assoc,Nat.add_comm,Nat.add_left_comm] using h
+
+def time (xs : List ℕ) (q : ℕ) := 2*(record xs).length+2+scanTime q xs
+
+include ok in
+/-- Return the first matching index, or the record length on a miss. The query
+and entire source record are preserved; scan/value/scratch return empty. -/
+theorem index_exact (xs : List ℕ) (q : ℕ) :
+    (next (TM2.step M))^[time xs q] (some (state (link .copy) (record xs) [] 0 q 0 extra)) =
+      some (state (link .done) (record xs) [] 0 q (xs.idxOf q) extra) := by
+  have copy := TournamentTM2RecordCopy.word_exact M (copyPorts m) (link .copy) (link .copyBack)
+    (link .test) (ok .copy (by decide)) (ok .copyBack (by decide)) (bank [] [] 0 q 0 extra) (record xs) []
+  rw [copy_frame,copy_frame,List.append_nil] at copy
+  have last := scan_exact M link ok extra (record xs) q xs 0
+  simpa only [Nat.zero_add,state,time] using chain copy last
+
+theorem scanTime_le (q : ℕ) (xs : List ℕ) : scanTime q xs ≤ 7*(record xs).length+1 := by
+  induction xs with
+  | nil => simp [scanTime]
+  | cons x xs ih =>
+    have hm := Nat.min_le_left x q
+    simp only [scanTime,TournamentTM2UnaryRecordRead.record_cons,List.length_append,
+      TournamentTM2UnaryRecordRead.field_length]
+    split_ifs <;> omega
+
+theorem time_le (xs : List ℕ) (q : ℕ) : time xs q ≤ 9*(record xs).length+3 := by
+  have h := scanTime_le q xs
+  unfold time
+  omega
+
+abbrev machine (m : ℕ) : FinTM2 where
+  K := Stack m
+  k₀ := .inl .source
+  k₁ := .inl .index
+  Γ _ := Symbol
+  Λ := Label
+  main := .copy
+  σ := Bool
+  initialState := false
+  m := code m id
+
+def index_in_time (xs : List ℕ) (q : ℕ) (extra : Fin m → List Symbol) :
+    StateTransition.EvalsToInTime (machine m).step (state Label.copy (record xs) [] 0 q 0 extra)
+      (some (state Label.done (record xs) [] 0 q (xs.idxOf q) extra)) (9*(record xs).length+3) :=
+  ⟨⟨_,index_exact (code m id) id (fun _ _ => rfl) extra xs q⟩,time_le xs q⟩
+
+def inverse_in_time {n : ℕ} (π : Equiv.Perm (Fin n)) (v : Fin n) (extra : Fin m → List Symbol) :
+    StateTransition.EvalsToInTime (machine m).step
+      (state Label.copy (record (TournamentRankingEncoding.encode π)) [] 0 v 0 extra)
+      (some (state Label.done (record (TournamentRankingEncoding.encode π)) [] 0 v (π.symm v) extra))
+      (9*n^2+3) := by
+  have h := index_in_time (TournamentRankingEncoding.encode π) v extra
+  rw [TournamentRankingEncoding.idxOf_encode] at h
+  refine { h with steps_le_m := h.steps_le_m.trans ?_ }
+  exact Nat.add_le_add_right (Nat.mul_le_mul_left _ (TournamentUnaryRecordStorage.rank_length π)) _
+
+def caller_inverse_in_time {n : ℕ} {K L : Type} [DecidableEq K] (ports : Stack m ≃ K)
+    (M : L → Command K L) (link : Label → L)
+    (agree : ∀ l, l ≠ .done → M (link l) = TournamentTM2Relabel.statement ports link (code m id l))
+    (π : Equiv.Perm (Fin n)) (v : Fin n) (extra : Fin m → List Symbol) :
+    StateTransition.EvalsToInTime (TM2.step M)
+      (cfg (link .copy) (bank (record (TournamentRankingEncoding.encode π)) [] 0 v 0 extra ∘ ports.symm))
+      (some (cfg (link .done) (bank (record (TournamentRankingEncoding.encode π)) [] 0 v (π.symm v) extra ∘ ports.symm)))
+      (9*n^2+3) :=
+  TournamentTM2Relabel.terminal_run ports link (code m id) M .done rfl agree _ _ rfl
+    (inverse_in_time π v extra)
+
+end TournamentTM2IndexOf
+
+end
+
+-- Source module: TournamentTM2RankCompose
+section
+
+namespace TournamentTM2RankCompose
+
+open Turing Computability
+open TournamentTM2UnaryDouble (Symbol Command unary token jump)
+open TournamentTM2Arithmetic (cfg)
+open TournamentTM2UnaryRecordRead (record field)
+open TournamentTM2MatrixRead (frame)
+open TournamentRankingEncoding (encode rankAt compose)
+open TournamentTimedTransfer (next)
+
+set_option backward.isDefEq.respectTransparency false in
+inductive Slot where
+  | source | mapping | rev | current | result | scratch | output
+  deriving DecidableEq, Fintype
+
+abbrev Stack (m : ℕ) := Slot ⊕ Fin m
+
+set_option backward.isDefEq.respectTransparency false in
+inductive Label where
+  | flip | fieldStart | collect | read | readBack | clear | write | done
+  deriving DecidableEq, Fintype
+
+private def readSlots : Fin 4 ↪ Slot := ⟨![.current,.mapping,.scratch,.result],by decide⟩
+def readPorts (m : ℕ) : TournamentTM2MatrixRead.Ports (Stack m) := readSlots.trans Function.Embedding.inl
+
+def code {Λ : Type} (m : ℕ) (link : Label → Λ) : Label → Command (Stack m) Λ
+  | .flip => TournamentTM2RecordCopy.popCase (.inl .source) (jump (link .fieldStart)) fun s =>
+      .push (.inl .rev) (fun _ => s) (jump (link .flip))
+  | .fieldStart => .pop (.inl .rev) (fun _ s => s.isSome) (.branch id
+      (.push (.inl .source) (fun _ => .comma) (.push (.inl .output) (fun _ => .comma) (jump (link .collect))))
+      (jump (link .done)))
+  | .collect => .peek (.inl .rev) (fun _ s => decide (s=some token)) (.branch id
+      (.pop (.inl .rev) (fun _ _ => false)
+        (.push (.inl .source) (fun _ => token) (.push (.inl .current) (fun _ => token) (jump (link .collect)))))
+      (jump (link .read)))
+  | .read => TournamentTM2UnaryRecordRead.seekStmt (readPorts m) (link .read) (link .readBack)
+  | .readBack => TournamentTM2UnaryRecordRead.restoreStmt (readPorts m) (link .readBack) (link .clear)
+  | .clear => TournamentTM2Cleanup.clearStatement (.inl .current) (link .clear) (link .write)
+  | .write => TournamentTM2BoolScan.moveStatement (.inl .result) (.inl .output) (link .write) (link .fieldStart)
+  | .done => .halt
+
+def Implements {m : ℕ} {Λ : Type} (M : Λ → Command (Stack m) Λ) (link : Label → Λ) :=
+  ∀ l, l≠.done → M (link l) = code m link l
+
+def bank {m : ℕ} (source mapping rev : List Symbol) (x y : ℕ) (out : List Symbol)
+    (extra : Fin m → List Symbol) : Stack m → List Symbol
+  | .inl .source => source | .inl .mapping => mapping | .inl .rev => rev
+  | .inl .current => unary x | .inl .result => unary y | .inl .scratch => []
+  | .inl .output => out | .inr i => extra i
+
+def state {m Λ} (pc : Λ) (source mapping rev : List Symbol) (x y : ℕ) (out : List Symbol)
+    (extra : Fin m → List Symbol) := cfg pc (bank source mapping rev x y out extra)
+
+section Bank
+variable {m : ℕ} (source mapping rev : List Symbol) (x y : ℕ) (out : List Symbol)
+  (extra : Fin m → List Symbol)
+
+@[simp] private theorem get_source : bank source mapping rev x y out extra (.inl .source) = source := rfl
+@[simp] private theorem get_rev : bank source mapping rev x y out extra (.inl .rev) = rev := rfl
+@[simp] private theorem get_current : bank source mapping rev x y out extra (.inl .current) = unary x := rfl
+@[simp] private theorem get_result : bank source mapping rev x y out extra (.inl .result) = unary y := rfl
+@[simp] private theorem get_output : bank source mapping rev x y out extra (.inl .output) = out := rfl
+
+@[simp] private theorem set_source (w : List Symbol) : Function.update (bank source mapping rev x y out extra)
+    (.inl .source) w = bank w mapping rev x y out extra := by
+  funext k; rcases k with s | i; cases s <;> rfl; rfl
+@[simp] private theorem set_rev (w : List Symbol) : Function.update (bank source mapping rev x y out extra)
+    (.inl .rev) w = bank source mapping w x y out extra := by
+  funext k; rcases k with s | i; cases s <;> rfl; rfl
+@[simp] private theorem set_output (w : List Symbol) : Function.update (bank source mapping rev x y out extra)
+    (.inl .output) w = bank source mapping rev x y w extra := by
+  funext k; rcases k with s | i; cases s <;> rfl; rfl
+@[simp] private theorem set_current (z : ℕ) : Function.update (bank source mapping rev x y out extra)
+    (.inl .current) (unary z) = bank source mapping rev z y out extra := by
+  funext k; rcases k with s | i; cases s <;> rfl; rfl
+@[simp] private theorem set_result (z : ℕ) : Function.update (bank source mapping rev x y out extra)
+    (.inl .result) (unary z) = bank source mapping rev x z out extra := by
+  funext k; rcases k with s | i; cases s <;> rfl; rfl
+
+private theorem read_frame : frame (readPorts m) (bank source [] rev 0 0 out extra)
+    (unary x) mapping [] (unary y) = bank source mapping rev x y out extra := by
+  funext k; rcases k with s | i; cases s <;> rfl; rfl
+end Bank
+
+private theorem chain {X : Type*} {f : X → X} {x y z : X} {i j : ℕ}
+    (a : f^[i] x=y) (b : f^[j] y=z) : f^[i+j] x=z := by
+  rw [Nat.add_comm,Function.iterate_add_apply,a,b]
+
+def reversedFields (xs : List ℕ) := xs.flatMap fun x => .comma :: unary x
+private theorem record_reverse (xs : List ℕ) : (record xs).reverse = reversedFields xs.reverse := by
+  induction xs with
+  | nil => rfl
+  | cons x xs ih => simp [ih,reversedFields,field,unary]
+private theorem unary_push (a : ℕ) (tail : List Symbol) : unary a ++ token::tail = unary (a+1) ++ tail := by
+  unfold unary
+  rw [List.replicate_succ',List.append_assoc]
+  rfl
+
+variable {m : ℕ} {Λ : Type} (M : Λ → Command (Stack m) Λ) (link : Label → Λ)
+  (ok : Implements M link) (extra : Fin m → List Symbol)
+
+include ok in
+private theorem flip_run (source mapping rev out : List Symbol) :
+    (next (TM2.step M))^[source.length+1] (some (state (link .flip) source mapping rev 0 0 out extra)) =
+      some (state (link .fieldStart) [] mapping (source.reverse++rev) 0 0 out extra) := by
+  induction source generalizing rev with
+  | nil => simp [state,next,cfg,TM2.step,ok .flip (by decide),code,TournamentTM2RecordCopy.popCase,TM2.stepAux,jump]
+  | cons z zs ih =>
+    have h : next (TM2.step M) (some (state (link .flip) (z::zs) mapping rev 0 0 out extra)) =
+        some (state (link .flip) zs mapping (z::rev) 0 0 out extra) := by
+      cases z with
+      | bit b => cases b <;> simp [state,next,cfg,TM2.step,ok .flip (by decide),code,TournamentTM2RecordCopy.popCase,TM2.stepAux,jump]
+      | _ => simp [state,next,cfg,TM2.step,ok .flip (by decide),code,TournamentTM2RecordCopy.popCase,TM2.stepAux,jump]
+    rw [List.length_cons,Function.iterate_succ_apply,h,ih]
+    simp
+
+include ok in
+private theorem collect_run (x : ℕ) (todo : List ℕ) (a : ℕ) (source mapping out : List Symbol) :
+    (next (TM2.step M))^[x+1]
+      (some (state (link .collect) source mapping (unary x ++ reversedFields todo) a 0 out extra)) =
+      some (state (link .read) (unary x ++ source) mapping (reversedFields todo) (a+x) 0 out extra) := by
+  induction x generalizing a source with
+  | zero => cases todo <;> simp [state,next,cfg,TM2.step,ok .collect (by decide),code,TM2.stepAux,jump,unary,reversedFields]
+  | succ x ih =>
+    have h : next (TM2.step M)
+        (some (state (link .collect) source mapping (unary (x+1) ++ reversedFields todo) a 0 out extra)) =
+        some (state (link .collect) (token::source) mapping (unary x ++ reversedFields todo) (a+1) 0 out extra) := by
+      simp [state,next,cfg,TM2.step,ok .collect (by decide),code,TM2.stepAux,jump,unary,List.replicate_succ]
+      exact set_current (token::source) mapping (unary x ++ reversedFields todo) a 0 out extra (a+1)
+    rw [Function.iterate_succ_apply,h,ih,unary_push,show a+1+x=a+(x+1) by omega]
+
+def readTime (ys : List ℕ) (x : ℕ) := 2*((record (ys.take x)).length+rankAt ys x)+2
+
+include ok in
+private theorem read_run (ys : List ℕ) (x : ℕ) (hx : x<ys.length) (source rev out : List Symbol) :
+    (next (TM2.step M))^[readTime ys x]
+      (some (state (link .read) source (record ys) rev x 0 out extra)) =
+      some (state (link .clear) source (record ys) rev x (rankAt ys x) out extra) := by
+  have h := TournamentTM2UnaryRecordRead.read_exact M (readPorts m) (link .read) (link .readBack) (link .clear)
+    (ok .read (by decide)) (ok .readBack (by decide)) (bank source [] rev 0 0 out extra) ys x hx 0
+  have hv : rankAt ys x = ys[x] := by simp [rankAt,hx]
+  rw [read_frame,read_frame,Nat.zero_add] at h
+  simpa only [state,readTime,hv,TournamentTM2MatrixRead.cfg,cfg] using h
+
+include ok in
+private theorem clear_run (source mapping rev out : List Symbol) (x y : ℕ) :
+    (next (TM2.step M))^[x+1] (some (state (link .clear) source mapping rev x y out extra)) =
+      some (state (link .write) source mapping rev 0 y out extra) := by
+  have h := TournamentTM2Cleanup.clear_bank_exact M (.inl .current) (link .clear) (link .write)
+    (ok .clear (by decide)) (bank source mapping rev x y out extra)
+  simp only [get_current,unary,List.length_replicate] at h
+  rw [show ([] : List Symbol) = unary 0 from rfl,set_current] at h
+  simpa only [state,cfg,TournamentTM2Cleanup.config] using h
+
+include ok in
+private theorem write_run (source mapping rev out : List Symbol) (y : ℕ) :
+    (next (TM2.step M))^[y+1] (some (state (link .write) source mapping rev 0 y out extra)) =
+      some (state (link .fieldStart) source mapping rev 0 0 (unary y ++ out) extra) := by
+  induction y generalizing out with
+  | zero => simp [state,next,cfg,TM2.step,ok .write (by decide),code,TournamentTM2BoolScan.moveStatement,
+      TournamentTM2UnaryDouble.restoreStmt,TM2.stepAux,jump,unary]
+  | succ y ih =>
+    have h : next (TM2.step M) (some (state (link .write) source mapping rev 0 (y+1) out extra)) =
+        some (state (link .write) source mapping rev 0 y (token::out) extra) := by
+      simp [state,next,cfg,TM2.step,ok .write (by decide),code,TournamentTM2BoolScan.moveStatement,
+        TournamentTM2UnaryDouble.restoreStmt,TM2.stepAux,jump,unary,List.replicate_succ]
+      change Function.update (Function.update (bank source mapping rev 0 (y+1) out extra)
+        (.inl .result) (unary y)) (.inl .output) (token::out) = _
+      rw [set_result,set_output]
+    rw [Function.iterate_succ_apply,h,ih,unary_push]
+
+def fieldTime (ys : List ℕ) (x : ℕ) := ((1+(x+1))+readTime ys x)+(x+1)+(rankAt ys x+1)
+def rowsTime (xs ys : List ℕ) := (xs.map (fieldTime ys)).sum+1
+
+include ok in
+private theorem fields_run (xs ys : List ℕ) (valid : ∀ x∈xs, x<ys.length) (source out : List Symbol) :
+    (next (TM2.step M))^[rowsTime xs ys]
+      (some (state (link .fieldStart) source (record ys) (reversedFields xs) 0 0 out extra)) =
+      some (state (link .done) (record xs.reverse++source) (record ys) [] 0 0
+        (record (compose xs.reverse ys)++out) extra) := by
+  induction xs generalizing source out with
+  | nil => simp [rowsTime,reversedFields,compose,state,next,cfg,TM2.step,ok .fieldStart (by decide),code,TM2.stepAux,jump]
+  | cons x xs ih =>
+    have hx := valid x (by simp)
+    have vt : ∀ x∈xs,x<ys.length := fun x h => valid x (by simp [h])
+    have start : (next (TM2.step M))^[1]
+        (some (state (link .fieldStart) source (record ys) (reversedFields (x::xs)) 0 0 out extra)) =
+        some (state (link .collect) (.comma::source) (record ys) (unary x++reversedFields xs) 0 0 (.comma::out) extra) := by
+      simp [state,reversedFields,next,cfg,TM2.step,ok .fieldStart (by decide),code,TM2.stepAux,jump]
+    have col := collect_run M link ok extra x xs 0 (.comma::source) (record ys) (.comma::out)
+    simp only [Nat.zero_add] at col
+    have read := read_run M link ok extra ys x hx (unary x++ .comma::source) (reversedFields xs) (.comma::out)
+    have clr := clear_run M link ok extra (unary x++ .comma::source) (record ys) (reversedFields xs) (.comma::out) x (rankAt ys x)
+    have wr := write_run M link ok extra (unary x++ .comma::source) (record ys) (reversedFields xs) (.comma::out) (rankAt ys x)
+    have rest := ih vt (unary x++ .comma::source) (unary (rankAt ys x)++ .comma::out)
+    have h := chain (chain (chain (chain (chain start col) read) clr) wr) rest
+    simpa [rowsTime,fieldTime,field,compose,List.append_assoc,Nat.add_assoc] using h
+
+def time (xs ys : List ℕ) := (record xs).length+1+rowsTime xs.reverse ys
+
+include ok in
+theorem compose_exact (xs ys : List ℕ) (valid : ∀ x∈xs,x<ys.length) (out : List Symbol) :
+    (next (TM2.step M))^[time xs ys]
+      (some (state (link .flip) (record xs) (record ys) [] 0 0 out extra)) =
+      some (state (link .done) (record xs) (record ys) [] 0 0 (record (compose xs ys)++out) extra) := by
+  have h₁ := flip_run M link ok extra (record xs) (record ys) [] out
+  rw [List.append_nil,record_reverse] at h₁
+  have h₂ := fields_run M link ok extra xs.reverse ys (fun x h => valid x (List.mem_reverse.mp h)) [] out
+  simp only [List.reverse_reverse,List.append_nil] at h₂
+  exact chain h₁ h₂
+
+theorem readTime_le (ys : List ℕ) (x : ℕ) (hx : x<ys.length) : readTime ys x ≤ 2*(record ys).length := by
+  have split : ys.take x ++ ys[x] :: ys.drop (x+1) = ys := by
+    rw [← List.drop_eq_getElem_cons hx,List.take_append_drop]
+  have h := congrArg (fun l => (record l).length) split
+  simp only [TournamentTM2UnaryRecordRead.record_append,TournamentTM2UnaryRecordRead.record_cons,
+    List.length_append,TournamentTM2UnaryRecordRead.field_length] at h
+  simp only [readTime,rankAt,List.getElem?_eq_getElem hx,Option.getD_some]
+  omega
+
+private theorem rows_le (n : ℕ) (xs ys : List ℕ) (hy : ys.length=n) (bounded : ∀ y∈ys,y<n)
+    (valid : ∀ x∈xs,x<n) : rowsTime xs ys ≤ xs.length*(2*(record ys).length+3*n+4)+1 := by
+  induction xs with
+  | nil => simp [rowsTime]
+  | cons x xs ih =>
+    have hx := valid x (by simp)
+    have hxy : x<ys.length := hy ▸ hx
+    have hval : rankAt ys x < n := by
+      simpa [rankAt,hxy] using bounded ys[x] (List.getElem_mem ..)
+    have hr := readTime_le ys x hxy
+    have ht := ih (fun z hz => valid z (by simp [hz]))
+    simp only [rowsTime,List.map_cons,List.sum_cons,List.length_cons,Nat.add_mul,Nat.one_mul] at ht ⊢
+    unfold fieldTime at ht ⊢
+    omega
+
+theorem time_bound {n : ℕ} (π σ : Equiv.Perm (Fin n)) : time (encode π) (encode σ) ≤ 2*n^3+4*n^2+4*n+2 := by
+  have valid (τ : Equiv.Perm (Fin n)) : ∀ x∈encode τ,x<n := by
+    intro x hx; rw [encode,List.mem_ofFn] at hx; obtain ⟨i,rfl⟩ := hx; exact (τ i).isLt
+  have h := rows_le n (encode π).reverse (encode σ) (by simp [encode]) (valid σ)
+    (fun x hx => valid π x (List.mem_reverse.mp hx))
+  rw [List.length_reverse,show (encode π).length=n by simp [encode]] at h
+  have hp := TournamentUnaryRecordStorage.rank_length π
+  have hs := TournamentUnaryRecordStorage.rank_length σ
+  unfold time
+  calc
+    _ ≤ n^2+1+(n*(2*n^2+3*n+4)+1) := by nlinarith
+    _ = _ := by ring
+
+abbrev machine (m : ℕ) : FinTM2 where
+  K := Stack m
+  k₀ := .inl .source
+  k₁ := .inl .output
+  Γ _ := Symbol
+  Λ := Label
+  main := .flip
+  σ := Bool
+  initialState := false
+  m := code m id
+
+set_option backward.isDefEq.respectTransparency false in
+def permutation_in_time {n : ℕ} (π σ : Equiv.Perm (Fin n)) (out : List Symbol) (extra : Fin m → List Symbol) :
+    StateTransition.EvalsToInTime (machine m).step
+      (state Label.flip (record (encode π)) (record (encode σ)) [] 0 0 out extra)
+      (some (state Label.done (record (encode π)) (record (encode σ)) [] 0 0 (record (encode (π.trans σ))++out) extra))
+      (2*n^3+4*n^2+4*n+2) where
+  steps := time (encode π) (encode σ)
+  evals_in_steps := by
+    change (next (TM2.step (code m id)))^[time (encode π) (encode σ)]
+      (some (state Label.flip (record (encode π)) (record (encode σ)) [] 0 0 out extra)) = _
+    have h := compose_exact (code m id) id (fun _ _ => rfl) extra (encode π) (encode σ) (by
+      intro x hx; rw [encode,List.mem_ofFn] at hx; obtain ⟨i,rfl⟩ := hx
+      simp only [encode,List.length_ofFn]; exact (π i).isLt) out
+    simpa only [TournamentRankingEncoding.compose_encode,id_eq] using h
+  steps_le_m := time_bound π σ
+
+set_option backward.isDefEq.respectTransparency false in
+def caller_permutation_in_time {n : ℕ} {K L : Type} [DecidableEq K] (ports : Stack m ≃ K)
+    (M : L → Command K L) (link : Label → L)
+    (agree : ∀ l, l ≠ .done → M (link l) = TournamentTM2Relabel.statement ports link (code m id l))
+    (π σ : Equiv.Perm (Fin n)) (out : List Symbol) (extra : Fin m → List Symbol) :
+    StateTransition.EvalsToInTime (TM2.step M)
+      (cfg (link .flip) (bank (record (encode π)) (record (encode σ)) [] 0 0 out extra ∘ ports.symm))
+      (some (cfg (link .done)
+        (bank (record (encode π)) (record (encode σ)) [] 0 0
+          (record (encode (π.trans σ))++out) extra ∘ ports.symm)))
+      (2*n^3+4*n^2+4*n+2) :=
+  TournamentTM2Relabel.terminal_run ports link (code m id) M .done rfl agree _ _ rfl
+    (permutation_in_time π σ out extra)
+
+end TournamentTM2RankCompose
+
+end
+
+-- Source module: TournamentTM2SampleDigit
+section
+
+namespace TournamentTM2SampleDigit
+
+open Computability Turing
+open TournamentTM2UnaryDouble (Symbol Command token unary jump)
+open TournamentTM2Arithmetic (AddPorts cfg)
+open TournamentTM2RadixCounter (Digit field radix)
+open TournamentTimedTransfer (next)
+
+variable {K L : Type} [DecidableEq K]
+
+/-- Consume one digit, saving its original symbols in reverse and counting its true bits. -/
+def statement (p : AddPorts K) (again doneLabel : L) : Command K L :=
+  TournamentTM2RecordCopy.popCase p.src (jump doneLabel) fun s =>
+    .push p.tmp (fun _ => s) <| match s with
+    | .bit true => .push p.dst (fun _ => token) (jump again)
+    | .bit false => jump again
+    | _ => jump doneLabel
+
+variable (M : L → Command K L) (p : AddPorts K) (entry doneLabel : L)
+    (code : M entry = statement p entry doneLabel) (base : K → List Symbol)
+
+private def q (pc : L) (xs : List Symbol) (v : ℕ) (undo : List Symbol) :=
+  some (cfg pc (p.frame base xs (unary v) undo))
+
+include code in
+private theorem bits_exact (b : Bool) (n a : ℕ) (tail undo : List Symbol) :
+    (next (TM2.step M))^[n] (q p base entry (List.replicate n (.bit b)++tail) a undo) =
+      q p base entry tail (a + if b then n else 0) (List.replicate n (.bit b)++undo) := by
+  have one (v : ℕ) (s u : List Symbol) : next (TM2.step M) (q p base entry (.bit b :: s) v u) =
+      q p base entry s (v + if b then 1 else 0) (.bit b :: u) := by
+    cases b <;> simp [q,next,cfg,TM2.step,code,statement,TournamentTM2RecordCopy.popCase,TM2.stepAux,
+      jump,unary,List.replicate_succ]
+  induction n generalizing a undo with
+  | zero => simp
+  | succ n ih =>
+    conv_lhs => rw [List.replicate_succ,List.cons_append,Function.iterate_succ_apply,one,ih]
+    cases b <;> simp [List.replicate_succ',List.append_assoc,Nat.add_left_comm,Nat.add_comm]
+
+include code in
+theorem digit_exact (d : Digit) (a : ℕ) (tail undo : List Symbol) :
+    (next (TM2.step M))^[radix d] (some (cfg entry (p.frame base (field d++tail) (unary a) undo))) =
+      some (cfg doneLabel (p.frame base tail (unary (a+d.used)) ((field d).reverse++undo))) := by
+  let last := fun n u => q p base entry (.comma::tail) n u
+  have comma (v : ℕ) (u : List Symbol) : next (TM2.step M) (last v u) = q p base doneLabel tail v (.comma::u) := by
+    simp [last,q,next,cfg,TM2.step,code,statement,TournamentTM2RecordCopy.popCase,TM2.stepAux,jump]
+  let afterTrue := List.replicate d.free (.bit false) ++ .comma::tail
+  have h₁ := bits_exact M p entry doneLabel code base true d.used a afterTrue undo
+  have h₂ := bits_exact M p entry doneLabel code base false d.free (a+d.used) (.comma::tail)
+    (List.replicate d.used token++undo)
+  change (next (TM2.step M))^[radix d] (q p base entry (field d++tail) a undo) = _
+  rw [show radix d = 1+(d.free+d.used) by unfold radix; omega,Function.iterate_add_apply,
+    Function.iterate_add_apply (next (TM2.step M)) d.free d.used]
+  have ws : field d ++ tail = List.replicate d.used (.bit true) ++ afterTrue := by
+    simp [field,unary,afterTrue,List.append_assoc,token]
+  rw [ws,h₁]
+  simp only [↓reduceIte] 
+  change next (TM2.step M) ((next (TM2.step M))^[d.free] (q p base entry afterTrue (a+d.used) _)) = _
+  rw [show afterTrue = List.replicate d.free (.bit false) ++ .comma::tail from rfl,h₂]
+  simpa [last,q,field,unary,List.reverse_append,List.append_assoc] using
+    comma (a+d.used) (List.replicate d.free (.bit false) ++ (List.replicate d.used token++undo))
+
+end TournamentTM2SampleDigit
+
+end
+
+-- Source module: TournamentTM2SampleDecode
+section
+
+namespace TournamentTM2SampleDecode
+
+open Computability Turing
+open TournamentTM2UnaryDouble (Symbol Command unary token jump)
+open TournamentTM2Arithmetic (AddPorts cfg)
+open TournamentTM2RadixCounter (Digit radix word)
+open TournamentTM2UnaryRecordRead (record field)
+open TournamentTimedTransfer (next stackFrame)
+
+set_option backward.isDefEq.respectTransparency false in
+inductive Slot where
+  | digits | undo | count | saved | labels | vertices | value | index | tmp | vertex | idsOut | labelsOut
+  deriving DecidableEq,Fintype
+
+abbrev Stack (m : ℕ) := Slot ⊕ Fin m
+abbrev port {m : ℕ} (s : Slot) : Stack m := .inl s
+
+set_option backward.isDefEq.respectTransparency false in
+inductive Label where
+  | loop | takeDigit | divide (l : TournamentTM2UnaryDivision.Label) | seek | back
+  | clearIndex | delimit | writeId | writeLabel | restoreCount | restoreDigits | done
+  deriving DecidableEq,Fintype
+
+def digitPorts (m : ℕ) : AddPorts (Stack m) :=
+  ⟨port .digits,port .value,port .undo,by simp,by simp,by simp⟩
+
+def divSlots : Fin 4 ↪ Slot := ⟨![.value,.labels,.tmp,.index],by decide⟩
+def seekSlots : Fin 4 ↪ Slot := ⟨![.index,.vertices,.tmp,.vertex],by decide⟩
+def divPorts (m : ℕ) := divSlots.trans (Function.Embedding.inl : Slot ↪ Stack m)
+def seekPorts (m : ℕ) := seekSlots.trans (Function.Embedding.inl : Slot ↪ Stack m)
+
+def divPC : TournamentTM2UnaryDivision.Label → Label
+  | .done => .seek
+  | q => .divide q
+
+def program (m : ℕ) : Label → Command (Stack m) Label
+  | .loop => .pop (port .count) (fun _ s => s.isSome) (.branch id
+      (.push (port .saved) (fun _ => token) (jump .takeDigit)) (jump .restoreCount))
+  | .takeDigit => TournamentTM2SampleDigit.statement (digitPorts m) .takeDigit (.divide .start)
+  | .divide l => TournamentTM2UnaryDivision.command (divPorts m) divPC l
+  | .seek => TournamentTM2UnaryRecordRead.seekStmt (seekPorts m) .seek .back
+  | .back => TournamentTM2UnaryRecordRead.restoreStmt (seekPorts m) .back .clearIndex
+  | .clearIndex => TournamentTM2Cleanup.clearStatement (port .index) .clearIndex .delimit
+  | .delimit => .push (port .idsOut) (fun _ => .comma) (.push (port .labelsOut) (fun _ => .comma) (jump .writeId))
+  | .writeId => TournamentTM2MemoCell.moveStatement (port .vertex) (port .idsOut) .writeId .writeLabel
+  | .writeLabel => TournamentTM2MemoCell.moveStatement (port .value) (port .labelsOut) .writeLabel .loop
+  | .restoreCount => TournamentTM2MemoCell.moveStatement (port .saved) (port .count) .restoreCount .restoreDigits
+  | .restoreDigits => TournamentTM2MemoCell.moveStatement (port .undo) (port .digits) .restoreDigits .done
+  | .done => .halt
+
+def machine (m : ℕ) : FinTM2 where
+  K := Stack m
+  k₀ := port .digits
+  k₁ := port .idsOut
+  Γ _ := Symbol
+  Λ := Label
+  main := .loop
+  σ := Bool
+  initialState := false
+  m := program m
+
+structure Input (m : ℕ) where
+  k : ℕ
+  vs : List ℕ
+  ext : Fin m → List Symbol
+
+structure Work where
+  digits : List Symbol := []
+  undo : List Symbol := []
+  count : ℕ := 0
+  saved : ℕ := 0
+  ids : List Symbol := []
+  labels : List Symbol := []
+
+def bank {m : ℕ} (i : Input m) (s : Work) (x q v : ℕ) : Stack m → List Symbol
+  | .inl .digits => s.digits
+  | .inl .undo => s.undo
+  | .inl .count => unary s.count
+  | .inl .saved => unary s.saved
+  | .inl .labels => unary i.k
+  | .inl .vertices => record i.vs
+  | .inl .value => unary x
+  | .inl .index => unary q
+  | .inl .tmp => []
+  | .inl .vertex => unary v
+  | .inl .idsOut => s.ids
+  | .inl .labelsOut => s.labels
+  | .inr j => i.ext j
+
+def state {m : ℕ} (pc : Label) (i : Input m) (s : Work) (x q v : ℕ) := some (cfg pc (bank i s x q v))
+
+def vertex (vs : List ℕ) (k : ℕ) (d : Digit) := (vs[d.used/k]?).getD 0
+def label (k : ℕ) (d : Digit) := d.used%k
+
+def readTime (vs : List ℕ) (k : ℕ) (d : Digit) :=
+  2*((record (vs.take (d.used/k))).length+vertex vs k d)+2
+
+def itemTime (vs : List ℕ) (k : ℕ) (d : Digit) :=
+  1 + radix d + TournamentTM2UnaryDivision.exactTime d.used k + readTime vs k d +
+    (d.used/k+1) + 1 + (vertex vs k d+1) + (label k d+1)
+
+private theorem chain {A : Type*} {f : A → A} {x y z : A} {a b : ℕ}
+    (ha : f^[a] x = y) (hb : f^[b] y = z) : f^[a+b] x = z := by
+  rw [Nat.add_comm a b,Function.iterate_add_apply,ha,hb]
+
+local macro "ports_ext" : tactic => `(tactic| (funext j; rcases j with slot | j <;> first | (cases slot <;> rfl) | rfl))
+
+variable {m : ℕ} (i : Input m)
+
+private theorem begin_digit (s : Work) :
+    (next (TM2.step (program m)))^[1] (state .loop i {s with count:=s.count+1} 0 0 0) =
+      state .takeDigit i {s with saved:=s.saved+1} 0 0 0 := by
+  have eq : Function.update (Function.update (bank i {s with count:=s.count+1} 0 0 0) (port .count) (unary s.count))
+      (port .saved) (token :: unary s.saved) = bank i {s with saved:=s.saved+1} 0 0 0 := by
+    funext j; rcases j with slot | j
+    · cases slot <;> simp [bank,Function.update,unary,List.replicate_succ]
+    · rfl
+  simpa only [state,next,cfg,TM2.step,program,TM2.stepAux,jump,bank,unary,List.replicate_succ,
+    Function.iterate_one,Option.bind_some,List.head?_cons,Option.isSome_some,List.tail_cons,id_eq,cond_true,
+    Function.update_of_ne (by simp : (port .saved : Stack m) ≠ port .count)] using congrArg (fun b => some (cfg Label.takeDigit b)) eq
+
+private theorem take_digit (s : Work) (d : Digit) :
+    (next (TM2.step (program m)))^[radix d]
+      (state .takeDigit i {s with digits:=TournamentTM2RadixCounter.field d++s.digits} 0 0 0) =
+      state (.divide .start) i {s with undo:=(TournamentTM2RadixCounter.field d).reverse++s.undo} d.used 0 0 := by
+  have fr (w : List Symbol) (n : ℕ) (u : List Symbol) :
+      (digitPorts m).frame (bank i s 0 0 0) w (unary n) u = bank i {s with digits:=w,undo:=u} n 0 0 := by ports_ext
+  have h := TournamentTM2SampleDigit.digit_exact (program m) (digitPorts m) .takeDigit (.divide .start) rfl
+    (bank i s 0 0 0) d 0 s.digits s.undo
+  rw [Nat.zero_add,fr,fr] at h
+  exact h
+
+private theorem divide (s : Work) (x : ℕ) :
+    (next (TM2.step (program m)))^[TournamentTM2UnaryDivision.exactTime x i.k] (state (.divide .start) i s x 0 0) =
+      state .seek i s (x%i.k) (x/i.k) 0 := by
+  have fr (a b : ℕ) : TournamentTM2UnaryDivision.cells (divPorts m) (bank i s 0 0 0) a i.k 0 b = bank i s a b 0 := by
+    ports_ext
+  have ok : TournamentTM2UnaryDivision.Implements (program m) (divPorts m) divPC := by
+    intro pc h; cases pc <;> first | rfl | contradiction
+  have h := TournamentTM2UnaryDivision.division_exact (program m) (divPorts m) divPC ok (bank i s 0 0 0) x i.k 0
+  rw [Nat.zero_add,fr,fr] at h
+  exact h
+
+private theorem read_vertex (s : Work) (d : Digit) (hq : d.used/i.k < i.vs.length) :
+    (next (TM2.step (program m)))^[readTime i.vs i.k d] (state .seek i s (label i.k d) (d.used/i.k) 0) =
+      state .clearIndex i s (label i.k d) (d.used/i.k) (vertex i.vs i.k d) := by
+  let x := label i.k d
+  let q := d.used/i.k
+  have fr (v : ℕ) : TournamentTM2MatrixRead.frame (seekPorts m) (bank i s x 0 0) (unary q) (record i.vs) [] (unary v) =
+      bank i s x q v := by ports_ext
+  have hit : vertex i.vs i.k d = i.vs[q] := by simp [vertex,q,List.getElem?_eq_getElem hq]
+  have h := TournamentTM2UnaryRecordRead.read_exact (program m) (seekPorts m) .seek .back .clearIndex rfl rfl
+    (bank i s x 0 0) i.vs q hq 0
+  rw [Nat.zero_add,fr,fr,← hit] at h
+  exact h
+
+private theorem clear_index (s : Work) (x q v : ℕ) :
+    (next (TM2.step (program m)))^[q+1] (state .clearIndex i s x q v) = state .delimit i s x 0 v := by
+  have fr : Function.update (bank i s x q v) (port .index) [] = bank i s x 0 v := by ports_ext
+  have h := TournamentTM2Cleanup.clear_bank_exact (program m) (port .index) .clearIndex .delimit rfl (bank i s x q v)
+  rw [fr] at h
+  simpa only [state,TournamentTM2Cleanup.config,cfg,bank,unary,List.length_replicate] using h
+
+private theorem delimit (s : Work) (x v : ℕ) :
+    (next (TM2.step (program m)))^[1] (state .delimit i s x 0 v) =
+      state .writeId i {s with ids:=.comma::s.ids,labels:=.comma::s.labels} x 0 v := by
+  have eq : Function.update (Function.update (bank i s x 0 v) (port .idsOut) (.comma::s.ids)) (port .labelsOut)
+      (.comma::s.labels) = bank i {s with ids:=.comma::s.ids,labels:=.comma::s.labels} x 0 v := by ports_ext
+  simpa only [state,next,cfg,TM2.step,program,TM2.stepAux,jump,Function.iterate_one,Option.bind_some,bank,
+    Function.update_of_ne (by simp : (port .labelsOut : Stack m) ≠ port .idsOut)]
+    using congrArg (fun b => some (cfg Label.writeId b)) eq
+
+private theorem write_id (s : Work) (x v : ℕ) :
+    (next (TM2.step (program m)))^[v+1] (state .writeId i s x 0 v) =
+      state .writeLabel i {s with ids:=unary v++s.ids} x 0 0 := by
+  have fr (a : ℕ) (w : List Symbol) : stackFrame (bank i s x 0 0) (port .vertex) (port .idsOut) (unary a) w =
+      bank i {s with ids:=w} x 0 a := by ports_ext
+  have h := TournamentTM2MemoCell.move_exact (program m) (src:=port .vertex) (dst:=port .idsOut) (by simp)
+    .writeId .writeLabel rfl (bank i s x 0 0) (unary v) s.ids
+  rw [fr,show ([] : List Symbol)=unary 0 from rfl,fr] at h
+  simpa only [state,unary,List.length_replicate,List.reverse_replicate] using h
+
+private theorem write_label (s : Work) (x : ℕ) :
+    (next (TM2.step (program m)))^[x+1] (state .writeLabel i s x 0 0) =
+      state .loop i {s with labels:=unary x++s.labels} 0 0 0 := by
+  have fr (a : ℕ) (w : List Symbol) : stackFrame (bank i s 0 0 0) (port .value) (port .labelsOut) (unary a) w =
+      bank i {s with labels:=w} a 0 0 := by ports_ext
+  have h := TournamentTM2MemoCell.move_exact (program m) (src:=port .value) (dst:=port .labelsOut) (by simp)
+    .writeLabel .loop rfl (bank i s 0 0 0) (unary x) s.labels
+  rw [fr,show ([] : List Symbol)=unary 0 from rfl,fr] at h
+  simpa only [state,unary,List.length_replicate,List.reverse_replicate] using h
+
+theorem item_exact (s : Work) (d : Digit) (valid : d.used/i.k < i.vs.length) :
+    (next (TM2.step (program m)))^[itemTime i.vs i.k d]
+      (state .loop i {s with digits:=TournamentTM2RadixCounter.field d++s.digits,count:=s.count+1} 0 0 0) =
+      state .loop i {s with undo:=(TournamentTM2RadixCounter.field d).reverse++s.undo,saved:=s.saved+1,ids:=field (vertex i.vs i.k d)++s.ids, labels:=field (label i.k d)++s.labels} 0 0 0 := by
+  let a := {s with saved:=s.saved+1}
+  let b := {a with undo:=(TournamentTM2RadixCounter.field d).reverse++s.undo}
+  let c := {b with ids:=.comma::b.ids,labels:=.comma::b.labels}
+  have start := begin_digit i {s with digits:=TournamentTM2RadixCounter.field d++s.digits}
+  have h := chain (chain (chain (chain (chain (chain (chain start (take_digit i a d)) (divide i b d.used))
+    (read_vertex i b d valid)) (clear_index i b (label i.k d) (d.used/i.k) (vertex i.vs i.k d)))
+    (delimit i b (label i.k d) (vertex i.vs i.k d)))
+    (write_id i c (label i.k d) (vertex i.vs i.k d)))
+    (write_label i {c with ids:=unary (vertex i.vs i.k d)++c.ids} (label i.k d))
+  simpa only [a,b,c,itemTime,field,List.append_assoc,List.cons_append,List.nil_append] using h
+
+def ids (vs : List ℕ) (k : ℕ) (ds : List Digit) := ds.reverse.map (vertex vs k)
+def labels (k : ℕ) (ds : List Digit) := ds.reverse.map (label k)
+def scanTime (vs : List ℕ) (k : ℕ) (ds : List Digit) := (ds.map (itemTime vs k)).sum + 1
+
+theorem scan_exact (ds : List Digit) (s : Work) (valid : ∀ d ∈ ds, d.used/i.k < i.vs.length) :
+    (next (TM2.step (program m)))^[scanTime i.vs i.k ds]
+      (state .loop i {s with digits:=word ds++s.digits,count:=ds.length} 0 0 0) =
+      state .restoreCount i {s with count:=0,saved:=s.saved+ds.length,undo:=(word ds).reverse++s.undo,ids:=record (ids i.vs i.k ds)++s.ids,labels:=record (labels i.k ds)++s.labels} 0 0 0 := by
+  induction ds generalizing s with
+  | nil =>
+    simp [state,next,cfg,TM2.step,program,TM2.stepAux,jump,bank,unary,word,ids,labels,scanTime]
+  | cons d ds ih =>
+    let a : Work := {s with saved:=s.saved+1,undo:=(TournamentTM2RadixCounter.field d).reverse++s.undo,ids:=field (vertex i.vs i.k d)++s.ids,labels:=field (label i.k d)++s.labels}
+    have h := item_exact i {s with count:=ds.length,digits:=word ds++s.digits} d (valid d (by simp))
+    have hs := chain h (ih a (fun v hv => valid v (by simp [hv])))
+    simpa only [a,scanTime,List.map_cons,List.sum_cons,word,List.flatMap_cons,List.length_cons,ids,labels,
+      List.reverse_cons,List.map_append,List.map_singleton, TournamentTM2UnaryRecordRead.record_append,
+      TournamentTM2UnaryRecordRead.record_cons,TournamentTM2UnaryRecordRead.record_nil,List.append_nil,
+      List.reverse_append,List.append_assoc,List.map_nil,List.nil_append,Nat.add_assoc,Nat.add_comm 1] using hs
+
+private theorem restore_count (s : Work) (n : ℕ) :
+    (next (TM2.step (program m)))^[n+1] (state .restoreCount i {s with count:=0,saved:=n} 0 0 0) =
+      state .restoreDigits i {s with count:=n,saved:=0} 0 0 0 := by
+  have h := TournamentTM2MemoCell.move_exact (program m) (src:=port .saved) (dst:=port .count) (by simp)
+    .restoreCount .restoreDigits rfl (bank i s 0 0 0) (unary n) []
+  simp only [unary,List.reverse_replicate,List.length_replicate,List.append_nil] at h
+  have fr (x q : ℕ) : stackFrame (bank i s 0 0 0) (port .saved) (port .count) (unary x) (unary q) =
+      bank i {s with saved:=x,count:=q} 0 0 0 := by ports_ext
+  change (next (TM2.step (program m)))^[n+1]
+    (some (cfg .restoreCount (stackFrame _ (port .saved) (port .count) (unary n) (unary 0)))) =
+    some (cfg .restoreDigits (stackFrame _ (port .saved) (port .count) (unary 0) (unary n))) at h
+  rw [fr,fr] at h
+  exact h
+
+private theorem restore_digits (s : Work) :
+    (next (TM2.step (program m)))^[s.undo.length+1] (state .restoreDigits i s 0 0 0) =
+      state .done i {s with digits:=s.undo.reverse++s.digits,undo:=[]} 0 0 0 := by
+  have h := TournamentTM2MemoCell.move_exact (program m) (src:=port .undo) (dst:=port .digits) (by simp)
+    .restoreDigits .done rfl (bank i s 0 0 0) s.undo s.digits
+  have fr (u w : List Symbol) : stackFrame (bank i s 0 0 0) (port .undo) (port .digits) u w =
+      bank i {s with undo:=u,digits:=w} 0 0 0 := by ports_ext
+  rw [fr,fr] at h
+  exact h
+
+def elapsed (vs : List ℕ) (k : ℕ) (ds : List Digit) :=
+  scanTime vs k ds + (ds.length+1) + ((word ds).length+1)
+
+/-- Only the first runtime count of digit fields is consumed. The original
+counter, number of draws, future record, divisor and all external stacks are
+restored. The two output suffixes allow concatenation with existing records. -/
+theorem sample_exact (ds : List Digit) (tail outI outL : List Symbol) (valid : ∀ d ∈ ds, d.used/i.k < i.vs.length) :
+    (next (TM2.step (program m)))^[elapsed i.vs i.k ds]
+      (state .loop i {digits:=word ds++tail,count:=ds.length,ids:=outI,labels:=outL} 0 0 0) =
+      state .done i {digits:=word ds++tail,count:=ds.length,ids:=record (ids i.vs i.k ds)++outI,labels:=record (labels i.k ds)++outL} 0 0 0 := by
+  let s : Work := {digits:=tail,ids:=outI,labels:=outL}
+  let a : Work := {digits:=tail,undo:=(word ds).reverse,ids:=record (ids i.vs i.k ds)++outI,labels:=record (labels i.k ds)++outL}
+  have h := scan_exact i ds s valid
+  simp only [s,Nat.zero_add,List.append_nil] at h
+  have both := chain (chain h (restore_count i a ds.length)) (restore_digits i {a with count:=ds.length})
+  simpa only [elapsed,a,List.length_reverse,List.reverse_reverse] using both
+
+theorem itemTime_le (d : Digit) (valid : d.used/i.k < i.vs.length) :
+    itemTime i.vs i.k d ≤ 11*radix d + 3*(record i.vs).length+8 := by
+  let q := d.used/i.k
+  have hhit : vertex i.vs i.k d = i.vs[q] := by simp [vertex,q,List.getElem?_eq_getElem valid]
+  have hsplit : i.vs.take q ++ i.vs[q] :: i.vs.drop (q+1) = i.vs := by
+    rw [← List.drop_eq_getElem_cons valid,List.take_append_drop]
+  have len := congrArg (fun l => (record l).length) hsplit
+  simp only [TournamentTM2UnaryRecordRead.record_append,TournamentTM2UnaryRecordRead.record_cons,
+    List.length_append,TournamentTM2UnaryRecordRead.field_length] at len
+  have div := TournamentTM2UnaryDivision.exactTime_le d.used i.k
+  have hq : q ≤ d.used := Nat.div_le_self .. 
+  have hr := Nat.mod_le d.used i.k
+  change 1+radix d+TournamentTM2UnaryDivision.exactTime d.used i.k+
+    (2*((record (i.vs.take q)).length+vertex i.vs i.k d)+2)+(q+1)+1+(vertex i.vs i.k d+1)+(d.used%i.k+1) ≤ _
+  rw [hhit]
+  unfold radix
+  omega
+
+theorem elapsed_le (ds : List Digit) (valid : ∀ d ∈ ds, d.used/i.k < i.vs.length) :
+    elapsed i.vs i.k ds ≤ 12*(word ds).length + ds.length*(3*(record i.vs).length+9)+3 := by
+  have total : (ds.map (itemTime i.vs i.k)).sum ≤ 11*(word ds).length+ds.length*(3*(record i.vs).length+8) := by
+    induction ds with
+    | nil => simp [word]
+    | cons d ds ih =>
+      have a := itemTime_le i d (valid d (by simp))
+      have b := ih (fun d h => valid d (by simp [h]))
+      have hw : (word (d::ds)).length = radix d+(word ds).length := by
+        simp [word,TournamentTM2RadixCounter.field,radix,unary]; omega
+      rw [List.map_cons,List.sum_cons,hw,List.length_cons,Nat.succ_mul ds.length]
+      omega
+  unfold elapsed scanTime
+  have h : ds.length*(3*(record i.vs).length+9)=ds.length*(3*(record i.vs).length+8)+ds.length := by ring
+  omega
+
+def sample_in_time (ds : List Digit) (tail outI outL : List Symbol) (valid : ∀ d ∈ ds, d.used/i.k < i.vs.length) :
+    StateTransition.EvalsToInTime (machine m).step
+      (cfg Label.loop (bank i {digits:=word ds++tail,count:=ds.length,ids:=outI,labels:=outL} 0 0 0))
+      (state .done i {digits:=word ds++tail,count:=ds.length,ids:=record (ids i.vs i.k ds)++outI,labels:=record (labels i.k ds)++outL} 0 0 0)
+      (12*(word ds).length + ds.length*(3*(record i.vs).length+9)+3) :=
+  ⟨⟨_,sample_exact i ds tail outI outL valid⟩,elapsed_le i ds valid⟩
+
+def caller_sample_in_time {K L : Type} [DecidableEq K] (ports : Stack m ≃ K) (M : L → Command K L)
+    (link : Label → L) (hc : ∀ pc, pc ≠ .done → M (link pc) = TournamentTM2Relabel.statement ports link (program m pc))
+    (ds : List Digit) (tail outI outL : List Symbol) (valid : ∀ d ∈ ds, d.used/i.k < i.vs.length) :
+    StateTransition.EvalsToInTime (TM2.step M)
+      (cfg (link .loop) ((bank i {digits:=word ds++tail,count:=ds.length,ids:=outI,labels:=outL} 0 0 0) ∘ ports.symm))
+      (some (cfg (link .done) ((bank i
+        {digits:=word ds++tail,count:=ds.length,ids:=record (ids i.vs i.k ds)++outI,labels:=record (labels i.k ds)++outL}
+        0 0 0) ∘ ports.symm))) (12*(word ds).length+ds.length*(3*(record i.vs).length+9)+3) :=
+  TournamentTM2Relabel.terminal_run ports link (program m) M .done rfl hc _ _ rfl (sample_in_time i ds tail outI outL valid)
+
+end TournamentTM2SampleDecode
+
+end
+
+-- Source module: TournamentTM2SampleInterface
+section
+
+namespace TournamentTM2SampleInterface
+
+open Computability Turing
+open TournamentTM2UnaryDouble (Command Symbol)
+open TournamentTM2Arithmetic (cfg)
+open TournamentTM2RadixCounter (Digit word)
+open TournamentTM2RadixEnumeration (alphabet Choice draws decode digitOf digitsFor)
+open TournamentTM2SampleDecode (Input Work bank elapsed vertex label ids labels)
+open TournamentTM2UnaryRecordRead (record)
+open TournamentTimedTransfer (next)
+
+theorem digit_lookup {α : Type*} (k : ℕ) (hk : 0 < k) (vs : List α) (p : Fin (alphabet k vs).length) :
+    ∃ h : p.val/k < vs.length, (alphabet k vs).get p = (vs[p.val/k],⟨p.val%k,Nat.mod_lt _ hk⟩) := by
+  have hp : p.val < vs.length*k := by simpa [alphabet,List.length_product] using p.isLt
+  have hq := (Nat.div_lt_iff_lt_mul hk).2 hp
+  refine ⟨hq,?_⟩
+  let t : Fin k := ⟨p.val%k,Nat.mod_lt _ hk⟩
+  have e := TournamentTM2RadixEnumeration.product_at vs (List.finRange k) (p.val/k) (p.val%k)
+    vs[p.val/k] t (List.getElem?_eq_getElem hq) (by simp [t,Nat.mod_lt _ hk])
+  simp only [List.length_finRange,Nat.div_add_mod'] at e
+  change (alphabet k vs)[p.val]? = some (vs[p.val/k],t) at e
+  rw [List.getElem?_eq_getElem p.isLt,Option.some.injEq] at e
+  exact e
+
+private theorem digits_map {α : Type*} {b : ℕ} (d : ℕ) (f : Fin d → Fin b) (g : Digit → α) :
+    (digitsFor d f).reverse.map g = List.ofFn (fun j => g (digitOf (f j))) := by
+  induction d with
+  | zero => simp [digitsFor]
+  | succ d ih =>
+    rw [digitsFor,List.reverse_append,List.map_append,ih,List.ofFn_succ]
+    rfl
+
+@[simp] theorem length_digitsFor {b : ℕ} (d : ℕ) (f : Fin d → Fin b) : (digitsFor d f).length = d := by
+  induction d with
+  | zero => rfl
+  | succ d ih => simp [digitsFor,ih]
+
+def decoded {n k : ℕ} (t : ℕ) (vs : List (Fin n)) (f : Choice k t vs) : List (Fin n × ℕ) :=
+  (decode k t vs f).map (fun z => (z.1,z.2.val))
+
+theorem outputs {n k : ℕ} (hk : 0 < k) (t : ℕ) (vs : List (Fin n)) (f : Choice k t vs) :
+    record (ids (vs.map Fin.val) k (digitsFor _ f)) = TournamentTM2ScoreSum.idWord (decoded t vs f) ∧
+    record (labels k (digitsFor _ f)) = TournamentTM2ScoreSum.labelWord (decoded t vs f) := by
+  have item (p : Fin (alphabet k vs).length) :
+      (vertex (vs.map Fin.val) k (digitOf p),label k (digitOf p)) =
+        (((alphabet k vs).get p).1.val,((alphabet k vs).get p).2.val) := by
+    obtain ⟨h,e⟩ := digit_lookup k hk vs p
+    rw [e]
+    simp [vertex,label,digitOf,List.getElem?_map,List.getElem?_eq_getElem h]
+  constructor
+  · unfold ids TournamentTM2ScoreSum.idWord decoded decode
+    rw [digits_map,List.map_ofFn,List.map_ofFn]
+    congr 2; funext j
+    exact congrArg Prod.fst (item (f j))
+  · unfold labels TournamentTM2ScoreSum.labelWord decoded decode
+    rw [digits_map,List.map_ofFn,List.map_ofFn]
+    congr 2; funext j
+    exact congrArg Prod.snd (item (f j))
+
+theorem valid_digits {α : Type*} (k : ℕ) (hk : 0 < k) (vs : List α) (d : ℕ)
+    (f : Fin d → Fin (alphabet k vs).length) :
+    ∀ z ∈ digitsFor d f, z.used/k < vs.length := by
+  induction d with
+  | zero => simp [digitsFor]
+  | succ d ih =>
+    intro z hz
+    rcases List.mem_append.mp hz with h | h
+    · exact ih (Fin.tail f) z h
+    · obtain rfl := List.mem_singleton.mp h
+      exact (digit_lookup k hk vs (f 0)).choose
+
+def input {n : ℕ} (m k : ℕ) (vs : List (Fin n)) (extra : Fin m → List Symbol) : Input m :=
+  ⟨k,vs.map Fin.val,extra⟩
+
+/-- The actual machine produces exactly the synchronized records expected by
+ScoreSum for this exact ordered sample of the original search, with any physical
+counter suffix and any old outputs. The final label belongs to the caller. -/
+def caller_original_sample {m n k : ℕ} {K L : Type} [DecidableEq K]
+    (ports : TournamentTM2SampleDecode.Stack m ≃ K) (M : L → Command K L)
+    (link : TournamentTM2SampleDecode.Label → L)
+    (hc : ∀ pc, pc ≠ .done → M (link pc) =
+      TournamentTM2Relabel.statement ports link (TournamentTM2SampleDecode.program m pc))
+    (hk : 0 < k) (t : ℕ) (vs : List (Fin n)) (f : Choice k t vs) (extra : Fin m → List Symbol)
+    (tail outI outL : List Symbol) :
+    let ds := digitsFor _ f
+    let i := input m k vs extra
+    let sm := decoded t vs f
+    StateTransition.EvalsToInTime (TM2.step M)
+      (cfg (link .loop) ((bank i {digits:=word ds++tail,count:=draws t vs,ids:=outI,labels:=outL} 0 0 0) ∘ ports.symm))
+      (some (cfg (link .done) ((bank i {digits:=word ds++tail,count:=draws t vs,ids:=TournamentTM2ScoreSum.idWord sm++outI,labels:=TournamentTM2ScoreSum.labelWord sm++outL}
+        0 0 0) ∘ ports.symm)))
+      (12*(word ds).length + draws t vs*(3*(record (vs.map Fin.val)).length+9)+3) := by
+  have v := valid_digits k hk vs _ f
+  have valid (z) (hz : z ∈ digitsFor _ f) : z.used/k < (vs.map Fin.val).length := by simpa using v z hz
+  have run := TournamentTM2SampleDecode.caller_sample_in_time (input m k vs extra) ports M link hc
+    (digitsFor _ f) tail outI outL valid
+  obtain ⟨h₁,h₂⟩ := outputs hk t vs f
+  simpa only [input,length_digitsFor,h₁,h₂] using run
+
+end TournamentTM2SampleInterface
+
+end
+
+-- Source module: TournamentTM2RelabeledPoint
+section
+
+namespace TournamentTM2RelabeledMatrix
+
+set_option maxHeartbeats 260000
+
+open Turing Computability
+open TournamentTM2UnaryDouble (Command Symbol unary)
+open TournamentTM2Arithmetic (cfg AddPorts addStatement)
+open TournamentTM2BoolScan (moveStatement)
+open TournamentTM2LocalCandidate (followed bounded)
+open TournamentTM2CountedLoop (dispatch)
+open TournamentTM2UnaryRecordRead (record)
+open TournamentInputLength (matrixWord)
+open TournamentRankingEncoding (encode)
+
+abbrev Stack := Fin 14
+abbrev IndexLabel := TournamentTM2IndexOf.Label
+abbrev AddressLabel := TournamentTM2MatrixAddress.Label
+
+/-- Row query layout. The column query exchanges the two targets and the two
+inverse-image counters, allowing the first result to survive the second lookup. -/
+def rowPorts : TournamentTM2IndexOf.Stack 8 ≃ Stack where
+  toFun
+    | .inl .source => 8
+    | .inl .scan => 11
+    | .inl .value => 12
+    | .inl .target => 9
+    | .inl .index => 5
+    | .inl .tmp => 2
+    | .inr i => ![0, 1, 3, 4, 6, 7, 10, 13] i
+  invFun := ![.inr 0, .inr 1, .inl .tmp, .inr 2, .inr 3, .inl .index, .inr 4, .inr 5, .inl .source, .inl .target, .inr 6, .inl .scan, .inl .value, .inr 7]
+  left_inv := by decide
+  right_inv := by decide
+
+def indexPorts (col : Bool) : TournamentTM2IndexOf.Stack 8 ≃ Stack :=
+  if col then (rowPorts.trans (Equiv.swap 9 10)).trans (Equiv.swap 5 6) else rowPorts
+
+def addressPorts : TournamentTM2MatrixAddress.Stack 6 ≃ Stack where
+  toFun
+    | .inl .address => 0
+    | .inl .matrix => 1
+    | .inl .scratch => 2
+    | .inl .output => 3
+    | .inl .width => 4
+    | .inl .row => 5
+    | .inl .column => 6
+    | .inl .savedRow => 7
+    | .inr i => ![8,9,10,11,12,13] i
+  invFun := ![.inl .address, .inl .matrix, .inl .scratch, .inl .output, .inl .width, .inl .row, .inl .column, .inl .savedRow, .inr 0, .inr 1, .inr 2, .inr 3, .inr 4, .inr 5]
+  left_inv := by decide
+  right_inv := by decide
+
+set_option backward.isDefEq.respectTransparency false in
+inductive Point where
+  | index (column : Bool) (l : IndexLabel) | address (l : AddressLabel) | clearRow | clearCol
+  deriving DecidableEq, Fintype
+
+def indexLink (col : Bool) (link : Point → Λ) : IndexLabel → Λ
+  | .done => if col then link (.address .copy) else link (.index true .copy)
+  | l => link (.index col l)
+
+def addressLink (link : Point → Λ) : AddressLabel → Λ
+  | .done => link .clearRow
+  | l => link (.address l)
+
+def pointCode (link : Point → Λ) (done : Λ) : Point → Command Stack Λ
+  | .index col l => TournamentTM2Relabel.statement (indexPorts col) (indexLink col link) (TournamentTM2IndexOf.code 8 id l)
+  | .address l => TournamentTM2Relabel.statement addressPorts (addressLink link) (TournamentTM2MatrixAddress.program 6 l)
+  | .clearRow => TournamentTM2Cleanup.clearStatement 5 (link .clearRow) (link .clearCol)
+  | .clearCol => TournamentTM2Cleanup.clearStatement 6 (link .clearCol) done
+
+/-- Physical boundary layout. Slots 9,10 store the requested coordinates,
+5,6 store their inverse images, and 13 is arbitrary caller data. -/
+def bank (n : ℕ) (mat ranks : List Symbol) (u v row col : ℕ) (out reserve : List Symbol) : Stack → List Symbol :=
+  ![[],mat,[],out,unary n,unary row,unary col,[],ranks,unary u,unary v,[],[],reserve]
+
+def relabeled {n : ℕ} (adj : Fin n → Fin n → Bool) (π : Equiv.Perm (Fin n)) (u v : Fin n) :=
+  adj (π.symm u) (π.symm v)
+
+private def axisBank (col : Bool) (n : ℕ) (mat ranks : List Symbol) (q other i keep : ℕ) (out reserve : List Symbol) :=
+  if col then bank n mat ranks other q keep i out reserve else bank n mat ranks q other i keep out reserve
+
+private def indexExtra (n : ℕ) (mat out : List Symbol) (other keep : ℕ) (reserve : List Symbol) : Fin 8 → List Symbol :=
+  ![[],mat,out,unary n,unary keep,[],unary other,reserve]
+
+private theorem indexFrame (col : Bool) (n : ℕ) (mat ranks : List Symbol) (q other i keep : ℕ) (out reserve : List Symbol) :
+    TournamentTM2IndexOf.bank ranks [] 0 q i (indexExtra n mat out other keep reserve) ∘ (indexPorts col).symm =
+      axisBank col n mat ranks q other i keep out reserve := by
+  funext j
+  cases col <;> fin_cases j <;> rfl
+
+private def addressExtra (ranks : List Symbol) (u v : ℕ) (reserve : List Symbol) : Fin 6 → List Symbol :=
+  ![ranks,unary u,unary v,[],[],reserve]
+
+private theorem addressFrame (n : ℕ) (mat ranks : List Symbol) (u v row col : ℕ) (out reserve : List Symbol) :
+    TournamentTM2MatrixAddress.bank n row col 0 mat out (addressExtra ranks u v reserve) ∘ addressPorts.symm =
+      bank n mat ranks u v row col out reserve := by
+  funext j
+  fin_cases j <;> rfl
+
+section Pair
+variable {Λ : Type} (M : Λ → Command Stack Λ) (link : Point → Λ) (done : Λ)
+  (ok : ∀ l,M (link l) = pointCode link done l) {n : ℕ}
+  (adj : Fin n → Fin n → Bool) (π : Equiv.Perm (Fin n)) (reserve : List Symbol)
+
+include ok in
+private def inverseRun (col : Bool) (q : Fin n) (other keep : ℕ) (out : List Symbol) :
+    let b := fun i => axisBank col n (matrixWord adj) (record (encode π)) q other i keep out reserve
+    StateTransition.EvalsToInTime (TM2.step M) (cfg (link (.index col .copy)) (b 0))
+      (some (cfg (if col then link (.address .copy) else link (.index true .copy)) (b (π.symm q)))) (9*n^2+3) := by
+  let ext := indexExtra n (matrixWord adj) out other keep reserve
+  have good (l : IndexLabel) (hl : l ≠ .done) : M (indexLink col link l) =
+      TournamentTM2Relabel.statement (indexPorts col) (indexLink col link) (TournamentTM2IndexOf.code 8 id l) := by
+    cases l <;> first | exact ok _ | contradiction
+  have h := TournamentTM2Relabel.terminal_run (indexPorts col) (indexLink col link)
+    (TournamentTM2IndexOf.code 8 id) M .done rfl good _ _ rfl (TournamentTM2IndexOf.inverse_in_time π q ext)
+  dsimp only
+  rw [← indexFrame col n (matrixWord adj) (record (encode π)) q other 0 keep out reserve,
+    ← indexFrame col n (matrixWord adj) (record (encode π)) q other (π.symm q) keep out reserve]
+  exact h
+
+include ok in
+private def addressRun (u v : ℕ) (row col : Fin n) (out : List Symbol) :
+    let b := fun w => bank n (matrixWord adj) (record (encode π)) u v row col w reserve
+    StateTransition.EvalsToInTime (TM2.step M) (cfg (link (.address .copy)) (b out))
+      (some (cfg (link .clearRow) (b (.bit (adj row col) :: out)))) (5*n^2+4*n) := by
+  have good (l : AddressLabel) (hl : l ≠ .done) : M (addressLink link l) =
+      TournamentTM2Relabel.statement addressPorts (addressLink link) (TournamentTM2MatrixAddress.program 6 l) := by
+    cases l <;> first | exact ok _ | contradiction
+  have h := TournamentTM2Relabel.terminal_run addressPorts (addressLink link)
+    (TournamentTM2MatrixAddress.program 6) M .done rfl good _ _ rfl
+    (TournamentTM2MatrixAddress.clean_in_time adj row col out (addressExtra (record (encode π)) u v reserve))
+  dsimp only
+  rw [← addressFrame n (matrixWord adj) (record (encode π)) u v row col out reserve,
+    ← addressFrame n (matrixWord adj) (record (encode π)) u v row col (.bit (adj row col)::out) reserve]
+  exact h
+
+private theorem clearRowBank (u v r c : ℕ) (out : List Symbol) :
+    Function.update (bank n (matrixWord adj) (record (encode π)) u v r c out reserve) 5 [] =
+      bank n (matrixWord adj) (record (encode π)) u v 0 c out reserve := by funext j; fin_cases j <;> rfl
+
+private theorem clearColBank (u v r c : ℕ) (out : List Symbol) :
+    Function.update (bank n (matrixWord adj) (record (encode π)) u v r c out reserve) 6 [] =
+      bank n (matrixWord adj) (record (encode π)) u v r 0 out reserve := by funext j; fin_cases j <;> rfl
+
+def pointBound (n : ℕ) := 23*n^2+6*n+6
+
+private theorem point_bound_add (n r c : ℕ) (hr : r<n) (hc : c<n) :
+    ((9*n^2+3)+(9*n^2+3)+(5*n^2+4*n))+((r+1)+(c+1)) ≤ pointBound n := by
+  unfold pointBound
+  omega
+
+include ok in
+private def clearInverse (u v : ℕ) (r c : Fin n) (w : List Symbol) :
+    let b := fun i j => bank n (matrixWord adj) (record (encode π)) u v i j w reserve
+    StateTransition.EvalsToInTime (TM2.step M) (cfg (link .clearRow) (b r c))
+      (some (cfg done (b 0 0))) ((r.val+1)+(c.val+1)) := by
+  let b := fun i j => bank n (matrixWord adj) (record (encode π)) u v i j w reserve
+  have cr := TournamentTM2Cleanup.clear_bank_exact M 5 (link .clearRow) (link .clearCol) (ok .clearRow) (b r c)
+  change (TournamentTimedTransfer.next (TM2.step M))^[(unary r.val).length+1] (some (cfg (link .clearRow) (b r c))) =
+    some (cfg (link .clearCol) (Function.update (b r c) 5 [])) at cr
+  rw [show Function.update (b r c) 5 [] = b 0 c from clearRowBank adj π reserve u v r c w,
+      show (unary r.val).length = r.val by simp [unary]] at cr
+  let clearR : StateTransition.EvalsToInTime (TM2.step M) (cfg (link .clearRow) (b r c))
+    (some (cfg (link .clearCol) (b 0 c))) (r.val+1) := ⟨⟨_,cr⟩,le_rfl⟩
+  have cc := TournamentTM2Cleanup.clear_bank_exact M 6 (link .clearCol) done (ok .clearCol) (b 0 c)
+  change (TournamentTimedTransfer.next (TM2.step M))^[(unary c.val).length+1] (some (cfg (link .clearCol) (b 0 c))) =
+    some (cfg done (Function.update (b 0 c) 6 [])) at cc
+  rw [show Function.update (b 0 c) 6 [] = b 0 0 from clearColBank adj π reserve u v 0 c w,
+      show (unary c.val).length = c.val by simp [unary]] at cc
+  let clearC : StateTransition.EvalsToInTime (TM2.step M) (cfg (link .clearCol) (b 0 c))
+    (some (cfg done (b 0 0))) (c.val+1) := ⟨⟨_,cc⟩,le_rfl⟩
+  exact followed clearR clearC
+
+attribute [local irreducible] bank
+
+include ok in
+def point_in_time (u v : Fin n) (out : List Symbol) :
+    let b := fun w => bank n (matrixWord adj) (record (encode π)) u v 0 0 w reserve
+    StateTransition.EvalsToInTime (TM2.step M) (cfg (link (.index false .copy)) (b out))
+      (some (cfg done (b (.bit (relabeled adj π u v) :: out)))) (pointBound n) := by
+  let r := π.symm u
+  let c := π.symm v
+  let w := .bit (adj r c)::out
+  let b := fun (x y : ℕ) (o : List Symbol) => bank n (matrixWord adj) (record (encode π)) u v x y o reserve
+  have ri : StateTransition.EvalsToInTime (TM2.step M) (cfg (link (.index false .copy)) (b 0 0 out))
+      (some (cfg (link (.index true .copy)) (b r 0 out))) (9*n^2+3) :=
+    inverseRun M link done ok adj π reserve false u v 0 out
+  have ci : StateTransition.EvalsToInTime (TM2.step M) (cfg (link (.index true .copy)) (b r 0 out))
+      (some (cfg (link (.address .copy)) (b r c out))) (9*n^2+3) :=
+    inverseRun M link done ok adj π reserve true v u r out
+  have read : StateTransition.EvalsToInTime (TM2.step M) (cfg (link (.address .copy)) (b r c out))
+      (some (cfg (link .clearRow) (b r c w))) (5*n^2+4*n) :=
+    addressRun M link done ok adj π reserve u v r c out
+  have cleaned : StateTransition.EvalsToInTime (TM2.step M) (cfg (link .clearRow) (b r c w))
+      (some (cfg done (b 0 0 w))) ((r.val+1)+(c.val+1)) :=
+    clearInverse M link done ok adj π reserve u v r c w
+  exact bounded (followed (followed (followed ri ci) read) cleaned) (point_bound_add n r c r.isLt c.isLt)
+
+end Pair
+
+end TournamentTM2RelabeledMatrix
+
+end
+
+-- Source module: TournamentTM2RelabeledMatrix
+section
+
+namespace TournamentTM2RelabeledMatrix
+
+set_option maxHeartbeats 260000
+
+open Turing Computability
+open TournamentTM2UnaryDouble (Command Symbol unary)
+open TournamentTM2Arithmetic (cfg AddPorts addStatement)
+open TournamentTM2BoolScan (moveStatement)
+open TournamentTM2LocalCandidate (followed bounded)
+open TournamentTM2CountedLoop (dispatch)
+open TournamentTM2UnaryRecordRead (record)
+open TournamentInputLength (matrixWord)
+open TournamentRankingEncoding (encode)
+
+set_option backward.isDefEq.respectTransparency false in
+inductive Label where
+  | copy (column : Bool) | back (column : Bool) | loop (column : Bool) | point (l : Point) | done
+  deriving DecidableEq, Fintype
+
+def counter (column : Bool) : Stack := if column then 10 else 9
+def loopPorts (column : Bool) : AddPorts Stack :=
+  ⟨4,counter column,2,by cases column <;> decide,by decide,by cases column <;> decide⟩
+def positive (column : Bool) : Label := if column then .point (.index false .copy) else .copy true
+def zero (column : Bool) : Label := if column then .loop false else .done
+
+def code (link : Label → Λ) : Label → Command Stack Λ
+  | .copy s => addStatement (loopPorts s) (link (.copy s)) (link (.back s))
+  | .back s => moveStatement 2 4 (link (.back s)) (link (.loop s))
+  | .loop s => dispatch (counter s) (link (positive s)) (link (zero s))
+  | .point l => pointCode (fun q => link (.point q)) (link (.loop true)) l
+  | .done => .halt
+
+def Implements (M : Λ → Command Stack Λ) (link : Label → Λ) :=
+  ∀ l,l≠.done → M (link l)=code link l
+
+private def coordinates {A : Type} (f : ℕ → ℕ → A) (column : Bool) (q other : ℕ) : A :=
+  match column with
+  | true => f other q
+  | false => f q other
+
+private theorem coordinates_swap {A : Type} (f : ℕ → ℕ → A) (q other : ℕ) :
+    coordinates f true q other = coordinates f false other q := rfl
+
+private def loops (column : Bool) {n : ℕ} (adj : Fin n → Fin n → Bool) (π : Equiv.Perm (Fin n))
+    (q other : ℕ) (out reserve : List Symbol) :=
+  coordinates (fun u v => bank n (matrixWord adj) (record (encode π)) u v 0 0 out reserve) column q other
+
+private theorem copyFrame {n : ℕ} (adj : Fin n → Fin n → Bool) (π : Equiv.Perm (Fin n))
+    (s : Bool) (q other : ℕ) (out reserve : List Symbol) :
+    (loopPorts s).frame (loops s adj π 0 other out reserve) (unary n) (unary q) [] = loops s adj π q other out reserve := by
+  funext j
+  cases s <;> simp only [loops,coordinates] <;> fin_cases j <;> rfl
+
+private theorem counterFrame {n : ℕ} (adj : Fin n → Fin n → Bool) (π : Equiv.Perm (Fin n))
+    (s : Bool) (q other : ℕ) (out reserve : List Symbol) :
+    Function.update (loops s adj π 0 other out reserve) (counter s) (unary q) = loops s adj π q other out reserve := by
+  funext j
+  cases s <;> simp only [loops,coordinates] <;> fin_cases j <;> rfl
+
+def rowWord {n : ℕ} (adj : Fin n → Fin n → Bool) (π : Equiv.Perm (Fin n)) (u : Fin n) :=
+  List.ofFn (fun v : Fin n => Γ'.bit (relabeled adj π u v))
+
+def rows {n : ℕ} (adj : Fin n → Fin n → Bool) (π : Equiv.Perm (Fin n)) :=
+  List.ofFn (rowWord adj π)
+
+def innerBudget (n count : ℕ) := count*(1+pointBound n)+1
+def rowBudget (n : ℕ) := (2*n+2)+innerBudget n n
+def outerBudget (n count : ℕ) := count*(1+rowBudget n)+1
+def timeBound (n : ℕ) := (2*n+2)+outerBudget n n
+
+section Full
+variable {Λ : Type} (M : Λ → Command Stack Λ) (link : Label → Λ) (ok : Implements M link)
+  {n : ℕ} (adj : Fin n → Fin n → Bool) (π : Equiv.Perm (Fin n)) (reserve : List Symbol)
+
+include ok in
+private def copyRun (s : Bool) (other : ℕ) (out : List Symbol) :
+    StateTransition.EvalsToInTime (TM2.step M) (cfg (link (.copy s)) (loops s adj π 0 other out reserve))
+      (some (cfg (link (.loop s)) (loops s adj π n other out reserve))) (2*n+2) := by
+  have h := TournamentTM2Arithmetic.add_in_time M (loopPorts s) (link (.copy s)) (link (.back s)) (link (.loop s))
+    (ok (.copy s) (by simp)) (ok (.back s) (by simp)) (loops s adj π 0 other out reserve) n 0
+  simpa only [Nat.zero_add,copyFrame] using h
+
+include ok in
+private def testZero (s : Bool) (other : ℕ) (out : List Symbol) :
+    StateTransition.EvalsToInTime (TM2.step M) (cfg (link (.loop s)) (loops s adj π 0 other out reserve))
+      (some (cfg (link (zero s)) (loops s adj π 0 other out reserve))) 1 := by
+  let b := fun _ : Unit => loops s adj π 0 other out reserve
+  have h := TournamentTM2CountedLoop.test_zero M (counter s) (link (.loop s)) (link (positive s)) (link (zero s))
+    (ok (.loop s) (by simp)) b ()
+  simp only [TournamentTM2CountedLoop.frame,b,counterFrame] at h
+  exact ⟨⟨1,h⟩,le_rfl⟩
+
+include ok in
+private def testSucc (s : Bool) (q other : ℕ) (out : List Symbol) :
+    StateTransition.EvalsToInTime (TM2.step M) (cfg (link (.loop s)) (loops s adj π (q+1) other out reserve))
+      (some (cfg (link (positive s)) (loops s adj π q other out reserve))) 1 := by
+  let b := fun _ : Unit => loops s adj π 0 other out reserve
+  have h := TournamentTM2CountedLoop.test_succ M (counter s) (link (.loop s)) (link (positive s)) (link (zero s))
+    (ok (.loop s) (by simp)) b q ()
+  simp only [TournamentTM2CountedLoop.frame,b,counterFrame] at h
+  exact ⟨⟨1,h⟩,le_rfl⟩
+
+include ok in
+private def innerRun (u : Fin n) (count : ℕ) (hc : count≤n) (out : List Symbol) :
+    StateTransition.EvalsToInTime (TM2.step M) (cfg (link (.loop true)) (loops true adj π count u out reserve))
+      (some (cfg (link (.loop false)) (loops true adj π 0 u ((rowWord adj π u).take count ++ out) reserve)))
+      (innerBudget n count) := by
+  induction count generalizing out with
+  | zero => simpa only [innerBudget,Nat.zero_mul,Nat.zero_add,List.take_zero,List.nil_append,zero,if_true] using
+      testZero M link ok adj π reserve true u out
+  | succ count ih =>
+    let v : Fin n := ⟨count,hc⟩
+    let bit := Γ'.bit (relabeled adj π u v)
+    have t := testSucc M link ok adj π reserve true count u out
+    have point := point_in_time M (fun l => link (.point l)) (link (.loop true)) (fun l => ok (.point l) (by simp))
+      adj π reserve u v out
+    have loopTail := ih (by omega) (bit::out)
+    have hget : count < (rowWord adj π u).length := by simpa only [rowWord,List.length_ofFn] using v.isLt
+    have hprefix : (rowWord adj π u).take (count+1) ++ out = (rowWord adj π u).take count ++ bit::out := by
+      rw [← List.take_append_getElem hget, List.append_assoc, List.singleton_append]
+      simp [rowWord,bit,v]
+    rw [hprefix]
+    exact bounded (followed (followed t point) loopTail) (by unfold innerBudget; rw [Nat.succ_mul]; omega)
+
+include ok in
+private def rowRun (u : Fin n) (out : List Symbol) :
+    StateTransition.EvalsToInTime (TM2.step M) (cfg (link (.copy true)) (loops true adj π 0 u out reserve))
+      (some (cfg (link (.loop false)) (loops true adj π 0 u (rowWord adj π u ++ out) reserve))) (rowBudget n) := by
+  have t := innerRun M link ok adj π reserve u n le_rfl out
+  rw [show (rowWord adj π u).take n = rowWord adj π u from List.take_of_length_le (by simp [rowWord])] at t
+  exact followed (copyRun M link ok adj π reserve true u out) t
+
+private theorem rowsStep (u : Fin n) (out : List Symbol) :
+    ((rows adj π).take (u.val+1)).flatten ++ out =
+      ((rows adj π).take u.val).flatten ++ (rowWord adj π u ++ out) := by
+  have hget : u.val < (rows adj π).length := by simpa only [rows,List.length_ofFn] using u.isLt
+  rw [← List.take_append_getElem hget, List.flatten_append]
+  simp [rows,List.append_assoc]
+
+private theorem outerSuccBound (n i : ℕ) :
+    (1+rowBudget n)+outerBudget n i ≤ outerBudget n (i+1) := by
+  unfold outerBudget
+  rw [Nat.succ_mul]
+  omega
+
+private theorem rowBankEq (u : ℕ) (acc : List Symbol) :
+    loops true adj π 0 u acc reserve = loops false adj π u 0 acc reserve :=
+  coordinates_swap (fun i j => bank n (matrixWord adj) (record (encode π)) i j 0 0 acc reserve) 0 u
+
+include ok in
+private def rowIteration (u : Fin n) (out : List Symbol) :
+    let b := fun q acc => loops false adj π q 0 acc reserve
+    StateTransition.EvalsToInTime (TM2.step M) (cfg (link (.loop false)) (b (u.val+1) out))
+      (some (cfg (link (.loop false)) (b u.val (rowWord adj π u ++ out)))) (1+rowBudget n) := by
+  have t := testSucc M link ok adj π reserve false u 0 out
+  have r := rowRun M link ok adj π reserve u out
+  simp only [rowBankEq] at r
+  simp only [positive,Bool.false_eq_true,if_false] at t
+  exact followed t r
+
+private def outerCfg (q : ℕ) (acc : List Symbol) := cfg (link (.loop false)) (loops false adj π q 0 acc reserve)
+private def doneCfg (acc : List Symbol) := cfg (link .done) (loops false adj π 0 0 acc reserve)
+
+private theorem rowsZero (out : List Symbol) : ((rows adj π).take 0).flatten ++ out = out := rfl
+
+include ok in
+private def outerRun (count : ℕ) (hc : count≤n) (out : List Symbol) :
+    StateTransition.EvalsToInTime (TM2.step M) (outerCfg link adj π reserve count out)
+      (some (doneCfg link adj π reserve (((rows adj π).take count).flatten ++ out))) (outerBudget n count) := by
+  induction count generalizing out with
+  | zero =>
+    rw [rowsZero]
+    simpa only [outerCfg,doneCfg,outerBudget,Nat.zero_mul,Nat.zero_add,zero,Bool.false_eq_true,if_false]
+      using testZero M link ok adj π reserve false 0 out
+  | succ count ih =>
+    let u : Fin n := ⟨count,hc⟩
+    rw [rowsStep adj π u out]
+    have iter : StateTransition.EvalsToInTime (TM2.step M) (outerCfg link adj π reserve (count+1) out)
+        (some (outerCfg link adj π reserve count (rowWord adj π u ++ out))) (1+rowBudget n) :=
+      rowIteration M link ok adj π reserve u out
+    exact bounded (followed iter (ih (Nat.le_of_succ_le hc) (rowWord adj π u ++ out))) (outerSuccBound n count)
+
+include ok in
+def matrix_in_time (out : List Symbol) :
+    let b := fun w => bank n (matrixWord adj) (record (encode π)) 0 0 0 0 w reserve
+    StateTransition.EvalsToInTime (TM2.step M) (cfg (link (.copy false)) (b out))
+      (some (cfg (link .done) (b (matrixWord (relabeled adj π) ++ out)))) (timeBound n) := by
+  have h := outerRun M link ok adj π reserve n le_rfl out
+  rw [show (rows adj π).take n = rows adj π from List.take_of_length_le (by simp [rows])] at h
+  exact followed (copyRun M link ok adj π reserve false 0 out) h
+
+end Full
+
+theorem bound_formula (n : ℕ) : timeBound n = 23*n^4+6*n^3+9*n^2+6*n+3 := by
+  unfold timeBound outerBudget rowBudget innerBudget pointBound
+  ring
+
+theorem bound_in_word {n N : ℕ} (hs : n^2 ≤ N) : timeBound n ≤ 47*(N+1)^2 := by
+  have hv : n ≤ N+1 := by nlinarith
+  have h4 : n^4 ≤ (N+1)^2 := by
+    rw [show n^4=(n^2)^2 by ring]
+    exact Nat.pow_le_pow_left (by omega) _
+  have h3 : n^3 ≤ (N+1)^2 := by
+    rw [show n^3=n^2*n by ring, pow_two (N+1)]
+    exact Nat.mul_le_mul (by omega) hv
+  have he : N+1 ≤ (N+1)^2 := by nlinarith
+  rw [bound_formula]
+  omega
+
+def machine : FinTM2 where
+  K := Stack
+  k₀ := 1
+  k₁ := 3
+  Γ _ := Symbol
+  Λ := Label
+  main := .copy false
+  σ := Bool
+  initialState := false
+  m := code id
+
+def machine_matrix {n : ℕ} (adj : Fin n → Fin n → Bool) (π : Equiv.Perm (Fin n)) (out reserve : List Symbol) :
+    StateTransition.EvalsToInTime machine.step
+      (cfg (Label.copy false) (bank n (matrixWord adj) (record (encode π)) 0 0 0 0 out reserve))
+      (some (cfg Label.done (bank n (matrixWord adj) (record (encode π)) 0 0 0 0
+        (matrixWord (relabeled adj π) ++ out) reserve))) (timeBound n) :=
+  matrix_in_time (code id) id (fun _ _ => rfl) adj π reserve out
+
+/-- Install this routine at caller labels, with any number of additional
+private tapes. Its terminal label is a live continuation. -/
+def caller_matrix_in_time {E Λ : Type} [DecidableEq E] (M : Λ → Command (Stack ⊕ E) Λ)
+    (link : Label → Λ)
+    (agree : ∀ l, l≠.done → M (link l)=TournamentTM2Embedding.liftStmt link (code id l))
+    {n : ℕ} (adj : Fin n → Fin n → Bool) (π : Equiv.Perm (Fin n))
+    (out reserve : List Symbol) (extra : E → List Symbol) :
+    let b := fun acc => TournamentTM2Embedding.frame (bank n (matrixWord adj) (record (encode π)) 0 0 0 0 acc reserve) extra
+    StateTransition.EvalsToInTime (TM2.step M) (cfg (link (.copy false)) (b out))
+      (some (cfg (link .done) (b (matrixWord (relabeled adj π) ++ out)))) (timeBound n) :=
+  TournamentTM2Embedding.terminal_run_lift link extra (code id) M .done rfl agree _ _ rfl
+    (machine_matrix adj π out reserve)
+
+
+end TournamentTM2RelabeledMatrix
+
+end
+
+-- Source module: TournamentTM2GreedyLabel
+section
+
+namespace TournamentTM2GreedyLabel
+
+open Computability Turing
+open TournamentTM2UnaryDouble (Symbol Command unary token jump)
+open TournamentTM2Arithmetic (AddPorts cfg)
+open TournamentTM2Embedding (frame liftStmt)
+open TournamentTM2RecordCopy (word_exact forwardStmt backStmt)
+open TournamentTM2UnaryCompare (compareStatement restoreStatement compare_bank_exact)
+open TournamentTM2Cleanup (clearStatement clear_bank_exact)
+open TournamentTM2BoolScan (moveStatement)
+open TournamentTimedTransfer (next stackFrame)
+
+abbrev Data := TournamentTM2WeightedScore.Data
+abbrev ScorePC := TournamentTM2WeightedScore.Stage
+
+set_option backward.isDefEq.respectTransparency false in
+inductive Aux where | width | fuel | best | bestScore | tmp deriving DecidableEq, Fintype
+set_option backward.isDefEq.respectTransparency false in
+inductive Reg where | width | trial | fuel | score | best | bestScore | tmp deriving DecidableEq, Fintype
+set_option backward.isDefEq.respectTransparency false in
+inductive Clear where | oldLabel | oldScore | rejected | finished deriving DecidableEq, Fintype
+set_option backward.isDefEq.respectTransparency false in
+inductive Stage where
+  | copy (save : Bool) | back (save : Bool) | test (first : Bool) | score (first : Bool) (pc : ScorePC)
+  | compare | compareBack (o : Ordering) | clear (a : Clear) | move | bump | done
+  deriving DecidableEq, Fintype
+
+abbrev Stack := TournamentTM2WeightedScore.Stack ⊕ Aux
+
+def port : Reg → Stack
+  | .width => .inr .width | .trial => .inl TournamentTM2WeightedScore.trialLabel
+  | .fuel => .inr .fuel | .score => .inl TournamentTM2WeightedScore.scoreStack
+  | .best => .inr .best | .bestScore => .inr .bestScore | .tmp => .inr .tmp
+
+def copySrc (save : Bool) : Reg := if save then .trial else .width
+def copyDst (save : Bool) : Reg := if save then .best else .fuel
+def afterCopy (save : Bool) : Stage := if save then .move else .test true
+def copyPorts (save : Bool) : AddPorts Stack := ⟨port (copySrc save),port (copyDst save),port .tmp,
+  by cases save <;> decide,by cases save <;> decide,by cases save <;> decide⟩
+def comparePorts : AddPorts Stack := ⟨port .score,port .bestScore,port .tmp,by decide,by decide,by decide⟩
+
+def clearReg : Clear → Reg
+  | .oldLabel => .best | .oldScore => .bestScore | .rejected => .score | .finished => .trial
+def afterClear : Clear → Stage
+  | .oldLabel => .clear .oldScore | .oldScore => .copy true | .rejected => .bump | .finished => .done
+def afterCompare (o : Ordering) : Stage := if o = .lt then .clear .oldLabel else .clear .rejected
+def afterScore (first : Bool) : Stage := if first then .clear .oldLabel else .compare
+def scorePC (first : Bool) : ScorePC → Stage
+  | .done => afterScore first | l => .score first l
+
+/-- Candidates are considered in increasing order. Replace the incumbent
+only on strict improvement; equality keeps the earlier label. -/
+def program : Stage → Command Stack Stage
+  | .copy save => forwardStmt (copyPorts save) (.copy save) (.back save)
+  | .back save => backStmt (copyPorts save) (.back save) (afterCopy save)
+  | .test first => .pop (port .fuel) (fun _ s => s.isSome) (.branch id (jump (.score first (.pass false (.copy false)))) (jump (.clear .finished)))
+  | .score first pc => liftStmt (scorePC first) (TournamentTM2WeightedScore.program pc)
+  | .compare => compareStatement comparePorts .compare .compareBack
+  | .compareBack o => restoreStatement comparePorts (.compareBack o) (afterCompare o)
+  | .clear s => clearStatement (port (clearReg s)) (.clear s) (afterClear s)
+  | .move => moveStatement (port .score) (port .bestScore) .move .bump
+  | .bump => .push (port .trial) (fun _ => token) (jump (.test false))
+  | .done => .halt
+
+def machine : FinTM2 where
+  K := Stack
+  k₀ := .inr .width
+  k₁ := .inr .best
+  Γ _ := Symbol
+  Λ := Stage
+  main := .copy false
+  σ := Bool
+  initialState := false
+  m := program
+
+def tuple (k i f c a b t : ℕ) : Reg → ℕ
+  | .width => k | .trial => i | .fuel => f | .score => c | .best => a | .bestScore => b | .tmp => t
+def rawBank {n} (d : Data n) (r : Reg → ℕ) : Stack → List Symbol :=
+  frame (TournamentTM2WeightedScore.bank {d with label:=r .trial} 0 0 0 (r .score))
+    (fun s => unary (r (match s with | .width => .width | .fuel => .fuel | .best => .best | .bestScore => .bestScore | .tmp => .tmp)))
+def bank {n} (d : Data n) (k i f c a b : ℕ) := rawBank d (tuple k i f c a b 0)
+
+local macro "allPorts" : tactic => `(tactic|
+  (funext ix
+   rcases ix with ((s|i)|(r|j))|z
+   · cases s <;> rfl
+   · fin_cases i <;> rfl
+   · cases r with
+     | source b => cases b <;> rfl
+     | work b => cases b <;> rfl
+     | tmp => rfl
+   · fin_cases j <;> rfl
+   · cases z <;> try rfl))
+
+@[simp] private theorem get {n} (d : Data n) (r : Reg → ℕ) (s : Reg) : rawBank d r (port s) = unary (r s) := by cases s <;> rfl
+
+private theorem set {n} (d : Data n) (r : Reg → ℕ) (s : Reg) (v : ℕ) :
+    Function.update (rawBank d r) (port s) (unary v) = rawBank d (Function.update r s v) := by cases s <;> allPorts
+
+@[simp] private theorem setTuple (k i f c a b t v : ℕ) (s : Reg) :
+    Function.update (tuple k i f c a b t) s v =
+      tuple (if s=.width then v else k) (if s=.trial then v else i) (if s=.fuel then v else f)
+        (if s=.score then v else c) (if s=.best then v else a) (if s=.bestScore then v else b) (if s=.tmp then v else t) := by
+  cases s <;> funext r <;> cases r <;> rfl
+
+private theorem seq {X : Type*} {f : X → X} {x y z : X} {i j : ℕ} (h : f^[i] x=y) (k : f^[j] y=z) : f^[i+j] x=z := by
+  rw [Nat.add_comm i j,Function.iterate_add_apply,h,k]
+
+variable {n : ℕ} (d : Data n)
+
+def value (i : ℕ) := TournamentTM2WeightedScore.value {d with label:=i}
+def scoreTime (i : ℕ) := TournamentTM2WeightedScore.elapsed {d with label:=i}
+
+private theorem score_run (first : Bool) (k i f a b : ℕ) :
+    (next (TM2.step program))^[scoreTime d i] (some (cfg (.score first (.pass false (.copy false))) (bank d k i f 0 a b))) =
+      some (cfg (afterScore first) (bank d k i f (value d i) a b)) := by
+  have code (l : ScorePC) (h : l≠.done) : program (scorePC first l) = liftStmt (scorePC first) (TournamentTM2WeightedScore.program l) := by
+    cases l <;> first | rfl | contradiction
+  let r := tuple k i f 0 a b 0
+  let ext := fun s : Aux => unary (r (match s with | .width => .width | .fuel => .fuel | .best => .best | .bestScore => .bestScore | .tmp => .tmp))
+  let h := TournamentTM2Embedding.terminal_run_lift (scorePC first) ext TournamentTM2WeightedScore.program program
+    .done rfl code _ _ rfl (TournamentTM2WeightedScore.score_in_time {d with label:=i} 0)
+  have run := h.evals_in_steps
+  have matchBank (c : ℕ) : frame (TournamentTM2WeightedScore.bank {d with label:=i} 0 0 0 c) ext =
+      bank d k i f c a b := by
+    funext ix
+    rcases ix with j | s
+    · rfl
+    · cases s <;> rfl
+  change (next (TM2.step program))^[scoreTime d i]
+    (some (cfg (.score first (.pass false (.copy false))) (frame (TournamentTM2WeightedScore.bank {d with label:=i} 0 0 0 0) ext))) =
+      some (cfg (afterScore first) (frame (TournamentTM2WeightedScore.bank {d with label:=i} 0 0 0 (0+value d i)) ext)) at run
+  simpa only [matchBank,Nat.zero_add] using run
+
+private theorem clear_run (s : Clear) (r : Reg → ℕ) :
+    (next (TM2.step program))^[r (clearReg s)+1] (some (cfg (.clear s) (rawBank d r))) =
+    some (cfg (afterClear s) (rawBank d (Function.update r (clearReg s) 0))) := by
+  have h := clear_bank_exact program (port (clearReg s)) (.clear s) (afterClear s) rfl (rawBank d r)
+  have he : Function.update (rawBank d r) (port (clearReg s)) [] = rawBank d (Function.update r (clearReg s) 0) := set d r (clearReg s) 0
+  simpa only [get,he,unary,List.length_replicate,cfg,TournamentTM2Cleanup.config] using h
+
+private theorem copy_run (save : Bool) (r : Reg → ℕ) (hd : r (copyDst save)=0) (ht : r .tmp=0) :
+    (next (TM2.step program))^[2*r (copySrc save)+2] (some (cfg (.copy save) (rawBank d r))) =
+    some (cfg (afterCopy save) (rawBank d (Function.update r (copyDst save) (r (copySrc save))))) := by
+  have fr : (copyPorts save).frame (rawBank d r) (unary (r (copySrc save))) [] [] = rawBank d r := by
+    have hh : (copyPorts save).frame (rawBank d r) (unary (r (copySrc save))) (unary (r (copyDst save)))
+        (unary (r .tmp)) = rawBank d r := by cases save <;> allPorts
+    simpa only [hd,ht,unary,List.replicate_zero] using hh
+  have fo : (copyPorts save).frame (rawBank d r) (unary (r (copySrc save))) (unary (r (copySrc save))) [] =
+      rawBank d (Function.update r (copyDst save) (r (copySrc save))) := by
+    have hh : (copyPorts save).frame (rawBank d r) (unary (r (copySrc save))) (unary (r (copySrc save)))
+        (unary (r .tmp)) = rawBank d (Function.update r (copyDst save) (r (copySrc save))) := by
+      cases save <;> allPorts
+    simpa only [ht,unary,List.replicate_zero] using hh
+  have h := word_exact program (copyPorts save) (.copy save) (.back save) (afterCopy save) rfl rfl
+    (rawBank d r) (unary (r (copySrc save))) []
+  rw [List.append_nil,fr,fo] at h
+  simpa only [unary,List.length_replicate] using h
+
+private theorem moved (k i f c a : ℕ) :
+    (next (TM2.step program))^[c+1] (some (cfg .move (bank d k i f c a 0))) =
+    some (cfg .bump (bank d k i f 0 a c)) := by
+  have fi : stackFrame (bank d k i f c a 0) (port .score) (port .bestScore) (unary c) (unary 0) = bank d k i f c a 0 := by allPorts
+  have fo : stackFrame (bank d k i f c a 0) (port .score) (port .bestScore) [] (unary c) = bank d k i f 0 a c := by allPorts
+  have h := TournamentTM2BoolScan.move_exact program (bank d k i f c a 0) (source:=port .score) (dest:=port .bestScore)
+    (move:=Stage.move) (doneLabel:=Stage.bump) (by decide) rfl c 0
+  simpa only [TournamentTM2BoolScan.config,cfg,Nat.zero_add,fi,fo] using h
+
+private theorem step_up (k i f a b : ℕ) :
+    next (TM2.step program) (some (cfg .bump (bank d k i f 0 a b))) =
+      some (cfg (.test false) (bank d k (i+1) f 0 a b)) := by
+  let r := tuple k i f 0 a b 0
+  have up : Function.update (rawBank d r) (port .trial) (token::unary i) = bank d k (i+1) f 0 a b := by
+    simpa [r,bank,unary,List.replicate_succ] using set d r .trial (i+1)
+  have read : bank d k i f 0 a b (port .trial) = unary i := rfl
+  change some (cfg (Stage.test false) (Function.update (bank d k i f 0 a b) (port .trial)
+    (token :: bank d k i f 0 a b (port .trial)))) = _
+  rw [read]
+  exact congrArg (fun s => some (cfg (Stage.test false) s)) up
+
+def acceptTime (i c a b : ℕ) := (a+1)+(b+1)+(2*i+2)+(c+1)+1
+
+private theorem accept_exact (k i f c a b : ℕ) :
+    (next (TM2.step program))^[acceptTime i c a b] (some (cfg (.clear .oldLabel) (bank d k i f c a b))) =
+      some (cfg (.test false) (bank d k (i+1) f 0 i c)) := by
+  have h₁ := clear_run d .oldLabel (tuple k i f c a b 0)
+  have h₂ := clear_run d .oldScore (tuple k i f c 0 b 0)
+  have h₃ := copy_run d true (tuple k i f c 0 0 0) rfl rfl
+  simp only [clearReg,afterClear,setTuple,reduceCtorEq,if_false,if_true] at h₁ h₂
+  simp only [copyDst,copySrc,afterCopy,if_true,setTuple,reduceCtorEq,if_false] at h₃
+  exact seq (seq (seq (seq h₁ h₂) h₃) (moved d k i f c i)) (j:=1) (by simpa only [Function.iterate_one] using step_up d k i f i c)
+
+private theorem reject_exact (k i f c a b : ℕ) :
+    (next (TM2.step program))^[c+1+1] (some (cfg (.clear .rejected) (bank d k i f c a b))) =
+      some (cfg (.test false) (bank d k (i+1) f 0 a b)) := by
+  have clean := clear_run d .rejected (tuple k i f c a b 0)
+  simp only [clearReg,afterClear,setTuple,reduceCtorEq,if_false,if_true] at clean
+  exact seq clean (j:=1) (by simpa only [Function.iterate_one,bank] using step_up d k i f a b)
+
+def bestID (inc : Option ℕ) := inc.getD 0
+def bestValue (inc : Option ℕ) := (inc.map (value d)).getD 0
+def choose (inc : Option ℕ) (i : ℕ) :=
+  match inc with | none => some i | some a => if value d i < value d a then some i else some a
+
+def bodyTime (i : ℕ) (inc : Option ℕ) :=
+  scoreTime d i + match inc with
+    | none => acceptTime i (value d i) 0 0
+    | some a => (2*min (value d i) (value d a)+2) +
+        if value d i < value d a then acceptTime i (value d i) a (value d a) else value d i+1+1
+
+theorem body_exact (k i f : ℕ) (inc : Option ℕ) :
+    (next (TM2.step program))^[bodyTime d i inc] (some (cfg (.score inc.isNone (.pass false (.copy false)))
+      (bank d k i f 0 (bestID inc) (bestValue d inc)))) =
+    some (cfg (.test false) (bank d k (i+1) f 0 (bestID (choose d inc i)) (bestValue d (choose d inc i)))) := by
+  cases inc with
+  | none => exact seq (score_run d true k i f 0 0) (accept_exact d k i f (value d i) 0 0)
+  | some a =>
+    let c := value d i
+    let b := value d a
+    let r := bank d k i f c a b
+    have cmp := compare_bank_exact program comparePorts .compare .compareBack afterCompare rfl (fun _ => rfl) r c b rfl rfl rfl
+    by_cases h : c<b
+    · have br : afterCompare (compare c b) = .clear .oldLabel := by simp [afterCompare,Nat.compare_eq_lt,h]
+      rw [br] at cmp
+      have run := seq (score_run d false k i f a b) (seq cmp (accept_exact d k i f c a b))
+      simpa only [bodyTime,choose,Option.isNone_some,bestID,bestValue,Option.map_some,Option.getD_some,
+        if_pos (show value d i < value d a from h),c,b] using run
+    · have br : afterCompare (compare c b) = .clear .rejected := by simp [afterCompare,Nat.compare_eq_lt,h]
+      rw [br] at cmp
+      have run := seq (score_run d false k i f a b) (seq cmp (reject_exact d k i f c a b))
+      simpa only [bodyTime,choose,Option.isNone_some,bestID,bestValue,Option.map_some,Option.getD_some,
+        if_neg (show ¬value d i < value d a from h),c,b] using run
+
+private theorem dispatch (first : Bool) (k i f a b : ℕ) :
+    next (TM2.step program) (some (cfg (.test first) (bank d k i (f+1) 0 a b))) =
+    some (cfg (.score first (.pass false (.copy false))) (bank d k i f 0 a b)) := by
+  let r := tuple k i (f+1) 0 a b 0
+  have read : bank d k i (f+1) 0 a b (port .fuel) = token::unary f := by simp [bank,get,tuple,unary,List.replicate_succ]
+  have write : Function.update (bank d k i (f+1) 0 a b) (port .fuel) (unary f) = bank d k i f 0 a b := by
+    simpa only [r,bank,setTuple,reduceCtorEq,if_false,if_true] using set d r .fuel f
+  simp only [next,Option.bind_some,cfg,TM2.step,program,TM2.stepAux,read,List.head?_cons,Option.isSome_some,
+    id_eq,cond_true,List.tail_cons,jump,write]
+
+private theorem terminal (first : Bool) (k i a b : ℕ) :
+    (next (TM2.step program))^[1+(i+1)] (some (cfg (.test first) (bank d k i 0 0 a b))) =
+    some (cfg .done (bank d k 0 0 0 a b)) := by
+  have h : next (TM2.step program) (some (cfg (.test first) (bank d k i 0 0 a b))) =
+      some (cfg (.clear .finished) (bank d k i 0 0 a b)) := by
+    have read : bank d k i 0 0 a b (port .fuel) = [] := rfl
+    have write : Function.update (bank d k i 0 0 a b) (port .fuel) [] = bank d k i 0 0 a b := by allPorts
+    simp [next,cfg,TM2.step,program,TM2.stepAux,read,jump,write]
+  have clean := clear_run d .finished (tuple k i 0 0 a b 0)
+  simp only [clearReg,afterClear,setTuple,reduceCtorEq,if_false,if_true] at clean
+  exact seq (f:=next (TM2.step program)) (i:=1) (by simpa only [Function.iterate_one,bank] using h) clean
+
+def finish (remaining i : ℕ) (inc : Option ℕ) := (List.range' i remaining).foldl (choose d) inc
+
+def loopTime : ℕ → ℕ → Option ℕ → ℕ
+  | 0, i, _ => 1+(i+1)
+  | r+1, i, inc => 1+bodyTime d i inc+loopTime r (i+1) (choose d inc i)
+
+@[simp] private theorem choose_isSome (i : ℕ) (inc : Option ℕ) : (choose d inc i).isNone = false := by
+  cases inc with
+  | none => rfl
+  | some a => by_cases h : value d i < value d a <;> simp [choose,h]
+
+theorem loop_exact (k r i : ℕ) (inc : Option ℕ) :
+    (next (TM2.step program))^[loopTime d r i inc] (some (cfg (.test inc.isNone)
+      (bank d k i r 0 (bestID inc) (bestValue d inc)))) =
+      some (cfg .done (bank d k 0 0 0 (bestID (finish d r i inc)) (bestValue d (finish d r i inc)))) := by
+  induction r generalizing i inc with
+  | zero => exact terminal d inc.isNone k i (bestID inc) (bestValue d inc)
+  | succ r ih =>
+    have start : (next (TM2.step program))^[1] (some (cfg (.test inc.isNone) (bank d k i (r+1) 0 (bestID inc) (bestValue d inc)))) =
+        some (cfg (.score inc.isNone (.pass false (.copy false))) (bank d k i r 0 (bestID inc) (bestValue d inc))) :=
+      dispatch d inc.isNone k i r (bestID inc) (bestValue d inc)
+    have endRun := ih (i+1) (choose d inc i)
+    rw [choose_isSome] at endRun
+    exact seq (seq start (body_exact d k i r inc)) endRun
+
+private theorem append_argmin (pre : List ℕ) (i : ℕ) :
+    choose d (pre.argmin (value d)) i = (pre++[i]).argmin (value d) := by
+  rw [List.argmin_concat]
+  cases h : pre.argmin (value d) with
+  | none => rfl
+  | some a => rfl
+
+private theorem fold_argmin (xs pre : List ℕ) :
+    xs.foldl (choose d) (pre.argmin (value d)) = (pre++xs).argmin (value d) := by
+  induction xs generalizing pre with
+  | nil => simp
+  | cons x xs ih =>
+    rw [List.foldl_cons,append_argmin,ih]
+    simp
+
+def best (k : ℕ) := (List.range k).argmin (value d)
+def elapsed (k : ℕ) := 2*k+2+loopTime d k 0 none
+
+/-- Compute and retain the first least-scoring label and its score. Restore
+all parameters, all four input records, the graph and the scratch ports. -/
+theorem greedy_exact (k : ℕ) :
+    (next (TM2.step program))^[elapsed d k] (some (cfg (.copy false) (bank d k 0 0 0 0 0))) =
+      some (cfg .done (bank d k 0 0 0 (bestID (best d k)) (bestValue d (best d k)))) := by
+  have start := copy_run d false (tuple k 0 0 0 0 0 0) rfl rfl
+  simp only [copyDst,copySrc,afterCopy,Bool.false_eq_true,if_false,setTuple,reduceCtorEq,if_true] at start
+  have done := loop_exact d k k 0 none
+  have hbest : finish d k 0 none = best d k := by
+    simpa [finish,best,List.range_eq_range'] using fold_argmin d (List.range' 0 k) []
+  rw [hbest] at done
+  exact seq start done
+
+def maxScore := d.t^2*d.p.length+d.future*d.s.length
+def perLabel (k : ℕ) := TournamentTM2WeightedScore.bound {d with label:=k}+4*maxScore d+3*k+10
+def bound (k : ℕ) := 2*k+2+k*(perLabel d k+1)+(k+2)
+
+private theorem value_le (i : ℕ) : value d i ≤ maxScore d :=
+  TournamentNaturalScoring.score_le_size d.adj d.t d.p d.future d.s d.vertex i
+
+private theorem scoreTime_le {i k : ℕ} (hi : i ≤ k) :
+    scoreTime d i ≤ TournamentTM2WeightedScore.bound {d with label:=k} := by
+  apply (TournamentTM2WeightedScore.elapsed_le {d with label:=i}).trans
+  simp only [TournamentTM2WeightedScore.bound,TournamentTM2WeightedScore.sumBound,TournamentTM2ScoreSum.bound,
+    TournamentTM2WeightedScore.passData]
+  gcongr
+
+private theorem body_le (k i : ℕ) (inc : Option ℕ) (hi : i ≤ k) (ha : bestID inc ≤ k) :
+    bodyTime d i inc ≤ perLabel d k := by
+  have ht := scoreTime_le d hi
+  have hc := value_le d i
+  unfold perLabel
+  cases inc with
+  | none => simp only [bodyTime,acceptTime]; omega
+  | some a =>
+    have hb := value_le d a
+    change a ≤ k at ha
+    have hmin := Nat.min_le_left (value d i) (value d a)
+    simp only [bodyTime,acceptTime]
+    split <;> omega
+
+private theorem loop_le (k r i : ℕ) (inc : Option ℕ) (hi : i+r ≤ k) (hb : bestID inc ≤ k) :
+    loopTime d r i inc ≤ r*(perLabel d k+1)+(k+2) := by
+  induction r generalizing i inc with
+  | zero => simp only [loopTime,Nat.zero_mul,Nat.zero_add]; omega
+  | succ r ih =>
+    have hc : bestID (choose d inc i) ≤ k := by
+      cases inc with
+      | none => change i ≤ k; omega
+      | some a =>
+        change a ≤ k at hb
+        by_cases h : value d i < value d a <;> simp [choose,bestID,h] <;> omega
+    have h₁ := body_le d k i inc (by omega) hb
+    have h₂ := ih (i+1) (choose d inc i) (by omega) hc
+    simp only [loopTime,Nat.succ_mul]
+    omega
+
+theorem elapsed_le (k : ℕ) : elapsed d k ≤ bound d k := by
+  have h := loop_le d k k 0 none (by omega) (Nat.zero_le _)
+  unfold elapsed bound
+  omega
+
+def greedy_in_time (k : ℕ) : StateTransition.EvalsToInTime machine.step
+      (cfg (.copy false) (bank d k 0 0 0 0 0))
+      (some (cfg .done (bank d k 0 0 0 (bestID (best d k)) (bestValue d (best d k))))) (bound d k) :=
+  ⟨⟨_,greedy_exact d k⟩,elapsed_le d k⟩
+
+def ids (xs : List (Fin n × ℕ)) := xs.map (fun x => x.1.val)
+def labels (xs : List (Fin n × ℕ)) := xs.map Prod.snd
+private def toRaw (x : Fin n × ℕ) : ℕ × ℕ := (x.1.val,x.2)
+
+private theorem zipper (xs : List (Fin n × ℕ)) : (ids xs).zip (labels xs) = xs.map toRaw := by
+  induction xs with
+  | nil => rfl
+  | cons x xs ih => exact congrArg (toRaw x :: ·) ih
+
+private theorem rawPair (x y : Fin n × ℕ) :
+    TournamentNaturalScoring.arcScore (TournamentRankingEncoding.arcAt n (TournamentInputLength.matrixWord d.adj)) (toRaw x) (toRaw y) =
+      TournamentNaturalScoring.arcScore d.adj x y := by
+  have hm (u v : Fin n) : TournamentRankingEncoding.arcAt n (TournamentInputLength.matrixWord d.adj) u v = d.adj u v :=
+    TournamentRankingEncoding.arcAt_matrix d.adj u v
+  simp only [TournamentNaturalScoring.arcScore,toRaw,Fin.ext_iff,Fin.lt_def,hm]
+
+private theorem sumMap {α β : Type*} (f : α → β) (g : β → ℕ) (h : α → ℕ)
+    (eq : ∀ x, g (f x) = h x) (xs : List α) :
+    TournamentNaturalScoring.sumNat g (xs.map f) = TournamentNaturalScoring.sumNat h xs := by
+  induction xs with
+  | nil => rfl
+  | cons x xs ih => simp only [TournamentNaturalScoring.sumNat,List.map_cons,eq,ih]
+
+theorem value_eq_list (i : ℕ) : value d i =
+    TournamentListGreedy.score n (TournamentInputLength.matrixWord d.adj) d.t d.future
+      (ids d.p) (labels d.p) (ids d.s) (labels d.s) d.vertex i := by
+  unfold value TournamentTM2WeightedScore.value TournamentListGreedy.score TournamentNaturalScoring.score
+    TournamentNaturalScoring.prefixScore TournamentNaturalScoring.sampleScore
+  rw [zipper,zipper]
+  symm
+  exact congrArg₂ (fun x y : ℕ => d.t^2*x+d.future*y)
+    (sumMap toRaw _ _ (fun y => rawPair d y (d.vertex,i)) d.p)
+    (sumMap toRaw _ _ (fun y => rawPair d (d.vertex,i) y) d.s)
+
+theorem best_eq_list (k : ℕ) : bestID (best d k) =
+    TournamentListGreedy.greedy n (TournamentInputLength.matrixWord d.adj) k d.t d.future
+      (ids d.p) (labels d.p) (ids d.s) (labels d.s) d.vertex := by
+  have eq := funext (value_eq_list d)
+  unfold bestID best TournamentListGreedy.greedy
+  rw [eq]
+
+def lower {k} (xs : List (Fin n × Fin k)) := xs.map (fun x => (x.1,x.2.val))
+
+def typedData {k} (adj : Fin n → Fin n → Bool) (v : Fin n) (p s : List (Fin n × Fin k))
+    (t f : ℕ) (out saved : List Symbol) : Data n := ⟨adj,v,0,lower p,lower s,t,f,out,saved⟩
+
+theorem original_label {k} [NeZero k] (adj : Fin n → Fin n → Bool) (v : Fin n) (p s : List (Fin n × Fin k))
+    (t f : ℕ) (out saved : List Symbol) :
+    bestID (best (typedData adj v p s t f out saved) k) =
+      (TournamentNaturalScoring.greedyNat adj t p f s v : ℕ) := by
+  rw [best_eq_list]
+  simpa [typedData,ids,labels,lower,TournamentListGreedy.ids,TournamentListGreedy.labels,List.map_map,Function.comp_def] using
+    TournamentListGreedy.greedy_eq adj t f p s v
+
+/-- A live finite-machine result for exactly the original Fin-indexed greedy
+update. The winning score is retained alongside the smallest minimizing label. -/
+def original_in_time {k} [NeZero k] (adj : Fin n → Fin n → Bool) (v : Fin n) (p s : List (Fin n × Fin k))
+    (t f : ℕ) (out saved : List Symbol) :
+    let input := typedData adj v p s t f out saved
+    StateTransition.EvalsToInTime machine.step (cfg (.copy false) (bank input k 0 0 0 0 0))
+      (some (cfg .done (bank input k 0 0 0 (TournamentNaturalScoring.greedyNat adj t p f s v)
+        (bestValue input (best input k))))) (bound input k) := by
+  dsimp only
+  rw [← original_label adj v p s t f out saved]
+  exact greedy_in_time _ k
+
+end TournamentTM2GreedyLabel
+
+end
+
+-- Source module: TournamentTM2MemoWrite
+section
+
+namespace TournamentTM2MemoWrite
+
+open Turing Computability
+open TournamentTM2UnaryDouble (Symbol Command unary jump)
+open TournamentTM2Arithmetic (AddPorts cfg)
+open TournamentTM2UnaryRecordRead (record field)
+open TournamentTimedTransfer (next)
+
+inductive Slot where | ranks | width | start | tmp | output
+  deriving DecidableEq
+
+instance : Fintype Slot where
+  elems := {.ranks,.width,.start,.tmp,.output}
+  complete := by intro x; cases x <;> simp
+
+inductive Part where | ranks | start | width
+  deriving DecidableEq
+
+instance : Fintype Part where
+  elems := {.ranks,.start,.width}
+  complete := by intro x; cases x <;> simp
+
+inductive Label where | copy (part : Part) | back (part : Part) | startDelimiter | widthDelimiter | done
+  deriving DecidableEq, Fintype
+
+abbrev Stack (m : ℕ) := Slot ⊕ Fin m
+
+def source : Part → Slot
+  | .ranks => .ranks | .start => .start | .width => .width
+
+def ports (m : ℕ) (part : Part) : AddPorts (Stack m) where
+  src := .inl (source part)
+  dst := .inl .output
+  tmp := .inl .tmp
+  sd := by cases part <;> simp [source]
+  ts := by cases part <;> simp [source]
+  td := by simp
+
+def resume : Part → Label
+  | .ranks => .startDelimiter | .start => .widthDelimiter | .width => .done
+
+def code {L : Type} (m : ℕ) (link : Label → L) : Label → Command (Stack m) L
+  | .copy p => TournamentTM2RecordCopy.forwardStmt (ports m p) (link (.copy p)) (link (.back p))
+  | .back p => TournamentTM2RecordCopy.backStmt (ports m p) (link (.back p)) (link (resume p))
+  | .startDelimiter => .push (.inl .output) (fun _ => .comma) (jump (link (.copy .start)))
+  | .widthDelimiter => .push (.inl .output) (fun _ => .comma) (jump (link (.copy .width)))
+  | .done => .halt
+
+def Implements {m : ℕ} {L : Type} (M : L → Command (Stack m) L) (link : Label → L) :=
+  ∀ l, l ≠ .done → M (link l) = code m link l
+
+def bank {m : ℕ} (ranks width start tmp output : List Symbol) (extra : Fin m → List Symbol) : Stack m → List Symbol
+  | .inl .ranks => ranks | .inl .width => width | .inl .start => start
+  | .inl .tmp => tmp | .inl .output => output | .inr i => extra i
+
+def word (p : Part) (ranks width start : List Symbol) :=
+  match p with | .ranks => ranks | .width => width | .start => start
+
+private theorem copy_frame {m} (p : Part) (r w a out out' : List Symbol) (extra : Fin m → List Symbol) :
+    (ports m p).frame (bank r w a [] out extra) (word p r w a) out' [] = bank r w a [] out' extra := by
+  cases p <;> funext k <;> rcases k with s | i
+  all_goals first | cases s <;> rfl | rfl
+
+@[simp] private theorem get_output {m} (r w a tmp out : List Symbol) (extra : Fin m → List Symbol) :
+    bank r w a tmp out extra (.inl .output) = out := rfl
+
+@[simp] private theorem set_output {m} (r w a tmp out : List Symbol) (extra : Fin m → List Symbol) (z : List Symbol) :
+    Function.update (bank r w a tmp out extra) (.inl .output) z = bank r w a tmp z extra := by
+  funext k
+  rcases k with s | i
+  · cases s <;> rfl
+  · rfl
+
+private theorem chain {X : Type*} {f : X → X} {a b c : X} {i j : ℕ}
+    (h : f^[i] a = b) (k : f^[j] b = c) : f^[i+j] a = c := by
+  rw [Nat.add_comm i j,Function.iterate_add_apply,h,k]
+
+variable {m : ℕ} {L : Type} (M : L → Command (Stack m) L) (link : Label → L)
+  (ok : Implements M link) (extra : Fin m → List Symbol)
+
+include ok in
+theorem copy_exact (p : Part) (r w a out : List Symbol) :
+    (next (TM2.step M))^[2*(word p r w a).length+2]
+      (some (cfg (link (.copy p)) (bank r w a [] out extra))) =
+      some (cfg (link (resume p)) (bank r w a [] (word p r w a ++ out) extra)) := by
+  have h := TournamentTM2RecordCopy.word_exact M (ports m p) (link (.copy p)) (link (.back p))
+    (link (resume p)) (ok _ (by simp)) (ok _ (by simp)) (bank r w a [] out extra) (word p r w a) out
+  simpa only [copy_frame] using h
+
+include ok in
+private theorem start_delimiter (r w a out : List Symbol) :
+    (next (TM2.step M))^[1] (some (cfg (link .startDelimiter) (bank r w a [] out extra))) =
+      some (cfg (link (.copy .start)) (bank r w a [] (.comma::out) extra)) := by
+  simp [next,cfg,TM2.step,ok .startDelimiter (by decide),code,TM2.stepAux,jump]
+
+include ok in
+private theorem width_delimiter (r w a out : List Symbol) :
+    (next (TM2.step M))^[1] (some (cfg (link .widthDelimiter) (bank r w a [] out extra))) =
+      some (cfg (link (.copy .width)) (bank r w a [] (.comma::out) extra)) := by
+  simp [next,cfg,TM2.step,ok .widthDelimiter (by decide),code,TM2.stepAux,jump]
+
+def elapsed (width start : ℕ) (ranks : List ℕ) := 2*(record ranks).length+2*start+2*width+8
+
+include ok in
+/-- Prepend one complete cell, retaining its rank record, both keys, and every
+caller stack. The previous output is an arbitrary untouched suffix. -/
+theorem cell_exact (width start : ℕ) (ranks : List ℕ) (out : List Symbol) :
+    (next (TM2.step M))^[elapsed width start ranks]
+      (some (cfg (link (.copy .ranks)) (bank (record ranks) (unary width) (unary start) [] out extra))) =
+      some (cfg (link .done) (bank (record ranks) (unary width) (unary start) []
+        (field width ++ field start ++ record ranks ++ out) extra)) := by
+  have h₁ := copy_exact M link ok extra .ranks (record ranks) (unary width) (unary start) out
+  have h₂ := start_delimiter M link ok extra (record ranks) (unary width) (unary start) (record ranks++out)
+  have h₃ := copy_exact M link ok extra .start (record ranks) (unary width) (unary start) (.comma::(record ranks++out))
+  have h₄ := width_delimiter M link ok extra (record ranks) (unary width) (unary start) (unary start++ .comma::(record ranks++out))
+  have h₅ := copy_exact M link ok extra .width (record ranks) (unary width) (unary start) (.comma::(unary start++ .comma::(record ranks++out)))
+  have h := chain (chain (chain (chain h₁ h₂) h₃) h₄) h₅
+  simp only [word,unary,List.length_replicate] at h
+  have ht : 2*(record ranks).length+2+1+(2*start+2)+1+(2*width+2) = elapsed width start ranks := by
+    unfold elapsed
+    omega
+  rw [ht] at h
+  simpa only [resume,field,unary,List.append_assoc,List.singleton_append,List.cons_append,List.nil_append] using h
+
+abbrev machine (m : ℕ) : FinTM2 where
+  K := Stack m
+  k₀ := .inl .ranks
+  k₁ := .inl .output
+  Γ _ := Symbol
+  Λ := Label
+  main := .copy .ranks
+  σ := Bool
+  initialState := false
+  m := code m id
+
+def cell_in_time (width start : ℕ) (ranks : List ℕ) (out : List Symbol) (extra : Fin m → List Symbol) :
+    StateTransition.EvalsToInTime (machine m).step
+      (cfg (Label.copy .ranks) (bank (record ranks) (unary width) (unary start) [] out extra))
+      (some (cfg Label.done (bank (record ranks) (unary width) (unary start) []
+        (field width ++ field start ++ record ranks ++ out) extra))) (elapsed width start ranks) :=
+  ⟨⟨_,cell_exact (code m id) id (fun _ _ => rfl) extra width start ranks out⟩,le_rfl⟩
+
+def ranking_in_time {n width : ℕ} (π : Equiv.Perm (Fin width)) (start : ℕ)
+    (hw : width ≤ n) (ha : start ≤ n) (out : List Symbol) (extra : Fin m → List Symbol) :
+    StateTransition.EvalsToInTime (machine m).step
+      (cfg (Label.copy .ranks) (bank (record (TournamentRankingEncoding.encode π)) (unary width) (unary start) [] out extra))
+      (some (cfg Label.done (bank (record (TournamentRankingEncoding.encode π)) (unary width) (unary start) []
+        (TournamentUnaryRecordStorage.cellWord start π ++ out) extra))) (2*n^2+4*n+8) := by
+  have h := cell_in_time width start (TournamentRankingEncoding.encode π) out extra
+  refine { h with steps_le_m := h.steps_le_m.trans ?_ }
+  have hr := TournamentUnaryRecordStorage.rank_length π
+  unfold elapsed
+  nlinarith
+
+def caller_ranking_in_time {n width : ℕ} {K L : Type} [DecidableEq K] (p : Stack m ≃ K)
+    (M : L → Command K L) (link : Label → L)
+    (agree : ∀ l, l ≠ .done → M (link l) = TournamentTM2Relabel.statement p link (code m id l))
+    (π : Equiv.Perm (Fin width)) (start : ℕ) (hw : width ≤ n) (ha : start ≤ n)
+    (out : List Symbol) (extra : Fin m → List Symbol) :
+    StateTransition.EvalsToInTime (TM2.step M)
+      (cfg (link (.copy .ranks)) (bank (record (TournamentRankingEncoding.encode π)) (unary width) (unary start) [] out extra ∘ p.symm))
+      (some (cfg (link .done) (bank (record (TournamentRankingEncoding.encode π)) (unary width) (unary start) []
+        (TournamentUnaryRecordStorage.cellWord start π ++ out) extra ∘ p.symm))) (2*n^2+4*n+8) :=
+  TournamentTM2Relabel.terminal_run p link (code m id) M .done rfl agree _ _ rfl
+    (ranking_in_time π start hw ha out extra)
+
+end TournamentTM2MemoWrite
+
+end
+
+-- Source module: TournamentTM2MemoSplit
+section
+
+namespace TournamentTM2MemoSplit
+
+open Turing Computability
+open TournamentTM2UnaryDouble (Symbol Command unary)
+open TournamentTM2Arithmetic (cfg)
+open TournamentTM2UnaryRecordRead (record)
+open TournamentRankingEncoding (encode)
+open TournamentIntervalDP (Rank join)
+
+abbrev Stack := Fin 15
+abbrev Lookup := TournamentTM2MemoLookup.Label
+abbrev Join := TournamentTM2RankJoin.Stage
+
+inductive Label where
+  | left (pc : Lookup) | right (pc : Lookup) | merge (pc : Join) | done
+  deriving DecidableEq, Fintype
+
+def leftPorts : TournamentTM2MemoLookup.Stack 6 ≃ Stack where
+  toFun
+    | .inl .table => 0 | .inl .scan => 1 | .inl .output => 2
+    | .inl .queryWidth => 3 | .inl .queryStart => 4
+    | .inl .width => 5 | .inl .start => 6 | .inl .tmp => 7 | .inl .buffer => 8
+    | .inr i => ![9,10,11,12,13,14] i
+  invFun := ![.inl .table,.inl .scan,.inl .output,.inl .queryWidth,.inl .queryStart,
+    .inl .width,.inl .start,.inl .tmp,.inl .buffer,.inr 0,.inr 1,.inr 2,.inr 3,.inr 4,.inr 5]
+  left_inv := by decide
+  right_inv := by decide
+
+def rightPorts : TournamentTM2MemoLookup.Stack 6 ≃ Stack where
+  toFun
+    | .inl .table => 0 | .inl .scan => 1 | .inl .output => 9
+    | .inl .queryWidth => 10 | .inl .queryStart => 11
+    | .inl .width => 5 | .inl .start => 6 | .inl .tmp => 7 | .inl .buffer => 8
+    | .inr i => ![2,3,4,12,13,14] i
+  invFun := ![.inl .table,.inl .scan,.inr 0,.inr 1,.inr 2,
+    .inl .width,.inl .start,.inl .tmp,.inl .buffer,.inl .output,.inl .queryWidth,.inl .queryStart,.inr 3,.inr 4,.inr 5]
+  left_inv := by decide
+  right_inv := by decide
+
+def joinPorts : TournamentTM2RankJoin.Stack 9 ≃ Stack where
+  toFun
+    | .inl .left => 2 | .inl .right => 9 | .inl .offset => 3
+    | .inl .out => 12 | .inl .rev => 13 | .inl .tmp => 14
+    | .inr i => ![0,1,4,5,6,7,8,10,11] i
+  invFun := ![.inr 0,.inr 1,.inl .left,.inl .offset,.inr 2,.inr 3,.inr 4,.inr 5,.inr 6,
+    .inl .right,.inr 7,.inr 8,.inl .out,.inl .rev,.inl .tmp]
+  left_inv := by decide
+  right_inv := by decide
+
+def leftLink (link : Label → L) : Lookup → L
+  | .hit => link (.right .copy) | l => link (.left l)
+def rightLink (link : Label → L) : Lookup → L
+  | .hit => link (.merge .reverse) | l => link (.right l)
+def joinLink (link : Label → L) : Join → L
+  | .done => link .done | l => link (.merge l)
+
+def code (link : Label → L) : Label → Command Stack L
+  | .left l => TournamentTM2Relabel.statement leftPorts (leftLink link) (TournamentTM2MemoLookup.program 6 l)
+  | .right l => TournamentTM2Relabel.statement rightPorts (rightLink link) (TournamentTM2MemoLookup.program 6 l)
+  | .merge l => TournamentTM2Relabel.statement joinPorts (joinLink link) (TournamentTM2RankJoin.program 9 l)
+  | .done => .halt
+
+def bank (table : List Symbol) (lw la rw ra : ℕ) (left right out : List Symbol) : Stack → List Symbol :=
+  ![table,[],left,unary lw,unary la,[],[],[],[],right,unary rw,unary ra,out,[],[]]
+
+private def leftExtra (rw ra : ℕ) (right out : List Symbol) : Fin 6 → List Symbol :=
+  ![right,unary rw,unary ra,out,[],[]]
+private def rightExtra (lw la : ℕ) (left out : List Symbol) : Fin 6 → List Symbol :=
+  ![left,unary lw,unary la,out,[],[]]
+private def joinExtra (table : List Symbol) (la rw ra : ℕ) : Fin 9 → List Symbol :=
+  ![table,[],unary la,[],[],[],[],unary rw,unary ra]
+
+private theorem leftBank (table : List Symbol) (lw la rw ra : ℕ) (left right out : List Symbol) :
+    TournamentTM2MemoLookup.bank ⟨table,lw,la,leftExtra rw ra right out⟩ {output:=left} ∘ leftPorts.symm =
+      bank table lw la rw ra left right out := by
+  funext j
+  fin_cases j <;> rfl
+
+private theorem rightBank (table : List Symbol) (lw la rw ra : ℕ) (left right out : List Symbol) :
+    TournamentTM2MemoLookup.bank ⟨table,rw,ra,rightExtra lw la left out⟩ {output:=right} ∘ rightPorts.symm =
+      bank table lw la rw ra left right out := by
+  funext j
+  fin_cases j <;> rfl
+
+private theorem joinBank (table : List Symbol) (lw la rw ra : ℕ) (left right out : List Symbol) :
+    TournamentTM2RankJoin.bank left right (unary lw) out [] [] (joinExtra table la rw ra) ∘ joinPorts.symm =
+      bank table lw la rw ra left right out := by
+  funext j
+  fin_cases j <;> rfl
+
+private def followed {X : Type*} {f : X → Option X} {x y z : X} {a b : ℕ}
+    (h : StateTransition.EvalsToInTime f x (some y) a)
+    (g : StateTransition.EvalsToInTime f y (some z) b) : StateTransition.EvalsToInTime f x (some z) (a+b) := by
+  simpa only [Nat.add_comm b a] using StateTransition.EvalsToInTime.trans f a b x y (some z) h g
+
+variable {L : Type} (M : L → Command Stack L) (link : Label → L)
+    (ok : ∀ l, l≠.done → M (link l)=code link l)
+
+include ok in
+/-- Two real table queries followed by the real shifted rank join. Query
+counters and table are preserved; both child records remain available. -/
+def split_in_time {n k a : ℕ} (hk : k≤n) (table : TournamentIntervalMemo.Table)
+    (left : Rank k) (right : Rank (n-k))
+    (hl : TournamentIntervalMemo.lookup? a k table = some left)
+    (hr : TournamentIntervalMemo.lookup? (a+k) (n-k) table = some right)
+    (out : List Symbol) :
+    StateTransition.EvalsToInTime (TM2.step M)
+      (cfg (link (.left .copy)) (bank (TournamentUnaryRecordStorage.tableWord table) k a (n-k) (a+k) [] [] out))
+      (some (cfg (link .done) (bank (TournamentUnaryRecordStorage.tableWord table) k a (n-k) (a+k)
+        (record (encode left)) (record (encode right)) (record (encode (join hk left right))++out))))
+      (16*(TournamentUnaryRecordStorage.tableWord table).length+2*n^2+2*n+12) := by
+  have cl (l : Lookup) (h : l≠.hit) : M (leftLink link l) =
+      TournamentTM2Relabel.statement leftPorts (leftLink link) (TournamentTM2MemoLookup.program 6 l) := by
+    cases l <;> first | contradiction | exact ok _ (by simp)
+  have cr (l : Lookup) (h : l≠.hit) : M (rightLink link l) =
+      TournamentTM2Relabel.statement rightPorts (rightLink link) (TournamentTM2MemoLookup.program 6 l) := by
+    cases l <;> first | contradiction | exact ok _ (by simp)
+  have cj (l : Join) (h : l≠.done) : M (joinLink link l) =
+      TournamentTM2Relabel.statement joinPorts (joinLink link) (TournamentTM2RankJoin.program 9 l) := by
+    cases l <;> first | contradiction | exact ok _ (by simp)
+  have ql := TournamentTM2MemoLookup.caller_table_hit_in_time leftPorts M (leftLink link) cl table left hl
+    (leftExtra (n-k) (a+k) [] out) []
+  have qr := TournamentTM2MemoLookup.caller_table_hit_in_time rightPorts M (rightLink link) cr table right hr
+    (rightExtra k a (record (encode left)) out) []
+  have jn := TournamentTM2RankJoin.caller_rank_join_in_time joinPorts M (joinLink link) cj hk left right out
+    (joinExtra (TournamentUnaryRecordStorage.tableWord table) a (n-k) (a+k))
+  simp only [TournamentTM2MemoLookup.tableInput,List.append_nil,leftBank,leftLink] at ql
+  simp only [TournamentTM2MemoLookup.tableInput,List.append_nil,rightBank,rightLink] at qr
+  simp only [joinBank,joinLink] at jn
+  have all := followed (followed ql qr) jn
+  convert all using 1; omega
+
+abbrev machine : FinTM2 where
+  K := Stack
+  k₀ := 0
+  k₁ := 12
+  Γ _ := Symbol
+  Λ := Label
+  main := .left .copy
+  σ := Bool
+  initialState := false
+  m := code id
+
+def machine_split {n k a : ℕ} (hk : k≤n) (table : TournamentIntervalMemo.Table)
+    (left : Rank k) (right : Rank (n-k))
+    (hl : TournamentIntervalMemo.lookup? a k table = some left)
+    (hr : TournamentIntervalMemo.lookup? (a+k) (n-k) table = some right)
+    (out : List Symbol) := split_in_time (code id) id (fun _ _ => rfl) hk table left right hl hr out
+
+theorem built_storage {n : ℕ} (A : TournamentIntervalDP.Adjacency n)
+    (oracle : TournamentIntervalMemo.Oracle n) (layers : ℕ) (hl : layers≤n+1) :
+    (TournamentUnaryRecordStorage.tableWord (TournamentIntervalMemo.build A oracle layers hl)).length ≤ (n+2)^4 := by
+  have e : TournamentIntervalMemo.entries (TournamentIntervalMemo.build A oracle layers hl) ≤ (n+1)^2 := by
+    rw [TournamentIntervalMemo.entries_build]
+    calc
+      _ ≤ ∑ _i ∈ Finset.range layers, (n+1) := by
+        apply Finset.sum_le_sum
+        intro i hi
+        exact Nat.sub_le _ _
+      _ = layers*(n+1) := by simp
+      _ ≤ (n+1)*(n+1) := Nat.mul_le_mul_right _ hl
+      _ = _ := by ring
+  have e' : TournamentIntervalMemo.entries (TournamentIntervalMemo.build A oracle layers hl) ≤ (n+2)^2 := by nlinarith
+  calc
+    _ ≤ TournamentIntervalMemo.entries (TournamentIntervalMemo.build A oracle layers hl)*(n+2)^2 :=
+      TournamentUnaryRecordStorage.table_length_le n _ (TournamentUnaryRecordStorage.build_valid A oracle layers hl)
+    _ ≤ (n+2)^2*(n+2)^2 := Nat.mul_le_mul_right _ e'
+    _ = _ := by ring
+
+def built_split {n width k a : ℕ} (A : TournamentIntervalDP.Adjacency n)
+    (oracle : TournamentIntervalMemo.Oracle n) (ha : a+width≤n) (hk : k≤width)
+    (layers : ℕ) (hlayers : layers≤n+1) (hleft : k<layers) (hright : width-k<layers)
+    (out : List Symbol) :
+    let table := TournamentIntervalMemo.build A oracle layers hlayers
+    let left := TournamentIntervalDP.solve A oracle a k (by omega)
+    let right := TournamentIntervalDP.solve A oracle (a+k) (width-k) (by omega)
+    StateTransition.EvalsToInTime machine.step
+      (cfg (Label.left .copy) (bank (TournamentUnaryRecordStorage.tableWord table) k a (width-k) (a+k) [] [] out))
+      (some (cfg Label.done (bank (TournamentUnaryRecordStorage.tableWord table) k a (width-k) (a+k)
+        (record (encode left)) (record (encode right)) (record (encode (join hk left right))++out))))
+      (16*(n+2)^4+2*n^2+2*n+12) := by
+  dsimp only
+  have run := machine_split hk (TournamentIntervalMemo.build A oracle layers hlayers)
+    (TournamentIntervalDP.solve A oracle a k (by omega))
+    (TournamentIntervalDP.solve A oracle (a+k) (width-k) (by omega))
+    (TournamentIntervalMemo.lookup_build A oracle layers hlayers a k (by omega) hleft)
+    (TournamentIntervalMemo.lookup_build A oracle layers hlayers (a+k) (width-k) (by omega) hright) out
+  refine { run with steps_le_m := run.steps_le_m.trans ?_ }
+  have ht := built_storage A oracle layers hlayers
+  have hw : width≤n := by omega
+  nlinarith
+
+def caller_split {E L : Type} [DecidableEq E] (M : L → Command (Stack ⊕ E) L)
+    (link : Label → L)
+    (agree : ∀ l,l≠.done → M (link l)=TournamentTM2Embedding.liftStmt link (code id l))
+    {n k a : ℕ} (hk : k≤n) (table : TournamentIntervalMemo.Table)
+    (left : Rank k) (right : Rank (n-k))
+    (hl : TournamentIntervalMemo.lookup? a k table = some left)
+    (hr : TournamentIntervalMemo.lookup? (a+k) (n-k) table = some right)
+    (out : List Symbol) (extra : E → List Symbol) :
+    let b := fun l r o => TournamentTM2Embedding.frame
+      (bank (TournamentUnaryRecordStorage.tableWord table) k a (n-k) (a+k) l r o) extra
+    StateTransition.EvalsToInTime (TM2.step M)
+      (cfg (link (.left .copy)) (b [] [] out))
+      (some (cfg (link .done) (b (record (encode left)) (record (encode right))
+        (record (encode (join hk left right))++out))))
+      (16*(TournamentUnaryRecordStorage.tableWord table).length+2*n^2+2*n+12) :=
+  TournamentTM2Embedding.terminal_run_lift link extra (code id) M .done rfl agree _ _ rfl
+    (machine_split hk table left right hl hr out)
+
+end TournamentTM2MemoSplit
+
+end
+
+-- Source module: TournamentTM2DigitWindow
+section
+
+namespace TournamentTM2DigitWindow
+
+open Computability Turing
+open TournamentTM2UnaryDouble (Symbol Command token unary jump)
+open TournamentTM2Arithmetic (AddPorts cfg)
+open TournamentTM2RadixCounter (Digit word field)
+open TournamentTimedTransfer (next)
+
+variable {K L : Type} [DecidableEq K]
+
+/-- Source is the digit stream, destination is a unary count of fields
+to skip, and scratch saves the exact skipped symbols in reverse order. -/
+def seekStatement (p : AddPorts K) (again target : L) : Command K L :=
+  .peek p.dst (fun _ s => s.isSome) (.branch id
+    (TournamentTM2RecordCopy.popCase p.src (jump target) fun s =>
+      .push p.tmp (fun _ => s) (if s = .comma then .pop p.dst (fun _ _ => false) (jump again) else jump again))
+    (jump target))
+
+/-- Restore the whole stream and reconstruct the skipped field count from delimiters. -/
+def backStatement (p : AddPorts K) (again target : L) : Command K L :=
+  TournamentTM2RecordCopy.popCase p.tmp (jump target) fun s =>
+    .push p.src (fun _ => s) (if s = .comma then .push p.dst (fun _ => token) (jump again) else jump again)
+
+variable (M : L → Command K L) (p : AddPorts K) (again target : L) (base : K → List Symbol)
+
+private def q (pc : L) (stream : List Symbol) (skip : ℕ) (buf : List Symbol) :=
+  some (cfg pc (p.frame base stream (unary skip) buf))
+
+private theorem chain {A : Type*} {f : A → A} {x y z : A} {a b : ℕ}
+    (ha : f^[a] x=y) (hb : f^[b] y=z) : f^[a+b] x=z := by
+  rw [Nat.add_comm a b,Function.iterate_add_apply,ha,hb]
+
+private theorem skip_bits (code : M again = seekStatement p again target) (skip : ℕ)
+    (b : Bool) (n : ℕ) (tail buf : List Symbol) :
+    (next (TM2.step M))^[n] (q p base again (List.replicate n (.bit b)++tail) (skip+1) buf) =
+      q p base again tail (skip+1) (List.replicate n (.bit b)++buf) := by
+  have step (w r : List Symbol) :
+      next (TM2.step M) (q p base again (.bit b::w) (skip+1) r) =
+        q p base again w (skip+1) (.bit b::r) := by
+    cases b <;> simp [q,next,cfg,TM2.step,code,seekStatement,TournamentTM2RecordCopy.popCase,
+      TM2.stepAux,jump,unary,List.replicate_succ]
+  induction n generalizing buf with
+  | zero => simp
+  | succ n ih =>
+    conv_lhs => rw [List.replicate_succ,List.cons_append,Function.iterate_succ_apply,step,ih]
+    simp [List.replicate_succ',List.append_assoc]
+
+private theorem skip_digit (code : M again = seekStatement p again target) (skip : ℕ)
+    (d : Digit) (tail buf : List Symbol) :
+    (next (TM2.step M))^[(field d).length] (q p base again (field d++tail) (skip+1) buf) =
+      q p base again tail skip ((field d).reverse++buf) := by
+  let r := List.replicate d.free (.bit false) ++ .comma::tail
+  have h₁ := skip_bits M p again target base code skip true d.used r buf
+  have h₂ := skip_bits M p again target base code skip false d.free (.comma::tail) (unary d.used++buf)
+  have comma (b : List Symbol) : (next (TM2.step M))^[1] (q p base again (.comma::tail) (skip+1) b) =
+      q p base again tail skip (.comma::b) := by
+    simp [q,next,cfg,TM2.step,code,seekStatement,TournamentTM2RecordCopy.popCase,TM2.stepAux,jump,
+      unary,List.replicate_succ]
+  simpa [field,r,unary,token,List.reverse_append,List.append_assoc,Nat.add_assoc] using chain (chain h₁ h₂) (comma _)
+
+theorem expose_exact (code : M again = seekStatement p again target) (low : List Digit) (tail buf : List Symbol) :
+    (next (TM2.step M))^[(word low).length+1]
+      (some (cfg again (p.frame base (word low++tail) (unary low.length) buf))) =
+      some (cfg target (p.frame base tail [] ((word low).reverse++buf))) := by
+  induction low generalizing buf with
+  | nil => simp [word,unary,cfg,next,TM2.step,code,seekStatement,TM2.stepAux,jump]
+  | cons d ds ih =>
+    have a := skip_digit M p again target base code ds.length d (word ds++tail) buf
+    have b := ih ((field d).reverse++buf)
+    simpa [word,q,List.reverse_append,List.append_assoc,Nat.add_assoc] using chain a b
+
+theorem restore_exact (code : M again = backStatement p again target) (saved stream : List Symbol) (skip : ℕ) :
+    (next (TM2.step M))^[saved.length+1] (some (cfg again (p.frame base stream (unary skip) saved))) =
+      some (cfg target (p.frame base (saved.reverse++stream) (unary (skip+saved.count .comma)) [])) := by
+  have step (z : Symbol) (ss w : List Symbol) (a : ℕ) :
+      next (TM2.step M) (q p base again w a (z::ss)) =
+      q p base again (z::w) (a + if z=.comma then 1 else 0) ss := by
+    cases z with
+    | bit b => cases b <;> simp [q,next,cfg,TM2.step,code,backStatement,TournamentTM2RecordCopy.popCase,
+        TM2.stepAux,jump,unary]
+    | _ => simp [q,next,cfg,TM2.step,code,backStatement,TournamentTM2RecordCopy.popCase,TM2.stepAux,jump,
+        unary,List.replicate_succ]
+  change (next (TM2.step M))^[saved.length+1] (q p base again stream skip saved) = q p base target _ _ []
+  induction saved generalizing stream skip with
+  | nil => simp [q,cfg,next,TM2.step,code,backStatement,TournamentTM2RecordCopy.popCase,TM2.stepAux,jump]
+  | cons z zs ih =>
+    rw [List.length_cons,Function.iterate_succ_apply,step,ih]
+    by_cases h : z=.comma <;> simp [h,List.reverse_cons,List.append_assoc,Nat.add_assoc,
+      Nat.add_comm 1]
+
+theorem word_commas (ds : List Digit) : (word ds).count .comma = ds.length := by
+  induction ds with
+  | nil => rfl
+  | cons d ds ih => simp [word,field,unary,token,List.count_append,List.count_replicate] at ih ⊢; omega
+
+end TournamentTM2DigitWindow
+
+end
+
+-- Source module: TournamentTM2SampleWindow
+section
+
+namespace TournamentTM2SampleWindow
+
+open Computability Turing
+open TournamentTM2UnaryDouble (Symbol Command unary)
+open TournamentTM2Arithmetic (AddPorts cfg)
+open TournamentTM2RadixCounter (Digit word)
+open TournamentTM2SampleDecode (Input Work)
+open TournamentTM2UnaryRecordRead (record)
+open TournamentTimedTransfer (next)
+open TournamentTM2RadixEnumeration (pack Schedule Choice digitsFor draws)
+
+abbrev Stack (m : ℕ) := TournamentTM2SampleDecode.Stack (m+2)
+abbrev skip {m : ℕ} : Stack m := .inr 0
+abbrev saved {m : ℕ} : Stack m := .inr 1
+
+def ports (m : ℕ) : AddPorts (Stack m) :=
+  ⟨.inl .digits,skip,saved,by simp,by simp,by simp [saved,skip]⟩
+
+inductive Label where
+  | seek | decode (q : TournamentTM2SampleDecode.Label) | restore | done
+  deriving DecidableEq,Fintype
+
+def decPC : TournamentTM2SampleDecode.Label → Label
+  | .done => .restore
+  | q => .decode q
+
+def program (m : ℕ) : Label → Command (Stack m) Label
+  | .seek => TournamentTM2DigitWindow.seekStatement (ports m) .seek (.decode .loop)
+  | .decode pc => TournamentTM2Relabel.statement (Equiv.refl _) decPC (TournamentTM2SampleDecode.program (m+2) pc)
+  | .restore => TournamentTM2DigitWindow.backStatement (ports m) .restore .done
+  | .done => .halt
+
+def machine (m : ℕ) : FinTM2 where
+  K := Stack m
+  k₀ := .inl .digits
+  k₁ := .inl .idsOut
+  Γ _ := Symbol
+  Λ := Label
+  main := .seek
+  σ := Bool
+  initialState := false
+  m := program m
+
+def inner {m : ℕ} (i : Input m) (n : ℕ) (buf : List Symbol) : Input (m+2) :=
+  ⟨i.k,i.vs,Fin.cases (unary n) (Fin.cases buf i.ext)⟩
+
+def bank {m : ℕ} (i : Input m) (s : Work) (n : ℕ) (buf : List Symbol) :=
+  TournamentTM2SampleDecode.bank (inner i n buf) s 0 0 0
+
+def state {m : ℕ} (pc : Label) (i : Input m) (s : Work) (n : ℕ) (buf : List Symbol) :=
+  cfg pc (bank i s n buf)
+
+variable {m : ℕ} (i : Input m)
+
+private theorem window_frame (s : Work) (w : List Symbol) (n : ℕ) (buf : List Symbol) :
+    (ports m).frame (bank i s 0 []) w (unary n) buf = bank i {s with digits:=w} n buf := by
+  funext j
+  rcases j with slot | j
+  · cases slot <;> rfl
+  · refine Fin.cases ?_ (fun j => ?_) j
+    · rfl
+    · refine Fin.cases ?_ (fun j => ?_) j <;> rfl
+
+private theorem chain {A : Type*} {f : A → A} {x y z : A} {a b : ℕ}
+    (ha : f^[a] x=y) (hb : f^[b] y=z) : f^[a+b] x=z := by
+  rw [Nat.add_comm a b,Function.iterate_add_apply,ha,hb]
+
+def elapsed (vs : List ℕ) (k : ℕ) (low ds : List Digit) :=
+  (word low).length+1+TournamentTM2SampleDecode.elapsed vs k ds+((word low).length+1)
+
+def bound (vs : List ℕ) (low ds : List Digit) :=
+  2*(word low).length+12*(word ds).length+ds.length*(3*(record vs).length+9)+5
+
+def before (w : List Symbol) (d : ℕ) (oi ol : List Symbol) : Work :=
+  {digits:=w,count:=d,ids:=oi,labels:=ol}
+
+def after {m : ℕ} (i : Input m) (ds : List Digit) (w oi ol : List Symbol) : Work :=
+  before w ds.length (record (TournamentTM2SampleDecode.ids i.vs i.k ds)++oi)
+    (record (TournamentTM2SampleDecode.labels i.k ds)++ol)
+
+/-- The unary offset counts complete least-significant fields. The selected physical
+record can lie strictly inside the counter. The untouched high suffix is arbitrary. -/
+theorem window_exact (low ds : List Digit) (tail oi ol : List Symbol)
+    (valid : ∀ z ∈ ds, z.used/i.k < i.vs.length) :
+    let full := word low ++ (word ds ++ tail)
+    (next (TM2.step (program m)))^[elapsed i.vs i.k low ds]
+      (some (state .seek i (before full ds.length oi ol) low.length [])) =
+      some (state .done i (after i ds full oi ol) low.length []) := by
+  let mid := word ds++tail
+  let start := before mid ds.length oi ol
+  let finish := after i ds mid oi ol
+  let buf := (word low).reverse
+  let inp := inner i 0 buf
+  have h₁ := TournamentTM2DigitWindow.expose_exact (program m) (ports m) .seek (.decode .loop) (bank i start 0 [])
+    rfl low mid []
+  have midFrame : (ports m).frame (bank i start 0 []) mid [] buf = bank i start 0 buf :=
+    window_frame i start mid 0 buf
+  rw [List.append_nil,window_frame i start (word low++mid) low.length [],midFrame] at h₁
+  have ok (pc : TournamentTM2SampleDecode.Label) (hn : pc ≠ .done) :
+      program m (decPC pc) = TournamentTM2Relabel.statement (Equiv.refl _) decPC (TournamentTM2SampleDecode.program (m+2) pc) := by
+    cases pc <;> first | rfl | contradiction
+  let source := TournamentTM2SampleDecode.sample_in_time inp ds tail oi ol valid
+  let transfer := TournamentTM2Relabel.terminal_run (Equiv.refl _) decPC (TournamentTM2SampleDecode.program (m+2))
+    (program m) .done rfl ok _ _ rfl source
+  have h₂ : (next (TM2.step (program m)))^[TournamentTM2SampleDecode.elapsed i.vs i.k ds]
+      (some (state (.decode .loop) i start 0 buf)) = some (state .restore i finish 0 buf) := by
+    have ht : transfer.steps = TournamentTM2SampleDecode.elapsed i.vs i.k ds := by rfl
+    have mapped := transfer.evals_in_steps
+    rw [ht] at mapped
+    exact mapped
+  have h₃ := TournamentTM2DigitWindow.restore_exact (program m) (ports m) .restore .done (bank i finish 0 [])
+    rfl (word low).reverse mid 0
+  rw [List.length_reverse,List.reverse_reverse,List.count_reverse,TournamentTM2DigitWindow.word_commas,
+    Nat.zero_add,window_frame,window_frame] at h₃
+  exact chain (chain h₁ h₂) h₃
+
+theorem elapsed_le (low ds : List Digit) (valid : ∀ z ∈ ds, z.used/i.k < i.vs.length) :
+    elapsed i.vs i.k low ds ≤ bound i.vs low ds := by
+  have := TournamentTM2SampleDecode.elapsed_le i ds valid
+  unfold elapsed bound; omega
+
+def window_in_time (low ds : List Digit) (tail oi ol : List Symbol) (valid : ∀ z ∈ ds, z.used/i.k < i.vs.length) :
+    let full := word low ++ (word ds ++ tail)
+    StateTransition.EvalsToInTime (machine m).step (state Label.seek i (before full ds.length oi ol) low.length [])
+      (some (state .done i (after i ds full oi ol) low.length [])) (bound i.vs low ds) :=
+  ⟨⟨_,window_exact i low ds tail oi ol valid⟩,elapsed_le i low ds valid⟩
+
+def caller_window {K L : Type} [DecidableEq K] (layout : Stack m ≃ K) (M : L → Command K L)
+    (link : Label → L) (ok : ∀ q, q ≠ .done → M (link q) = TournamentTM2Relabel.statement layout link (program m q))
+    (low ds : List Digit) (tail oi ol : List Symbol) (valid : ∀ z ∈ ds, z.used/i.k < i.vs.length) :
+    let full := word low ++ (word ds ++ tail)
+    StateTransition.EvalsToInTime (TM2.step M)
+      (cfg (link .seek) ((bank i (before full ds.length oi ol) low.length []) ∘ layout.symm))
+      (some (cfg (link .done) ((bank i (after i ds full oi ol) low.length []) ∘ layout.symm))) (bound i.vs low ds) :=
+  TournamentTM2Relabel.terminal_run layout link (program m) M .done rfl ok _ _ rfl (window_in_time i low ds tail oi ol valid)
+
+section Original
+
+variable {V : Type*}
+
+/-- Number of draw positions of all these blocks, independent of the actual sample choices. -/
+def slots (t : ℕ) : List (List V) → ℕ
+  | [] => 0
+  | _::bs => slots t bs + draws t bs.flatten
+
+theorem pack_length (k t : ℕ) (bs : List (List V)) (s : Schedule k t bs) :
+    (pack k t bs s).length = slots t bs := by
+  induction bs with
+  | nil => rfl
+  | cons b bs ih => simp [pack,slots,ih,TournamentTM2SampleInterface.length_digitsFor]
+
+/-- Remove earlier logical blocks from the schedule, retaining the selected block. -/
+def suffixSchedule (k t : ℕ) (remaining : List (List V)) :
+    (pre : List (List V)) → Schedule k t (pre++remaining) → Schedule k t remaining
+  | [], s => s
+  | _::pre, s => suffixSchedule k t remaining pre s.2
+
+/-- These earlier logical blocks occupy the high end of the physical word. -/
+def highDigits (k t : ℕ) (remaining : List (List V)) :
+    (pre : List (List V)) → Schedule k t (pre++remaining) → List Digit
+  | [], _ => []
+  | _::pre, s => highDigits k t remaining pre s.2 ++ digitsFor _ s.1
+
+theorem split_pack (k t : ℕ) (remaining pre : List (List V)) (s : Schedule k t (pre++remaining)) :
+    pack k t (pre++remaining) s =
+      pack k t remaining (suffixSchedule k t remaining pre s) ++ highDigits k t remaining pre s := by
+  induction pre with
+  | nil => simp [suffixSchedule,highDigits]
+  | cons a pre ih => simp [pack,suffixSchedule,highDigits,ih,List.append_assoc]
+
+/-- A direct caller interface for an arbitrary logical position in the original
+multi-block enumeration. The lower digit count comes only from later blocks. -/
+def caller_schedule {n k : ℕ} {K L : Type} [DecidableEq K] (layout : Stack m ≃ K) (M : L → Command K L)
+    (link : Label → L) (ok : ∀ q, q ≠ .done → M (link q) = TournamentTM2Relabel.statement layout link (program m q))
+    (hk : 0 < k) (t : ℕ) (pre : List (List (Fin n))) (b : List (Fin n)) (remaining : List (List (Fin n)))
+    (s : Schedule k t (pre++b::remaining)) (extra : Fin m → List Symbol) (tail oi ol : List Symbol) :
+    let selected := suffixSchedule k t (b::remaining) pre s
+    let low := pack k t remaining selected.2
+    let ds := digitsFor _ selected.1
+    let future := remaining.flatten
+    let d := draws t future
+    let inp := TournamentTM2SampleInterface.input m k future extra
+    let full := word (pack k t (pre++b::remaining) s)++tail
+    let sm := TournamentTM2SampleInterface.decoded t future selected.1
+    StateTransition.EvalsToInTime (TM2.step M)
+      (cfg (link .seek) ((bank inp (before full d oi ol) (slots t remaining) []) ∘ layout.symm))
+      (some (cfg (link .done) ((bank inp
+        (before full d (TournamentTM2ScoreSum.idWord sm++oi) (TournamentTM2ScoreSum.labelWord sm++ol))
+        (slots t remaining) []) ∘ layout.symm)))
+      (bound (future.map Fin.val) low ds) := by
+  let sel := suffixSchedule k t (b::remaining) pre s
+  let low := pack k t remaining sel.2
+  let ds := digitsFor _ sel.1
+  let high := highDigits k t (b::remaining) pre s
+  let inp := TournamentTM2SampleInterface.input m k remaining.flatten extra
+  have hw : word (pack k t (pre++b::remaining) s)++tail = word low ++ (word ds ++ (word high++tail)) := by
+    rw [split_pack k t (b::remaining) pre s]
+    simp only [pack,word,List.flatMap_append,List.append_assoc,sel,low,ds,high]
+  have valid (z) (h : z ∈ ds) : z.used/inp.k < inp.vs.length := by
+    simpa only [inp,TournamentTM2SampleInterface.input,List.length_map] using
+      TournamentTM2SampleInterface.valid_digits k hk remaining.flatten _ sel.1 z h
+  have run := caller_window inp layout M link ok low ds (word high++tail) oi ol valid
+  have ⟨idEq,labelEq⟩ := TournamentTM2SampleInterface.outputs hk t remaining.flatten sel.1
+  simpa only [after,low,ds,inp,TournamentTM2SampleInterface.input,TournamentTM2SampleInterface.length_digitsFor,
+    pack_length,idEq,labelEq,hw,sel] using run
+
+end Original
+
+end TournamentTM2SampleWindow
+
+end
+
+-- Source module: TournamentTM2PositionBucket
+section
+
+namespace TournamentTM2PositionBucket
+
+open Computability Turing
+open TournamentTM2UnaryDouble (Symbol Command unary)
+open TournamentTM2Arithmetic (AddPorts MulPorts cfg)
+open TournamentTimedTransfer (next)
+
+inductive Slot where
+  | width | buckets | vertex | product | quotient | tmp | saved
+  deriving DecidableEq
+
+instance : Fintype Slot where
+  elems := {.width,.buckets,.vertex,.product,.quotient,.tmp,.saved}
+  complete s := by cases s <;> simp
+
+abbrev Stack (m : ℕ) := Slot ⊕ Fin m
+abbrev port {m : ℕ} (s : Slot) : Stack m := .inl s
+
+def mulPorts (m : ℕ) : MulPorts (Stack m) where
+  src := port .buckets
+  dst := port .product
+  tmp := port .tmp
+  times := port .vertex
+  saved := port .saved
+  sd := by simp
+  ts := by simp
+  td := by simp
+  separate := by simp
+  timesOutside := by simp
+  savedOutside := by simp
+
+def divSlots : Fin 4 ↪ Slot := ⟨![.product,.width,.tmp,.quotient],by decide⟩
+def divPorts (m : ℕ) := divSlots.trans (Function.Embedding.inl : Slot ↪ Stack m)
+
+inductive Label where
+  | mult | add | back | restore | divide (pc : TournamentTM2UnaryDivision.Label) | clear | done
+  deriving DecidableEq,Fintype
+
+def divPC : TournamentTM2UnaryDivision.Label → Label
+  | .done => .clear
+  | q => .divide q
+
+def program (m : ℕ) : Label → Command (Stack m) Label
+  | .mult => TournamentTM2Arithmetic.multiplyStatement (mulPorts m) .add .restore
+  | .add => TournamentTM2Arithmetic.addStatement (mulPorts m).toAddPorts .add .back
+  | .back => TournamentTM2BoolScan.moveStatement (port .tmp) (port .buckets) .back .mult
+  | .restore => TournamentTM2BoolScan.moveStatement (port .saved) (port .vertex) .restore (.divide .start)
+  | .divide q => TournamentTM2UnaryDivision.command (divPorts m) divPC q
+  | .clear => TournamentTM2Cleanup.clearStatement (port .product) .clear .done
+  | .done => .halt
+
+def machine (m : ℕ) : FinTM2 where
+  K := Stack m
+  k₀ := port .width
+  k₁ := port .quotient
+  Γ _ := Symbol
+  Λ := Label
+  main := .mult
+  σ := Bool
+  initialState := false
+  m := program m
+
+def bank {m : ℕ} (n k v x q : ℕ) (extra : Fin m → List Symbol) : Stack m → List Symbol
+  | .inl .width => unary n
+  | .inl .buckets => unary k
+  | .inl .vertex => unary v
+  | .inl .product => unary x
+  | .inl .quotient => unary q
+  | .inl .tmp | .inl .saved => []
+  | .inr j => extra j
+
+def elapsed (n k v : ℕ) :=
+  v*(2*k+4)+2+TournamentTM2UnaryDivision.exactTime (v*k) n+(v*k%n+1)
+
+private theorem chain {A : Type*} {f : A → A} {x y z : A} {a b : ℕ}
+    (ha : f^[a] x=y) (hb : f^[b] y=z) : f^[a+b] x=z := by
+  rw [Nat.add_comm a b,Function.iterate_add_apply,ha,hb]
+
+local macro "bucket_ext" : tactic => `(tactic| (funext j; rcases j with slot | j <;> first | (cases slot <;> rfl) | rfl))
+
+variable {m : ℕ} (extra : Fin m → List Symbol)
+
+theorem bucket_exact (n k v : ℕ) :
+    (next (TM2.step (program m)))^[elapsed n k v] (some (cfg Label.mult (bank n k v 0 0 extra))) =
+      some (cfg .done (bank n k v 0 (k*v/n) extra)) := by
+  let base := bank n k v 0 0 extra
+  have mf (x : ℕ) : (mulPorts m).frame base (unary k) (unary x) [] (unary v) [] = bank n k v x 0 extra := by bucket_ext
+  have h₁ := TournamentTM2Arithmetic.multiply_exact (program m) (mulPorts m) .mult .add .back .restore
+    (.divide .start) rfl rfl rfl rfl base k v 0
+  rw [Nat.zero_add,mf,mf] at h₁
+  have df (x q : ℕ) : TournamentTM2UnaryDivision.cells (divPorts m) base x n 0 q = bank n k v x q extra := by bucket_ext
+  have ok : TournamentTM2UnaryDivision.Implements (program m) (divPorts m) divPC := by
+    intro pc hn; cases pc <;> first | rfl | contradiction
+  have h₂ := TournamentTM2UnaryDivision.division_exact (program m) (divPorts m) divPC ok base (v*k) n 0
+  rw [Nat.zero_add,df,df] at h₂
+  let rem := v*k%n
+  let q := v*k/n
+  have h₃ := TournamentTM2Cleanup.clear_bank_exact (program m) (port .product) .clear .done rfl (bank n k v rem q extra)
+  have cl : Function.update (bank n k v rem q extra) (port .product) [] = bank n k v 0 q extra := by bucket_ext
+  have ln : (bank n k v rem q extra (port .product)).length = rem := by simp [bank,unary]
+  rw [ln,cl] at h₃
+  rw [Nat.mul_comm k v]
+  exact chain (chain h₁ h₂) h₃
+
+theorem elapsed_le (n k v : ℕ) : elapsed n k v ≤ 11*v*k+4*v+6 := by
+  have div := TournamentTM2UnaryDivision.exactTime_le (v*k) n
+  have rem := Nat.mod_le (v*k) n
+  unfold elapsed
+  nlinarith
+
+def caller_bucket {K L : Type} [DecidableEq K] (layout : Stack m ≃ K) (M : L → Command K L) (link : Label → L)
+    (ok : ∀ q, q ≠ .done → M (link q) = TournamentTM2Relabel.statement layout link (program m q))
+    {n k : ℕ} (hk : 0 < k) (v : Fin n) :
+    StateTransition.EvalsToInTime (TM2.step M)
+      (cfg (link .mult) (bank n k v.val 0 0 extra ∘ layout.symm))
+      (some (cfg (link .done) (bank n k v.val 0 (TournamentBucketRanking.positionBucket hk v).val extra ∘ layout.symm)))
+      (11*v.val*k+4*v.val+6) :=
+  TournamentTM2Relabel.terminal_run layout link (program m) M .done rfl ok _ _ rfl
+    ⟨⟨_,bucket_exact extra n k v.val⟩,elapsed_le n k v.val⟩
+
+end TournamentTM2PositionBucket
+
+end
+
+-- Source module: TournamentTM2BlockLayout
+section
+
+namespace TournamentTM2BlockLayout
+
+open Computability Turing
+open TournamentTM2UnaryDouble (Symbol Command unary token jump)
+open TournamentTM2Arithmetic (AddPorts cfg)
+open TournamentTM2UnaryRecordRead (field record)
+open TournamentTimedTransfer (next)
+
+abbrev Stack (m : ℕ) := TournamentTM2PositionBucket.Stack (m+5)
+abbrev p {m : ℕ} (x : TournamentTM2PositionBucket.Slot) : Stack m := .inl x
+abbrev aux {m : ℕ} (j : Fin 5) : Stack m := .inr (Fin.castLE (by omega) j)
+abbrev which {m : ℕ} : Stack m := aux 0
+def output {m : ℕ} (f : Bool) : Stack m := if f then aux 2 else aux 1
+def size {m : ℕ} (f : Bool) : Stack m := if f then aux 4 else aux 3
+
+def initialPorts (m : ℕ) : AddPorts (Stack m) := ⟨p .width,p .vertex,p .tmp,by simp,by simp,by simp⟩
+def comparison (m : ℕ) : AddPorts (Stack m) := ⟨p .quotient,which,p .tmp,by simp,by simp,by simp⟩
+def writePorts (m : ℕ) (f : Bool) : AddPorts (Stack m) :=
+  ⟨p .vertex,output f,p .tmp,by cases f <;> simp [output],by simp,by cases f <;> simp [output]⟩
+
+inductive Label where
+  | start | copyBack | guardVertex | bucket (pc : TournamentTM2PositionBucket.Label)
+  | compare | restore (o : Ordering) | clear (o : Ordering)
+  | header (f : Bool) | fieldCopy (f : Bool) | fieldBack (f : Bool) | done
+  deriving DecidableEq,Fintype
+
+def bucketPC : TournamentTM2PositionBucket.Label → Label | .done => .compare | pc => .bucket pc
+def selected : Ordering → Label | .lt => .guardVertex | .eq => .header false | .gt => .header true
+
+def program (m : ℕ) : Label → Command (Stack m) Label
+  | .start => TournamentTM2Arithmetic.addStatement (initialPorts m) .start .copyBack
+  | .copyBack => TournamentTM2BoolScan.moveStatement (p .tmp) (p .width) .copyBack .guardVertex
+  | .guardVertex => .pop (p .vertex) (fun _ s => s.isSome) (.branch id (jump (.bucket .mult)) (jump .done))
+  | .bucket pc => TournamentTM2Relabel.statement (Equiv.refl _) bucketPC (TournamentTM2PositionBucket.program (m+5) pc)
+  | .compare => TournamentTM2UnaryCompare.compareStatement (comparison m) .compare .restore
+  | .restore o => TournamentTM2UnaryCompare.restoreStatement (comparison m) (.restore o) (.clear o)
+  | .clear o => TournamentTM2Cleanup.clearStatement (p .quotient) (.clear o) (selected o)
+  | .header f => .push (output f) (fun _ => .comma) (.push (size f) (fun _ => token) (jump (.fieldCopy f)))
+  | .fieldCopy f => TournamentTM2RecordCopy.forwardStmt (writePorts m f) (.fieldCopy f) (.fieldBack f)
+  | .fieldBack f => TournamentTM2RecordCopy.backStmt (writePorts m f) (.fieldBack f) .guardVertex
+  | .done => .halt
+
+def machine (m : ℕ) : FinTM2 where
+  K := Stack m
+  k₀ := p .width
+  k₁ := output false
+  Γ _ := Symbol
+  Λ := Label
+  main := .start
+  σ := Bool
+  initialState := false
+  m := program m
+
+structure Input (m : ℕ) where
+  n : ℕ
+  k : ℕ
+  j : ℕ
+  ext : Fin m → List Symbol
+
+structure Out where
+  bw : List Symbol := []
+  fw : List Symbol := []
+  bc : ℕ := 0
+  fc : ℕ := 0
+
+def extra {m : ℕ} (i : Input m) (o : Out) : Fin (m+5) → List Symbol :=
+  Fin.cases (unary i.j) (Fin.cases o.bw (Fin.cases o.fw (Fin.cases (unary o.bc) (Fin.cases (unary o.fc) i.ext))))
+
+def bank {m : ℕ} (i : Input m) (o : Out) (v b : ℕ) := TournamentTM2PositionBucket.bank i.n i.k v 0 b (extra i o)
+def cfgAt {m : ℕ} (pc : Label) (i : Input m) (o : Out) (v b : ℕ) := cfg pc (bank i o v b)
+
+def putHeader : Bool → Out → Out
+  | false,o => {o with bw:=.comma::o.bw,bc:=o.bc+1}
+  | true,o => {o with fw:=.comma::o.fw,fc:=o.fc+1}
+def putWord : Bool → List Symbol → Out → Out
+  | false,w,o => {o with bw:=w}
+  | true,w,o => {o with fw:=w}
+def getWord (f : Bool) (o : Out) := if f then o.fw else o.bw
+def prepend (bs fs : List ℕ) (o : Out) : Out :=
+  ⟨record bs++o.bw,record fs++o.fw,o.bc+bs.length,o.fc+fs.length⟩
+
+def test (n k j v : ℕ) := compare (k*v/n) j
+def contribution (o : Ordering) (v : ℕ) (dest : Out) :=
+  match o with | .lt => dest | .eq => prepend [v] [] dest | .gt => prepend [] [v] dest
+
+def row (n k j up : ℕ) (o : Ordering) := (List.range up).filter (fun v => decide (test n k j v = o))
+def writeTime (v : ℕ) : Ordering → ℕ | .lt => 0 | _ => 2*v+3
+def itemTime (n k j v : ℕ) := 1+TournamentTM2PositionBucket.elapsed n k v+(2*min (k*v/n) j+2)+
+  (k*v/n+1)+writeTime v (test n k j v)
+def scanTime (n k j up : ℕ) := ((List.range up).map (itemTime n k j)).sum+1
+def elapsed (n k j : ℕ) := 2*n+2+scanTime n k j n
+
+private theorem chain {A : Type*} {f : A → A} {x y z : A} {a b : ℕ}
+    (ha : f^[a] x=y) (hb : f^[b] y=z) : f^[a+b] x=z := by
+  rw [Nat.add_comm a b,Function.iterate_add_apply,ha,hb]
+
+local macro "layout_ext" : tactic => `(tactic|
+  (funext u; rcases u with slot | j
+   · cases slot <;> rfl
+   · iterate 5 (refine Fin.cases ?_ (fun j => ?_) j; rfl)
+     rfl))
+
+variable {m : ℕ} (i : Input m)
+
+private theorem copy_width (o : Out) : (next (TM2.step (program m)))^[2*i.n+2]
+    (some (cfgAt .start i o 0 0)) = some (cfgAt .guardVertex i o i.n 0) := by
+  have fr (a : ℕ) : (initialPorts m).frame (bank i o 0 0) (unary i.n) (unary a) [] = bank i o a 0 := by
+    layout_ext
+  have h := TournamentTM2Arithmetic.copy_exact (program m) (initialPorts m) .start .copyBack .guardVertex rfl rfl
+    (bank i o 0 0) i.n
+  have zero : (initialPorts m).frame (bank i o 0 0) (unary i.n) [] [] = bank i o 0 0 := fr 0
+  rw [zero,fr] at h
+  exact h
+
+private theorem guard_one (o : Out) (v : ℕ) : (next (TM2.step (program m)))^[1]
+    (some (cfgAt .guardVertex i o (v+1) 0)) = some (cfgAt (.bucket .mult) i o v 0) := by
+  have fr : Function.update (bank i o (v+1) 0) (p .vertex) (unary v) = bank i o v 0 := by layout_ext
+  simpa only [cfgAt,next,cfg,TM2.step,program,TM2.stepAux,jump,Function.iterate_one,Option.bind_some,
+    bank,TournamentTM2PositionBucket.bank,unary,List.replicate_succ,List.head?_cons,List.tail_cons,Option.isSome_some,id_eq,cond_true]
+    using congrArg (fun b => some (cfg (Label.bucket .mult) b)) fr
+
+private theorem calculate (o : Out) (v : ℕ) : (next (TM2.step (program m)))^[TournamentTM2PositionBucket.elapsed i.n i.k v]
+    (some (cfgAt (.bucket .mult) i o v 0)) = some (cfgAt .compare i o v (i.k*v/i.n)) := by
+  have ok (pc : TournamentTM2PositionBucket.Label) (hn : pc ≠ .done) :
+      program m (bucketPC pc) = TournamentTM2Relabel.statement (Equiv.refl _) bucketPC (TournamentTM2PositionBucket.program (m+5) pc) := by
+    cases pc <;> first | rfl | contradiction
+  let source : StateTransition.EvalsToInTime (TM2.step (TournamentTM2PositionBucket.program (m+5)))
+      (cfg TournamentTM2PositionBucket.Label.mult (bank i o v 0)) (some (cfg .done (bank i o v (i.k*v/i.n))))
+      (TournamentTM2PositionBucket.elapsed i.n i.k v) :=
+    ⟨⟨_,TournamentTM2PositionBucket.bucket_exact (extra i o) i.n i.k v⟩,le_rfl⟩
+  let run := TournamentTM2Relabel.terminal_run (Equiv.refl _) bucketPC (TournamentTM2PositionBucket.program (m+5))
+    (program m) .done rfl ok _ _ rfl source
+  have ht : run.steps = TournamentTM2PositionBucket.elapsed i.n i.k v := rfl
+  have h := run.evals_in_steps
+  rw [ht] at h
+  exact h
+
+private theorem compare_bucket (o : Out) (v b : ℕ) : (next (TM2.step (program m)))^[2*min b i.j+2]
+    (some (cfgAt .compare i o v b)) = some (cfgAt (.clear (compare b i.j)) i o v b) :=
+  TournamentTM2UnaryCompare.compare_bank_exact (program m) (comparison m) .compare .restore .clear rfl (fun _ => rfl)
+    (bank i o v b) b i.j rfl rfl rfl
+
+private theorem clear_bucket (o : Out) (v b : ℕ) (c : Ordering) : (next (TM2.step (program m)))^[b+1]
+    (some (cfgAt (.clear c) i o v b)) = some (cfgAt (selected c) i o v 0) := by
+  have fr : Function.update (bank i o v b) (p .quotient) [] = bank i o v 0 := by layout_ext
+  have h := TournamentTM2Cleanup.clear_bank_exact (program m) (p .quotient) (.clear c) (selected c) rfl (bank i o v b)
+  rw [fr,show (bank i o v b (p .quotient)).length = b by simp [bank,TournamentTM2PositionBucket.bank,unary]] at h
+  exact h
+
+private theorem header_exact (o : Out) (v : ℕ) (f : Bool) : (next (TM2.step (program m)))^[1]
+    (some (cfgAt (.header f) i o v 0)) = some (cfgAt (.fieldCopy f) i (putHeader f o) v 0) := by
+  let base := bank i o v 0
+  have ne : size (m:=m) f ≠ output f := by cases f <;> simp [size,output,aux,Fin.ext_iff]
+  have fr : Function.update (Function.update base (output f) (.comma::base (output f))) (size f)
+      (token::base (size f)) = bank i (putHeader f o) v 0 := by
+    cases f <;> layout_ext
+  simpa only [cfgAt,cfg,next,TM2.step,program,TM2.stepAux,jump,Function.iterate_one,Option.bind_some,
+    Function.update_of_ne ne,base] using congrArg (fun b => some (cfg (Label.fieldCopy f) b)) fr
+
+private theorem write_field (o : Out) (v : ℕ) (f : Bool) : (next (TM2.step (program m)))^[2*v+2]
+    (some (cfgAt (.fieldCopy f) i o v 0)) = some (cfgAt .guardVertex i (putWord f (unary v++getWord f o) o) v 0) := by
+  have fr (w : List Symbol) : (writePorts m f).frame (bank i o v 0) (unary v) w [] = bank i (putWord f w o) v 0 := by
+    cases f <;> layout_ext
+  have eq : putWord f (getWord f o) o = o := by cases f <;> rfl
+  have h := TournamentTM2RecordCopy.word_exact (program m) (writePorts m f) (.fieldCopy f) (.fieldBack f) .guardVertex rfl rfl
+    (bank i o v 0) (unary v) (getWord f o)
+  rw [fr,fr,eq,show (unary v).length=v by simp [unary]] at h
+  exact h
+
+private theorem emit_exact (o : Out) (v : ℕ) (c : Ordering) :
+    (next (TM2.step (program m)))^[writeTime v c] (some (cfgAt (selected c) i o v 0)) =
+      some (cfgAt .guardVertex i (contribution c v o) v 0) := by
+  cases c with
+  | lt => rfl
+  | eq =>
+    have h := chain (header_exact i o v false) (write_field i (putHeader false o) v false)
+    simpa [writeTime,selected,contribution,prepend,putHeader,putWord,getWord,field,List.append_assoc,Nat.add_comm 1] using h
+  | gt =>
+    have h := chain (header_exact i o v true) (write_field i (putHeader true o) v true)
+    simpa [writeTime,selected,contribution,prepend,putHeader,putWord,getWord,field,List.append_assoc,Nat.add_comm 1] using h
+
+theorem item_exact (o : Out) (v : ℕ) : (next (TM2.step (program m)))^[itemTime i.n i.k i.j v]
+    (some (cfgAt .guardVertex i o (v+1) 0)) =
+      some (cfgAt .guardVertex i (contribution (test i.n i.k i.j v) v o) v 0) :=
+  chain (chain (chain (chain (guard_one i o v) (calculate i o v)) (compare_bucket i o v _))
+    (clear_bucket i o v _ _)) (emit_exact i o v _)
+
+theorem row_succ (n k j v : ℕ) (o : Ordering) :
+    row n k j (v+1) o = row n k j v o ++ (if test n k j v=o then [v] else []) := by
+  by_cases h : test n k j v=o <;> simp [row,List.range_succ,h]
+
+private theorem prepend_append (a b c d : List ℕ) (o : Out) :
+    prepend (a++c) (b++d) o = prepend a b (prepend c d o) := by
+  simp [prepend,List.append_assoc,Nat.add_comm,Nat.add_left_comm]
+
+theorem scan_exact (v : ℕ) (o : Out) :
+    (next (TM2.step (program m)))^[scanTime i.n i.k i.j v] (some (cfgAt .guardVertex i o v 0)) =
+      some (cfgAt .done i (prepend (row i.n i.k i.j v .eq) (row i.n i.k i.j v .gt) o) 0 0) := by
+  induction v generalizing o with
+  | zero =>
+    have fr : Function.update (bank i o 0 0) (p .vertex) [] = bank i o 0 0 := by layout_ext
+    simp [row,scanTime,prepend,cfgAt,cfg,next,TM2.step,program,TM2.stepAux,jump,bank,TournamentTM2PositionBucket.bank,unary]
+  | succ v ih =>
+    have h := chain (item_exact i o v) (ih (contribution (test i.n i.k i.j v) v o))
+    have span : scanTime i.n i.k i.j (v+1) = itemTime i.n i.k i.j v+scanTime i.n i.k i.j v := by
+      simp [scanTime,List.range_succ,Nat.add_assoc,Nat.add_comm]
+    rw [span,row_succ,row_succ,prepend_append]
+    cases eq : test i.n i.k i.j v <;> simpa [eq,contribution,prepend] using h
+
+theorem layout_exact (o : Out) :
+    (next (TM2.step (program m)))^[elapsed i.n i.k i.j] (some (cfgAt .start i o 0 0)) =
+      some (cfgAt .done i (prepend (row i.n i.k i.j i.n .eq) (row i.n i.k i.j i.n .gt) o) 0 0) :=
+  chain (copy_width i o) (scan_exact i i.n o)
+
+def perVertex (n k j : ℕ) := 12*n*k+6*n+2*j+13
+def bound (n k j : ℕ) := 2*n+3+n*perVertex n k j
+
+theorem itemTime_le (n k j v : ℕ) (hv : v ≤ n) : itemTime n k j v ≤ perVertex n k j := by
+  have mul := Nat.mul_le_mul_right k hv
+  have h := TournamentTM2PositionBucket.elapsed_le n k v
+  have q := Nat.div_le_self (k*v) n
+  have cmp := Nat.min_le_right (k*v/n) j
+  have w : writeTime v (test n k j v) ≤ 2*v+3 := by cases test n k j v <;> simp [writeTime]
+  unfold itemTime perVertex
+  nlinarith
+
+theorem elapsed_le (n k j : ℕ) : elapsed n k j ≤ bound n k j := by
+  have aux (v : ℕ) (hv : v ≤ n) : scanTime n k j v ≤ v*perVertex n k j+1 := by
+    induction v with
+    | zero => simp [scanTime]
+    | succ v ih =>
+      have sum := ih (by omega)
+      have one := itemTime_le n k j v (by omega)
+      simp only [scanTime,List.range_succ,List.map_append,List.map_singleton,List.sum_append,List.sum_singleton,
+        Nat.succ_mul] at sum ⊢
+      omega
+  have h := aux n le_rfl
+  unfold elapsed bound; omega
+
+def layout_in_time (o : Out) : StateTransition.EvalsToInTime (machine m).step (cfgAt .start i o 0 0)
+    (some (cfgAt .done i (prepend (row i.n i.k i.j i.n .eq) (row i.n i.k i.j i.n .gt) o) 0 0)) (bound i.n i.k i.j) :=
+  ⟨⟨_,layout_exact i o⟩,elapsed_le i.n i.k i.j⟩
+
+def caller_layout {K L : Type} [DecidableEq K] (layout : Stack m ≃ K) (M : L → Command K L) (link : Label → L)
+    (ok : ∀ pc, pc ≠ .done → M (link pc) = TournamentTM2Relabel.statement layout link (program m pc))
+    (o : Out) : StateTransition.EvalsToInTime (TM2.step M) (cfg (link .start) (bank i o 0 0 ∘ layout.symm))
+      (some (cfg (link .done) (bank i (prepend (row i.n i.k i.j i.n .eq) (row i.n i.k i.j i.n .gt) o) 0 0 ∘ layout.symm)))
+      (bound i.n i.k i.j) :=
+  TournamentTM2Relabel.terminal_run layout link (program m) M .done rfl ok _ _ rfl (layout_in_time i o)
+
+end TournamentTM2BlockLayout
+
+end
+
+-- Source module: TournamentTM2BalancedLayout
+section
+
+namespace TournamentTM2BalancedLayout
+
+open Computability Turing
+open TournamentTM2BlockLayout (row test Input Out bank prepend bound Stack Label program)
+open TournamentBucketRanking (positionBucket)
+open TournamentBalancedBlocks (block blocks)
+open TournamentTM2UnaryDouble (Symbol Command)
+open TournamentTM2Arithmetic (cfg)
+
+private theorem fin_vals (n : ℕ) : (List.finRange n).map Fin.val = List.range n := by
+  apply List.ext_getElem <;> simp
+
+private theorem drop_later {k : ℕ} (j : Fin k) :
+    (List.finRange k).drop (j.val+1) = (List.finRange k).filter (fun b => decide (j<b)) := by
+  have sub := List.drop_sublist (j.val+1) (List.finRange k)
+  apply List.Perm.eq_of_pairwise' (List.Pairwise.sublist sub (List.pairwise_le_finRange k))
+    ((List.pairwise_le_finRange k).filter _)
+  apply (List.perm_ext_iff_of_nodup (sub.nodup (List.nodup_finRange k)) ((List.nodup_finRange k).filter _)).mpr
+  intro b
+  simp only [List.mem_filter,List.mem_finRange,true_and,decide_eq_true_eq]
+  constructor
+  · intro h
+    obtain ⟨u,hu,he⟩ := List.getElem_of_mem h
+    rw [List.getElem_drop] at he
+    have hv := congrArg Fin.val he
+    simp only [List.getElem_finRange,Fin.val_cast] at hv
+    change j.val < b.val
+    omega
+  · intro h
+    change j.val < b.val at h
+    let u := b.val-(j.val+1)
+    have hu : u < ((List.finRange k).drop (j.val+1)).length := by
+      simp [u]; omega
+    apply List.mem_of_getElem (i:=u) (h:=hu)
+    apply Fin.ext
+    simp [List.getElem_drop,u]; omega
+
+private theorem filter_blocks {n k : ℕ} (hk : 0 < k) (j : Fin k) (indices : List (Fin k)) :
+    ((indices.map (block n hk)).flatten.filter (fun v => decide (j < positionBucket hk v))) =
+    ((indices.filter (fun r => decide (j<r))).map (block n hk)).flatten := by
+  induction indices with
+  | nil => rfl
+  | cons b bs ih =>
+    by_cases h : j<b
+    · have all : (block n hk b).filter (fun v => decide (j < positionBucket hk v)) = block n hk b := by
+        apply List.filter_eq_self.mpr
+        intro v hv; simp [(TournamentBalancedBlocks.mem_block hk b v).mp hv,h]
+      simp [h,all,ih]
+    · have none : (block n hk b).filter (fun v => decide (j < positionBucket hk v)) = [] := by
+        apply List.filter_eq_nil_iff.mpr
+        intro v hv; simp [(TournamentBalancedBlocks.mem_block hk b v).mp hv,h]
+      simp [h,none,ih]
+
+def future {k : ℕ} (n : ℕ) (hk : 0 < k) (j : Fin k) := ((blocks n hk).drop (j.val+1)).flatten
+
+theorem future_eq_filter {k : ℕ} (n : ℕ) (hk : 0 < k) (j : Fin k) :
+    future n hk j = (List.finRange n).filter (fun v => decide (j < positionBucket hk v)) := by
+  rw [← TournamentBalancedBlocks.flatten_eq_finRange n hk]
+  unfold future blocks
+  rw [← List.map_drop,drop_later,filter_blocks]
+
+theorem block_row {k : ℕ} (n : ℕ) (hk : 0 < k) (j : Fin k) :
+    row n k j n .eq = (block n hk j).map Fin.val := by
+  rw [row,← fin_vals,List.filter_map]
+  congr 1
+  apply List.filter_congr
+  intro v _
+  change decide (compare (k*v.val/n) j.val = .eq) = decide (positionBucket hk v=j)
+  simp only [compare_eq_iff_eq,Fin.ext_iff]
+  rfl
+
+theorem future_row {k : ℕ} (n : ℕ) (hk : 0 < k) (j : Fin k) :
+    row n k j n .gt = (future n hk j).map Fin.val := by
+  rw [row,← fin_vals,List.filter_map,future_eq_filter]
+  congr 1
+  apply List.filter_congr
+  intro v _
+  change decide (compare (k*v.val/n) j.val = .gt) = decide (j < positionBucket hk v)
+  simp only [compare_gt_iff_gt,Fin.lt_def]
+  rfl
+
+def caller_balanced {m k : ℕ} {K L : Type} [DecidableEq K] (layout : Stack m ≃ K) (M : L → Command K L) (link : Label → L)
+    (ok : ∀ pc, pc ≠ .done → M (link pc) = TournamentTM2Relabel.statement layout link (program m pc))
+    (n : ℕ) (hk : 0 < k) (j : Fin k) (ext : Fin m → List Symbol) (o : Out) :
+    let i : Input m := ⟨n,k,j.val,ext⟩
+    StateTransition.EvalsToInTime (TM2.step M) (cfg (link .start) ((bank i o 0 0) ∘ layout.symm))
+      (some (cfg (link .done) ((bank i (prepend ((block n hk j).map Fin.val) ((future n hk j).map Fin.val) o) 0 0) ∘ layout.symm)))
+      (bound n k j.val) := by
+  simpa only [block_row n hk j,future_row n hk j] using
+    TournamentTM2BlockLayout.caller_layout (⟨n,k,j.val,ext⟩ : Input m) layout M link ok o
+
+end TournamentTM2BalancedLayout
+
+end
+
+-- Source module: TournamentTM2DrawBudget
+section
+
+namespace TournamentTM2DrawBudget
+
+open Computability Turing
+open TournamentTM2UnaryDouble (Symbol Command token unary jump)
+open TournamentTM2Arithmetic (AddPorts MulPorts cfg)
+open TournamentTimedTransfer (next stackFrame)
+
+inductive Slot where
+  | counter | remaining | scale | future | draw | duplicate | tmp | saved
+  deriving DecidableEq
+
+instance : Fintype Slot where
+  elems := {.counter,.remaining,.scale,.future,.draw,.duplicate,.tmp,.saved}
+  complete s := by cases s <;> simp
+
+abbrev Stack (m : ℕ) := Slot ⊕ Fin m
+abbrev p {m : ℕ} (s : Slot) : Stack m := .inl s
+
+def dupPorts (m : ℕ) : AddPorts (Stack m) := ⟨p .scale,p .duplicate,p .tmp,by simp,by simp,by simp⟩
+def mulPorts (m : ℕ) : MulPorts (Stack m) where
+  src := p .scale
+  dst := p .draw
+  tmp := p .tmp
+  times := p .duplicate
+  saved := p .saved
+  sd := by simp
+  ts := by simp
+  td := by simp
+  separate := by simp
+  timesOutside := by simp
+  savedOutside := by simp
+
+inductive Label where
+  | count | countBack | check | dup | dupBack | multiply | add | addBack | mulBack | clear | subtract | restore | done
+  deriving DecidableEq
+
+instance : Fintype Label where
+  elems := {.count,.countBack,.check,.dup,.dupBack,.multiply,.add,.addBack,.mulBack,.clear,.subtract,.restore,.done}
+  complete s := by cases s <;> simp
+
+def program (m : ℕ) : Label → Command (Stack m) Label
+  | .count => TournamentTM2RecordCopy.popCase (p .counter) (jump .countBack) fun s =>
+      .push (p .tmp) (fun _ => s) (if s=.comma then .push (p .remaining) (fun _ => token) (jump .count) else jump .count)
+  | .countBack => TournamentTM2MemoCell.moveStatement (p .tmp) (p .counter) .countBack .done
+  | .check => .peek (p .future) (fun _ s => s.isSome) (.branch id (jump .dup) (jump .done))
+  | .dup => TournamentTM2Arithmetic.addStatement (dupPorts m) .dup .dupBack
+  | .dupBack => TournamentTM2BoolScan.moveStatement (p .tmp) (p .scale) .dupBack .multiply
+  | .multiply => TournamentTM2Arithmetic.multiplyStatement (mulPorts m) .add .mulBack
+  | .add => TournamentTM2Arithmetic.addStatement (mulPorts m).toAddPorts .add .addBack
+  | .addBack => TournamentTM2BoolScan.moveStatement (p .tmp) (p .scale) .addBack .multiply
+  | .mulBack => TournamentTM2BoolScan.moveStatement (p .saved) (p .duplicate) .mulBack .clear
+  | .clear => TournamentTM2Cleanup.clearStatement (p .duplicate) .clear .subtract
+  | .subtract => .pop (p .draw) (fun _ s => s.isSome) (.branch id
+      (.pop (p .remaining) (fun _ _ => false) (.push (p .tmp) (fun _ => token) (jump .subtract)))
+      (jump .restore))
+  | .restore => TournamentTM2BoolScan.moveStatement (p .tmp) (p .draw) .restore .done
+  | .done => .halt
+
+def machine (m : ℕ) : FinTM2 where
+  K := Stack m
+  k₀ := p .counter
+  k₁ := p .remaining
+  Γ _ := Symbol
+  Λ := Label
+  main := .count
+  σ := Bool
+  initialState := false
+  m := program m
+
+def bank {m : ℕ} (ext : Fin m → List Symbol) (w : List Symbol) (r t f d x : ℕ) (tmp : List Symbol) : Stack m → List Symbol
+  | .inl .counter => w
+  | .inl .remaining => unary r
+  | .inl .scale => unary t
+  | .inl .future => unary f
+  | .inl .draw => unary d
+  | .inl .duplicate => unary x
+  | .inl .tmp => tmp
+  | .inl .saved => []
+  | .inr j => ext j
+
+def st {m : ℕ} (l : Label) (ext : Fin m → List Symbol) (w : List Symbol) (r t f d x : ℕ) (tmp : List Symbol) :=
+  some (cfg l (bank ext w r t f d x tmp))
+
+def draws (t f : ℕ) := if f=0 then 0 else t^2
+def time (t f : ℕ) := if f=0 then 1 else 4*t^2+7*t+8
+
+private theorem chain {A : Type*} {f : A → A} {x y z : A} {a b : ℕ}
+    (ha : f^[a] x=y) (hb : f^[b] y=z) : f^[a+b] x=z := by
+  rw [Nat.add_comm a b,Function.iterate_add_apply,ha,hb]
+
+local macro "budget_ext" : tactic => `(tactic| (funext j; rcases j with slot | j <;> first | (cases slot <;> rfl) | rfl))
+
+variable {m : ℕ} (ext : Fin m → List Symbol)
+
+private theorem counting (w u : List Symbol) (r t f d : ℕ) :
+    (next (TM2.step (program m)))^[w.length+1] (st .count ext w r t f d 0 u) =
+      st .countBack ext [] (r+w.count .comma) t f d 0 (w.reverse++u) := by
+  have step (z : Symbol) (ws buf : List Symbol) (a : ℕ) : next (TM2.step (program m)) (st .count ext (z::ws) a t f d 0 buf) =
+      st .count ext ws (a+if z=.comma then 1 else 0) t f d 0 (z::buf) := by
+    have fr (b : Bool) : (if b then Function.update
+        (Function.update (Function.update (bank ext (z::ws) a t f d 0 buf) (p .counter) ws) (p .tmp) (z::buf))
+        (p .remaining) (token::unary a) else Function.update
+        (Function.update (bank ext (z::ws) a t f d 0 buf) (p .counter) ws) (p .tmp) (z::buf)) =
+        bank ext ws (a+if b then 1 else 0) t f d 0 (z::buf) := by
+      cases b <;> funext j <;> rcases j with slot | j
+      · cases slot <;> rfl
+      · rfl
+      · cases slot <;> simp [bank,Function.update,unary,List.replicate_succ]
+      · rfl
+    cases z with
+    | bit b => cases b <;> simpa [st,next,cfg,TM2.step,program,TournamentTM2RecordCopy.popCase,TM2.stepAux,jump,
+        bank,Function.update,funext_iff] using fr false
+    | comma => simpa [st,next,cfg,TM2.step,program,TournamentTM2RecordCopy.popCase,TM2.stepAux,jump,
+        bank,Function.update,funext_iff] using fr true
+    | _ => simpa [st,next,cfg,TM2.step,program,TournamentTM2RecordCopy.popCase,TM2.stepAux,jump,
+        bank,Function.update,funext_iff] using fr false
+  induction w generalizing r u with
+  | nil => simp [st,next,cfg,TM2.step,program,TournamentTM2RecordCopy.popCase,TM2.stepAux,jump,bank]
+  | cons z zs ih =>
+    rw [List.length_cons,Function.iterate_succ_apply,step,ih]
+    by_cases h : z=.comma <;> simp [h,List.reverse_cons,List.append_assoc,Nat.add_assoc,Nat.add_comm 1]
+
+theorem count_exact (w : List Symbol) (r t f d : ℕ) :
+    (next (TM2.step (program m)))^[2*w.length+2] (st .count ext w r t f d 0 []) =
+      st .done ext w (r+w.count .comma) t f d 0 [] := by
+  let a := r+w.count .comma
+  have fr (buf stream : List Symbol) : stackFrame (bank ext [] a t f d 0 []) (p .tmp) (p .counter) buf stream =
+      bank ext stream a t f d 0 buf := by budget_ext
+  have back := TournamentTM2MemoCell.move_exact (program m) (src:=p .tmp) (dst:=p .counter) (by simp)
+    .countBack .done rfl (bank ext [] a t f d 0 []) w.reverse []
+  rw [List.length_reverse,List.reverse_reverse,List.append_nil,fr,fr] at back
+  have start := counting ext w [] r t f d
+  rw [List.append_nil] at start
+  simpa only [st,a,show 2*w.length+2=(w.length+1)+(w.length+1) by omega] using chain start back
+
+private theorem subtract_exact (w : List Symbol) (r t f d : ℕ) :
+    (next (TM2.step (program m)))^[2*d+2] (st .subtract ext w (r+d) t f d 0 []) =
+      st .done ext w r t f d 0 [] := by
+  have take (a s : ℕ) : next (TM2.step (program m)) (st .subtract ext w (r+(a+1)) t f (a+1) 0 (unary s)) =
+      st .subtract ext w (r+a) t f a 0 (unary (s+1)) := by
+    have fr : Function.update (Function.update (Function.update (bank ext w (r+(a+1)) t f (a+1) 0 (unary s))
+        (p .draw) (unary a)) (p .remaining) (unary (r+a))) (p .tmp) (token::unary s) =
+        bank ext w (r+a) t f a 0 (unary (s+1)) := by
+      funext j; rcases j with slot | j
+      · cases slot <;> simp [bank,Function.update,unary,List.replicate_succ]
+      · rfl
+    simpa [st,cfg,next,TM2.step,program,TM2.stepAux,jump,bank,unary,List.replicate_succ,
+      show r+(a+1)=(r+a)+1 by omega] using congrArg (fun b => some (cfg Label.subtract b)) fr
+  have run (a s : ℕ) : (next (TM2.step (program m)))^[a+1] (st .subtract ext w (r+a) t f a 0 (unary s)) =
+      st .restore ext w r t f 0 0 (unary (a+s)) := by
+    induction a generalizing s with
+    | zero => simp [st,cfg,next,TM2.step,program,TM2.stepAux,jump,bank,unary]
+    | succ a ih => rw [Function.iterate_succ_apply,take,ih,show a+(s+1)=(a+1)+s by omega]
+  have fr (s a : ℕ) : stackFrame (bank ext w r t f 0 0 []) (p .tmp) (p .draw) (unary s) (unary a) =
+      bank ext w r t f a 0 (unary s) := by budget_ext
+  have back := TournamentTM2BoolScan.move_exact (program m) (bank ext w r t f 0 0 [])
+    (source:=p .tmp) (dest:=p .draw) (move:=.restore) (doneLabel:=.done) (by simp) rfl d 0
+  change (next (TM2.step (program m)))^[d+1] (some (cfg .restore (stackFrame _ (p .tmp) (p .draw) (unary d) (unary 0)))) =
+    some (cfg .done (stackFrame _ (p .tmp) (p .draw) (unary 0) (unary (0+d)))) at back
+  rw [Nat.zero_add,fr,fr] at back
+  have start := run d 0
+  rw [Nat.add_zero] at start
+  simpa only [st,show 2*d+2=(d+1)+(d+1) by omega,unary,List.replicate_zero] using chain start back
+
+theorem step_exact (w : List Symbol) (r t f : ℕ) :
+    (next (TM2.step (program m)))^[time t f] (st .check ext w (r+draws t f) t f 0 0 []) =
+      st .done ext w r t f (draws t f) 0 [] := by
+  cases f with
+  | zero => simp [time,draws,st,cfg,next,TM2.step,program,TM2.stepAux,jump,bank,unary]
+  | succ f =>
+    let a := r+t^2
+    let base := bank ext w a t (f+1) 0 0 []
+    have entry : (next (TM2.step (program m)))^[1] (st .check ext w a t (f+1) 0 0 []) = st .dup ext w a t (f+1) 0 0 [] := by
+      simp [st,cfg,next,TM2.step,program,TM2.stepAux,jump,bank,unary,List.replicate_succ]
+    have cf (x : ℕ) : (dupPorts m).frame base (unary t) (unary x) [] = bank ext w a t (f+1) 0 x [] := by budget_ext
+    have cp := TournamentTM2Arithmetic.copy_exact (program m) (dupPorts m) .dup .dupBack .multiply rfl rfl base t
+    have zf : (dupPorts m).frame base (unary t) [] [] = base := cf 0
+    rw [zf,cf] at cp
+    have mf (x : ℕ) : (mulPorts m).frame base (unary t) (unary x) [] (unary t) [] = bank ext w a t (f+1) x t [] := by budget_ext
+    have mult := TournamentTM2Arithmetic.multiply_exact (program m) (mulPorts m) .multiply .add .addBack .mulBack .clear
+      rfl rfl rfl rfl base t t 0
+    rw [Nat.zero_add,← pow_two,mf,mf] at mult
+    let atClear := bank ext w a t (f+1) (t^2) t []
+    have clear := TournamentTM2Cleanup.clear_bank_exact (program m) (p .duplicate) .clear .subtract rfl atClear
+    have fr : Function.update atClear (p .duplicate) [] = bank ext w a t (f+1) (t^2) 0 [] := by budget_ext
+    rw [fr,show (atClear (p .duplicate)).length=t by simp [atClear,bank,unary]] at clear
+    have h := chain (chain (chain (chain entry cp) mult) clear) (subtract_exact ext w r t (f+1) (t^2))
+    have te : 1+(2*t+2)+(t*(2*t+4)+2)+(t+1)+(2*t^2+2)=time t (f+1) := by simp [time]; ring
+    rw [te] at h
+    simpa only [draws,Nat.succ_ne_zero,if_false,a] using h
+
+theorem draws_length {V : Type*} (t : ℕ) (vs : List V) :
+    draws t vs.length = TournamentTM2RadixEnumeration.draws t vs := by cases vs <;> simp [draws,TournamentTM2RadixEnumeration.draws]
+
+theorem time_le (t f : ℕ) : time t f ≤ 4*t^2+7*t+8 := by by_cases h : f=0 <;> simp [time,h]
+
+def caller_count {K L : Type} [DecidableEq K] (layout : Stack m ≃ K) (M : L → Command K L) (link : Label → L)
+    (ok : ∀ pc, pc ≠ .done → M (link pc) = TournamentTM2Relabel.statement layout link (program m pc))
+    {V : Type*} (k t : ℕ) (blocks : List (List V)) (s : TournamentTM2RadixEnumeration.Schedule k t blocks)
+    (f d : ℕ) :
+    let w := TournamentTM2RadixCounter.word (TournamentTM2RadixEnumeration.pack k t blocks s)
+    StateTransition.EvalsToInTime (TM2.step M)
+      (cfg (link .count) (bank ext w 0 t f d 0 [] ∘ layout.symm))
+      (some (cfg (link .done) (bank ext w (TournamentTM2SampleWindow.slots t blocks) t f d 0 [] ∘ layout.symm)))
+      (2*w.length+2) := by
+  let w := TournamentTM2RadixCounter.word (TournamentTM2RadixEnumeration.pack k t blocks s)
+  have cnt : w.count .comma = TournamentTM2SampleWindow.slots t blocks := by
+    rw [TournamentTM2DigitWindow.word_commas,TournamentTM2SampleWindow.pack_length]
+  have h := count_exact ext w 0 t f d
+  rw [Nat.zero_add,cnt] at h
+  exact TournamentTM2Relabel.terminal_run layout link (program m) M .done rfl ok _ _ rfl ⟨⟨_,h⟩,le_rfl⟩
+
+def caller_draw {K L : Type} [DecidableEq K] (layout : Stack m ≃ K) (M : L → Command K L) (link : Label → L)
+    (ok : ∀ pc, pc ≠ .done → M (link pc) = TournamentTM2Relabel.statement layout link (program m pc))
+    {V : Type*} (t : ℕ) (b : List V) (later : List (List V)) (w : List Symbol) :
+    let f := later.flatten.length
+    let d := TournamentTM2RadixEnumeration.draws t later.flatten
+    StateTransition.EvalsToInTime (TM2.step M)
+      (cfg (link .check) (bank ext w (TournamentTM2SampleWindow.slots t (b::later)) t f 0 0 [] ∘ layout.symm))
+      (some (cfg (link .done) (bank ext w (TournamentTM2SampleWindow.slots t later) t f d 0 [] ∘ layout.symm)))
+      (time t f) := by
+  have h := step_exact ext w (TournamentTM2SampleWindow.slots t later) t later.flatten.length
+  rw [draws_length] at h
+  exact TournamentTM2Relabel.terminal_run layout link (program m) M .done rfl ok _ _ rfl ⟨⟨_,h⟩,le_rfl⟩
+
+end TournamentTM2DrawBudget
+
+end
+
+-- Source module: TournamentTM2IntervalPoint
+section
+
+namespace TournamentTM2IntervalMatrix
+
+open Turing Computability
+open TournamentTM2UnaryDouble (Command Symbol unary)
+open TournamentTM2Arithmetic (cfg AddPorts addStatement)
+open TournamentTM2BoolScan (moveStatement)
+open TournamentTM2LocalCandidate (followed bounded)
+open TournamentInputLength (matrixWord)
+open TournamentTM2MatrixAddress (Slot)
+
+abbrev Stack := TournamentTM2MatrixAddress.Stack 4
+abbrev AddressLabel := TournamentTM2MatrixAddress.Label
+
+inductive Stage where
+  | rowStart | rowIndex | colStart | colIndex
+  deriving DecidableEq
+
+instance : Fintype Stage where
+  elems := {.rowStart,.rowIndex,.colStart,.colIndex}
+  complete s := by cases s <;> simp
+
+def source : Stage → Stack
+  | .rowStart | .colStart => .inr 0
+  | .rowIndex => .inr 2
+  | .colIndex => .inr 3
+
+def dest : Stage → Stack
+  | .rowStart | .rowIndex => .inl .row
+  | .colStart | .colIndex => .inl .column
+
+def ports (s : Stage) : AddPorts Stack :=
+  ⟨source s,dest s,.inl .scratch,by cases s <;> decide,by cases s <;> decide,by cases s <;> decide⟩
+
+inductive Point where
+  | add (s : Stage) | back (s : Stage) | address (l : AddressLabel) | clearRow | clearCol
+  deriving DecidableEq
+
+instance : Fintype Point where
+  elems := Finset.univ.image Point.add ∪ Finset.univ.image Point.back ∪
+    Finset.univ.image Point.address ∪ {.clearRow,.clearCol}
+  complete p := by cases p <;> simp [Finset.mem_image]
+
+def after : Stage → Point
+  | .rowStart => .add .rowIndex
+  | .rowIndex => .add .colStart
+  | .colStart => .add .colIndex
+  | .colIndex => .address .copy
+
+def addressLink (link : Point → Λ) : AddressLabel → Λ
+  | .done => link .clearRow
+  | l => link (.address l)
+
+def pointCode (link : Point → Λ) (done : Λ) : Point → Command Stack Λ
+  | .add s => addStatement (ports s) (link (.add s)) (link (.back s))
+  | .back s => moveStatement (.inl .scratch) (source s) (link (.back s)) (link (after s))
+  | .address l => TournamentTM2Relabel.statement (Equiv.refl Stack) (addressLink link) (TournamentTM2MatrixAddress.program 4 l)
+  | .clearRow => TournamentTM2Cleanup.clearStatement (.inl .row) (link .clearRow) (link .clearCol)
+  | .clearCol => TournamentTM2Cleanup.clearStatement (.inl .column) (link .clearCol) done
+
+def bank (n a m : ℕ) (mat : List Symbol) (u v row col : ℕ) (out : List Symbol) : Stack → List Symbol :=
+  TournamentTM2MatrixAddress.bank n row col 0 mat out ![unary a,unary m,unary u,unary v]
+
+private def coord (s : Stage) (a u v : ℕ) :=
+  match s with
+  | .rowStart | .colStart => a
+  | .rowIndex => u
+  | .colIndex => v
+
+private def order {X : Type} (s : Stage) (f : ℕ → ℕ → X) (q other : ℕ) : X :=
+  match s with
+  | .rowStart | .rowIndex => f q other
+  | .colStart | .colIndex => f other q
+
+private def abank (s : Stage) (n a m : ℕ) (mat : List Symbol) (u v q other : ℕ) (out : List Symbol) :=
+  order s (fun i j => bank n a m mat u v i j out) q other
+
+private theorem addFrame (s : Stage) (n a m : ℕ) (mat : List Symbol) (u v q other : ℕ) (out : List Symbol) :
+    (ports s).frame (abank s n a m mat u v 0 other out) (unary (coord s a u v)) (unary q) [] =
+      abank s n a m mat u v q other out := by
+  funext j
+  cases s <;> cases j with
+  | inl k => cases k <;> rfl
+  | inr k => fin_cases k <;> rfl
+
+def offset {n a m : ℕ} (ha : a+m≤n) (u : Fin m) : Fin n := ⟨a+u.val,by omega⟩
+
+theorem slice_apply {n a m : ℕ} (adj : Fin n → Fin n → Bool) (ha : a+m≤n) (u v : Fin m) :
+    TournamentIntervalDP.slice adj a m ha u v = adj (offset ha u) (offset ha v) := rfl
+
+def pointBound (n : ℕ) := 5*n^2+10*n+10
+
+private theorem point_arith (n a u v : ℕ) (hu : a+u<n) (hv : a+v<n) :
+    (((2*a+2)+(2*u+2))+((2*a+2)+(2*v+2))+(5*n^2+4*n))+((a+u+1)+(a+v+1)) ≤ pointBound n := by
+  unfold pointBound
+  omega
+
+section Cell
+
+variable {Λ : Type} (M : Λ → Command Stack Λ) (link : Point → Λ) (done : Λ)
+  (ok : ∀ l,M (link l)=pointCode link done l)
+
+include ok in
+private def addRun (s : Stage) (n a m : ℕ) (mat : List Symbol) (u v q other : ℕ) (out : List Symbol) :
+    let b := fun dst => abank s n a m mat u v dst other out
+    StateTransition.EvalsToInTime (TM2.step M) (cfg (link (.add s)) (b q))
+      (some (cfg (link (after s)) (b (q+coord s a u v)))) (2*coord s a u v+2) := by
+  have h := TournamentTM2Arithmetic.add_in_time M (ports s) (link (.add s)) (link (.back s)) (link (after s))
+    (ok (.add s)) (ok (.back s)) (abank s n a m mat u v 0 other out) (coord s a u v) q
+  simpa only [addFrame] using h
+
+include ok in
+private def rowOffsets (n a m : ℕ) (mat : List Symbol) (u v : ℕ) (out : List Symbol) :
+    let b := fun r c => bank n a m mat u v r c out
+    StateTransition.EvalsToInTime (TM2.step M) (cfg (link (.add .rowStart)) (b 0 0))
+      (some (cfg (link (.add .colStart)) (b (a+u) 0))) ((2*a+2)+(2*u+2)) := by
+  have h := addRun M link done ok .rowStart n a m mat u v 0 0 out
+  have t := addRun M link done ok .rowIndex n a m mat u v a 0 out
+  simp only [abank,order,coord,after,Nat.zero_add] at h t
+  exact followed h t
+
+include ok in
+private def colOffsets (n a m : ℕ) (mat : List Symbol) (u v r : ℕ) (out : List Symbol) :
+    let b := fun c => bank n a m mat u v r c out
+    StateTransition.EvalsToInTime (TM2.step M) (cfg (link (.add .colStart)) (b 0))
+      (some (cfg (link (.address .copy)) (b (a+v)))) ((2*a+2)+(2*v+2)) := by
+  have h := addRun M link done ok .colStart n a m mat u v 0 r out
+  have t := addRun M link done ok .colIndex n a m mat u v a r out
+  simp only [abank,order,coord,after,Nat.zero_add] at h t
+  exact followed h t
+
+include ok in
+private def addressRun {n : ℕ} (adj : Fin n → Fin n → Bool) (a m u v : ℕ) (r c : Fin n) (out : List Symbol) :
+    let b := fun acc => bank n a m (matrixWord adj) u v r c acc
+    StateTransition.EvalsToInTime (TM2.step M) (cfg (link (.address .copy)) (b out))
+      (some (cfg (link .clearRow) (b (.bit (adj r c)::out)))) (5*n^2+4*n) := by
+  have good (l : AddressLabel) (hl : l≠.done) : M (addressLink link l) =
+      TournamentTM2Relabel.statement (Equiv.refl Stack) (addressLink link) (TournamentTM2MatrixAddress.program 4 l) := by
+    cases l <;> first | exact ok _ | contradiction
+  exact TournamentTM2Relabel.terminal_run (Equiv.refl Stack) (addressLink link)
+    (TournamentTM2MatrixAddress.program 4) M .done rfl good _ _ rfl
+    (TournamentTM2MatrixAddress.clean_in_time adj r c out ![unary a,unary m,unary u,unary v])
+
+private theorem clearRowBank (n a m : ℕ) (mat : List Symbol) (u v r c : ℕ) (out : List Symbol) :
+    Function.update (bank n a m mat u v r c out) (.inl .row) [] = bank n a m mat u v 0 c out := by
+  funext j; cases j with
+  | inl k => cases k <;> rfl
+  | inr k => rfl
+
+private theorem clearColBank (n a m : ℕ) (mat : List Symbol) (u v r c : ℕ) (out : List Symbol) :
+    Function.update (bank n a m mat u v r c out) (.inl .column) [] = bank n a m mat u v r 0 out := by
+  funext j; cases j with
+  | inl k => cases k <;> rfl
+  | inr k => rfl
+
+include ok in
+private def clearRun (n a m : ℕ) (mat : List Symbol) (u v r c : ℕ) (out : List Symbol) :
+    let b := fun i j => bank n a m mat u v i j out
+    StateTransition.EvalsToInTime (TM2.step M) (cfg (link .clearRow) (b r c))
+      (some (cfg done (b 0 0))) ((r+1)+(c+1)) := by
+  let b := fun i j => bank n a m mat u v i j out
+  have hr := TournamentTM2Cleanup.clear_bank_exact M (.inl .row) (link .clearRow) (link .clearCol) (ok .clearRow) (b r c)
+  change (TournamentTimedTransfer.next (TM2.step M))^[(unary r).length+1] (some (cfg (link .clearRow) (b r c))) =
+    some (cfg (link .clearCol) (Function.update (b r c) (.inl .row) [])) at hr
+  rw [show Function.update (b r c) (.inl .row) [] = b 0 c from clearRowBank n a m mat u v r c out,
+      show (unary r).length=r by simp [unary]] at hr
+  let first : StateTransition.EvalsToInTime (TM2.step M) (cfg (link .clearRow) (b r c))
+      (some (cfg (link .clearCol) (b 0 c))) (r+1) := ⟨⟨_,hr⟩,le_rfl⟩
+  have hc := TournamentTM2Cleanup.clear_bank_exact M (.inl .column) (link .clearCol) done (ok .clearCol) (b 0 c)
+  change (TournamentTimedTransfer.next (TM2.step M))^[(unary c).length+1] (some (cfg (link .clearCol) (b 0 c))) =
+    some (cfg done (Function.update (b 0 c) (.inl .column) [])) at hc
+  rw [show Function.update (b 0 c) (.inl .column) [] = b 0 0 from clearColBank n a m mat u v 0 c out,
+      show (unary c).length=c by simp [unary]] at hc
+  let last : StateTransition.EvalsToInTime (TM2.step M) (cfg (link .clearCol) (b 0 c))
+      (some (cfg done (b 0 0))) (c+1) := ⟨⟨_,hc⟩,le_rfl⟩
+  exact followed first last
+
+include ok in
+def point_in_time {n : ℕ} (adj : Fin n → Fin n → Bool) (a m : ℕ) (ha : a+m≤n) (u v : Fin m) (out : List Symbol) :
+    let b := fun acc => bank n a m (matrixWord adj) u v 0 0 acc
+    StateTransition.EvalsToInTime (TM2.step M) (cfg (link (.add .rowStart)) (b out))
+      (some (cfg done (b (.bit (TournamentIntervalDP.slice adj a m ha u v)::out)))) (pointBound n) := by
+  let mat := matrixWord adj
+  let r := offset ha u
+  let c := offset ha v
+  let w := .bit (adj r c)::out
+  have row := rowOffsets M link done ok n a m mat u v out
+  have col := colOffsets M link done ok n a m mat u v (a+u.val) out
+  have bit := addressRun M link done ok adj a m u v r c out
+  have clean := clearRun M link done ok n a m mat u v r c w
+  exact bounded (followed (followed (followed row col) bit) clean) (point_arith n a u v r.isLt c.isLt)
+
+end Cell
+
+
+end TournamentTM2IntervalMatrix
+
+end
+
+-- Source module: TournamentTM2IntervalMatrix
+section
+
+namespace TournamentTM2IntervalMatrix
+
+set_option maxHeartbeats 260000
+
+open Turing Computability
+open TournamentTM2UnaryDouble (Command Symbol unary)
+open TournamentTM2Arithmetic (cfg AddPorts addStatement)
+open TournamentTM2BoolScan (moveStatement)
+open TournamentTM2LocalCandidate (followed bounded)
+open TournamentTM2CountedLoop (dispatch)
+open TournamentInputLength (matrixWord)
+
+inductive Label where
+  | copy (column : Bool) | back (column : Bool) | loop (column : Bool) | point (l : Point) | done
+  deriving DecidableEq
+
+instance : Fintype Label where
+  elems := Finset.univ.image Label.copy ∪ Finset.univ.image Label.back ∪
+    Finset.univ.image Label.loop ∪ Finset.univ.image Label.point ∪ {.done}
+  complete l := by cases l <;> simp [Finset.mem_image]
+
+def counter (column : Bool) : Stack := if column then .inr 3 else .inr 2
+def loopPorts (column : Bool) : AddPorts Stack :=
+  ⟨.inr 1,counter column,.inl .scratch,by cases column <;> decide,by decide,by cases column <;> decide⟩
+def positive (column : Bool) : Label := if column then .point (.add .rowStart) else .copy true
+def zero (column : Bool) : Label := if column then .loop false else .done
+
+def code (link : Label → Λ) : Label → Command Stack Λ
+  | .copy s => addStatement (loopPorts s) (link (.copy s)) (link (.back s))
+  | .back s => moveStatement (.inl .scratch) (.inr 1) (link (.back s)) (link (.loop s))
+  | .loop s => dispatch (counter s) (link (positive s)) (link (zero s))
+  | .point l => pointCode (fun q => link (.point q)) (link (.loop true)) l
+  | .done => .halt
+
+def Implements (M : Λ → Command Stack Λ) (link : Label → Λ) :=
+  ∀ l,l≠.done → M (link l)=code link l
+
+private def coordinates {A : Type} (f : ℕ → ℕ → A) (column : Bool) (q other : ℕ) : A :=
+  match column with
+  | true => f other q
+  | false => f q other
+
+private theorem coordinates_swap {A : Type} (f : ℕ → ℕ → A) (q other : ℕ) :
+    coordinates f true q other = coordinates f false other q := rfl
+
+/-- Mathematical description of the physical window. The machine receives its
+two dimensions and starting offset as unary words on independent stacks. -/
+structure Window (m : ℕ) where
+  size : ℕ
+  start : ℕ
+  adj : Fin size → Fin size → Bool
+  fits : start + m ≤ size
+
+def Window.graph (w : Window m) : Fin m → Fin m → Bool :=
+  TournamentIntervalDP.slice w.adj w.start m w.fits
+
+def Window.boundary (w : Window m) (u v : ℕ) (out : List Symbol) :=
+  bank w.size w.start m (matrixWord w.adj) u v 0 0 out
+
+private def loops (column : Bool) (w : Window m) (q other : ℕ) (out : List Symbol) :=
+  coordinates (fun u v => w.boundary u v out) column q other
+
+private theorem copyFrame (w : Window m) (s : Bool) (q other : ℕ) (out : List Symbol) :
+    (loopPorts s).frame (loops s w 0 other out) (unary m) (unary q) [] = loops s w q other out := by
+  funext j
+  cases s <;> simp only [loops,coordinates] <;> cases j with
+  | inl k => cases k <;> rfl
+  | inr k => fin_cases k <;> rfl
+
+private theorem counterFrame (w : Window m) (s : Bool) (q other : ℕ) (out : List Symbol) :
+    Function.update (loops s w 0 other out) (counter s) (unary q) = loops s w q other out := by
+  funext j
+  cases s <;> simp only [loops,coordinates] <;> cases j with
+  | inl k => cases k <;> rfl
+  | inr k => fin_cases k <;> rfl
+
+def rowWord (w : Window m) (u : Fin m) := List.ofFn (fun v : Fin m => Γ'.bit (w.graph u v))
+def rows (w : Window m) := List.ofFn (rowWord w)
+
+def innerBudget (n count : ℕ) := count*(1+pointBound n)+1
+def rowBudget (n m : ℕ) := (2*m+2)+innerBudget n m
+def outerBudget (n m count : ℕ) := count*(1+rowBudget n m)+1
+def timeBound (n m : ℕ) := (2*m+2)+outerBudget n m m
+
+section Full
+variable {Λ : Type} (M : Λ → Command Stack Λ) (link : Label → Λ) (ok : Implements M link)
+  {m : ℕ} (w : Window m)
+
+include ok in
+private def copyRun (s : Bool) (other : ℕ) (out : List Symbol) :
+    StateTransition.EvalsToInTime (TM2.step M) (cfg (link (.copy s)) (loops s w 0 other out))
+      (some (cfg (link (.loop s)) (loops s w m other out))) (2*m+2) := by
+  have h := TournamentTM2Arithmetic.add_in_time M (loopPorts s) (link (.copy s)) (link (.back s)) (link (.loop s))
+    (ok (.copy s) (by simp)) (ok (.back s) (by simp)) (loops s w 0 other out) m 0
+  simpa only [Nat.zero_add,copyFrame] using h
+
+include ok in
+private def testZero (s : Bool) (other : ℕ) (out : List Symbol) :
+    StateTransition.EvalsToInTime (TM2.step M) (cfg (link (.loop s)) (loops s w 0 other out))
+      (some (cfg (link (zero s)) (loops s w 0 other out))) 1 := by
+  let b := fun _ : Unit => loops s w 0 other out
+  have h := TournamentTM2CountedLoop.test_zero M (counter s) (link (.loop s)) (link (positive s)) (link (zero s))
+    (ok (.loop s) (by simp)) b ()
+  simp only [TournamentTM2CountedLoop.frame,b,counterFrame] at h
+  exact ⟨⟨1,h⟩,le_rfl⟩
+
+include ok in
+private def testSucc (s : Bool) (q other : ℕ) (out : List Symbol) :
+    StateTransition.EvalsToInTime (TM2.step M) (cfg (link (.loop s)) (loops s w (q+1) other out))
+      (some (cfg (link (positive s)) (loops s w q other out))) 1 := by
+  let b := fun _ : Unit => loops s w 0 other out
+  have h := TournamentTM2CountedLoop.test_succ M (counter s) (link (.loop s)) (link (positive s)) (link (zero s))
+    (ok (.loop s) (by simp)) b q ()
+  simp only [TournamentTM2CountedLoop.frame,b,counterFrame] at h
+  exact ⟨⟨1,h⟩,le_rfl⟩
+
+include ok in
+private def innerRun (u : Fin m) (count : ℕ) (hc : count ≤ m) (out : List Symbol) :
+    StateTransition.EvalsToInTime (TM2.step M) (cfg (link (.loop true)) (loops true w count u out))
+      (some (cfg (link (.loop false)) (loops true w 0 u ((rowWord w u).take count ++ out))))
+      (innerBudget w.size count) := by
+  induction count generalizing out with
+  | zero => simpa only [innerBudget,Nat.zero_mul,Nat.zero_add,List.take_zero,List.nil_append,zero,if_true] using
+      testZero M link ok w true u out
+  | succ count ih =>
+    let v : Fin m := ⟨count,hc⟩
+    let bit := Γ'.bit (w.graph u v)
+    have t := testSucc M link ok w true count u out
+    have point := point_in_time M (fun l => link (.point l)) (link (.loop true)) (fun l => ok (.point l) (by simp))
+      w.adj w.start m w.fits u v out
+    have loopTail := ih (by omega) (bit::out)
+    have hget : count < (rowWord w u).length := by simpa only [rowWord,List.length_ofFn] using v.isLt
+    have hprefix : (rowWord w u).take (count+1) ++ out = (rowWord w u).take count ++ bit::out := by
+      rw [← List.take_append_getElem hget, List.append_assoc, List.singleton_append]
+      simp [rowWord,bit,v]
+    rw [hprefix]
+    exact bounded (followed (followed t point) loopTail) (by unfold innerBudget; rw [Nat.succ_mul]; omega)
+
+include ok in
+private def rowRun (u : Fin m) (out : List Symbol) :
+    StateTransition.EvalsToInTime (TM2.step M) (cfg (link (.copy true)) (loops true w 0 u out))
+      (some (cfg (link (.loop false)) (loops true w 0 u (rowWord w u ++ out)))) (rowBudget w.size m) := by
+  have t := innerRun M link ok w u m le_rfl out
+  rw [show (rowWord w u).take m = rowWord w u from List.take_of_length_le (by simp [rowWord])] at t
+  exact followed (copyRun M link ok w true u out) t
+
+private theorem rowsStep (u : Fin m) (out : List Symbol) :
+    ((rows w).take (u.val+1)).flatten ++ out =
+      ((rows w).take u.val).flatten ++ (rowWord w u ++ out) := by
+  have hget : u.val < (rows w).length := by simpa only [rows,List.length_ofFn] using u.isLt
+  rw [← List.take_append_getElem hget, List.flatten_append]
+  simp [rows,List.append_assoc]
+
+private theorem outerSuccBound (n m i : ℕ) :
+    (1+rowBudget n m)+outerBudget n m i ≤ outerBudget n m (i+1) := by
+  unfold outerBudget
+  rw [Nat.succ_mul]
+  omega
+
+private theorem rowBankEq (u : ℕ) (acc : List Symbol) :
+    loops true w 0 u acc = loops false w u 0 acc :=
+  coordinates_swap (fun i j => w.boundary i j acc) 0 u
+
+include ok in
+private def rowIteration (u : Fin m) (out : List Symbol) :
+    let b := fun q acc => loops false w q 0 acc
+    StateTransition.EvalsToInTime (TM2.step M) (cfg (link (.loop false)) (b (u.val+1) out))
+      (some (cfg (link (.loop false)) (b u.val (rowWord w u ++ out)))) (1+rowBudget w.size m) := by
+  have t := testSucc M link ok w false u 0 out
+  have r := rowRun M link ok w u out
+  simp only [rowBankEq] at r
+  simp only [positive,Bool.false_eq_true,if_false] at t
+  exact followed t r
+
+private def outerCfg (q : ℕ) (acc : List Symbol) := cfg (link (.loop false)) (loops false w q 0 acc)
+private def doneCfg (acc : List Symbol) := cfg (link .done) (loops false w 0 0 acc)
+
+private theorem rowsZero (out : List Symbol) : ((rows w).take 0).flatten ++ out = out := rfl
+
+include ok in
+private def outerRun (count : ℕ) (hc : count ≤ m) (out : List Symbol) :
+    StateTransition.EvalsToInTime (TM2.step M) (outerCfg link w count out)
+      (some (doneCfg link w (((rows w).take count).flatten ++ out))) (outerBudget w.size m count) := by
+  induction count generalizing out with
+  | zero =>
+    rw [rowsZero]
+    simpa only [outerCfg,doneCfg,outerBudget,Nat.zero_mul,Nat.zero_add,zero,Bool.false_eq_true,if_false]
+      using testZero M link ok w false 0 out
+  | succ count ih =>
+    let u : Fin m := ⟨count,hc⟩
+    rw [rowsStep w u out]
+    have iter : StateTransition.EvalsToInTime (TM2.step M) (outerCfg link w (count+1) out)
+        (some (outerCfg link w count (rowWord w u ++ out))) (1+rowBudget w.size m) :=
+      rowIteration M link ok w u out
+    exact bounded (followed iter (ih (Nat.le_of_succ_le hc) (rowWord w u ++ out))) (outerSuccBound w.size m count)
+
+include ok in
+def matrix_in_time (out : List Symbol) :
+    let b := fun acc => w.boundary 0 0 acc
+    StateTransition.EvalsToInTime (TM2.step M) (cfg (link (.copy false)) (b out))
+      (some (cfg (link .done) (b (matrixWord w.graph ++ out)))) (timeBound w.size m) := by
+  have h := outerRun M link ok w m le_rfl out
+  rw [show (rows w).take m = rows w from List.take_of_length_le (by simp [rows])] at h
+  exact followed (copyRun M link ok w false 0 out) h
+
+end Full
+
+theorem bound_formula (n m : ℕ) : timeBound n m = m^2*(5*n^2+10*n+13)+6*m+3 := by
+  unfold timeBound outerBudget rowBudget innerBudget pointBound
+  ring
+
+theorem bound_in_word {n m N : ℕ} (hm : m≤n) (hs : n^2≤N) : timeBound n m ≤ 37*(N+1)^2 := by
+  have hv : n≤N+1 := by nlinarith
+  have hm2 : m^2≤N := (Nat.pow_le_pow_left hm 2).trans hs
+  have h4 : m^2*n^2≤(N+1)^2 := by
+    rw [pow_two (N+1)]
+    exact Nat.mul_le_mul (by omega) (by omega)
+  have h3 : m^2*n≤(N+1)^2 := by
+    rw [pow_two (N+1)]
+    exact Nat.mul_le_mul (by omega) hv
+  have he : N+1 ≤ (N+1)^2 := by nlinarith
+  rw [bound_formula, show m^2*(5*n^2+10*n+13) = 5*(m^2*n^2)+10*(m^2*n)+13*m^2 by ring]
+  omega
+
+def machine : FinTM2 where
+  K := Stack
+  k₀ := .inl .matrix
+  k₁ := .inl .output
+  Γ _ := Symbol
+  Λ := Label
+  main := .copy false
+  σ := Bool
+  initialState := false
+  m := code id
+
+def machine_matrix {n : ℕ} (adj : Fin n → Fin n → Bool) (a m : ℕ) (ha : a+m≤n) (out : List Symbol) :
+    StateTransition.EvalsToInTime machine.step
+      (cfg (Label.copy false) (bank n a m (matrixWord adj) 0 0 0 0 out))
+      (some (cfg Label.done (bank n a m (matrixWord adj) 0 0 0 0
+        (matrixWord (TournamentIntervalDP.slice adj a m ha) ++ out)))) (timeBound n m) :=
+  matrix_in_time (code id) id (fun _ _ => rfl) (⟨n,a,adj,ha⟩ : Window m) out
+
+/-- Measure the run against the length of the whole encoded tournament input,
+including its rational precision header. -/
+def input_in_time (num den : ℕ) {n : ℕ} (adj : Fin n → Fin n → Bool)
+    (a m : ℕ) (ha : a + m ≤ n) (out : List Symbol) :
+    StateTransition.EvalsToInTime machine.step
+      (cfg (Label.copy false) (bank n a m (matrixWord adj) 0 0 0 0 out))
+      (some (cfg Label.done (bank n a m (matrixWord adj) 0 0 0 0
+        (matrixWord (TournamentIntervalDP.slice adj a m ha) ++ out))))
+      (37*((TournamentInputLength.word num den adj).length+1)^2) :=
+  bounded (machine_matrix adj a m ha out)
+    (bound_in_word (by omega) (TournamentInputLength.matrix_size_le_word num den adj))
+
+/-- The same exact output on arbitrary further caller stacks, entering a live continuation. -/
+def caller_matrix_in_time {E Λ : Type} [DecidableEq E] (M : Λ → Command (Stack ⊕ E) Λ)
+    (link : Label → Λ)
+    (agree : ∀ l,l≠.done → M (link l)=TournamentTM2Embedding.liftStmt link (code id l))
+    {n : ℕ} (adj : Fin n → Fin n → Bool) (a m : ℕ) (ha : a+m≤n) (out : List Symbol) (extra : E → List Symbol) :
+    let b := fun acc => TournamentTM2Embedding.frame (bank n a m (matrixWord adj) 0 0 0 0 acc) extra
+    StateTransition.EvalsToInTime (TM2.step M) (cfg (link (.copy false)) (b out))
+      (some (cfg (link .done) (b (matrixWord (TournamentIntervalDP.slice adj a m ha) ++ out)))) (timeBound n m) :=
+  TournamentTM2Embedding.terminal_run_lift link extra (code id) M .done rfl agree _ _ rfl (machine_matrix adj a m ha out)
+
+/-- Exposes the very adjacency value used by the cell at index a of the memo row. -/
+theorem memo_cell {n : ℕ} (adj : Fin n → Fin n → Bool) (oracle : TournamentIntervalMemo.Oracle n)
+    (m : ℕ) (hm : m≤n) (prev : TournamentIntervalMemo.Table) (a : Fin (n+1-m)) :
+    (TournamentIntervalMemo.makeRow adj oracle m hm prev)[a.val]'(by simp [TournamentIntervalMemo.makeRow]) =
+      TournamentIntervalDP.cell (Window.graph (⟨n,a.val,adj,by omega⟩ : Window m))
+        (oracle a.val m (by omega)) (fun k _ _ =>
+          (TournamentIntervalMemo.read prev a.val k,TournamentIntervalMemo.read prev (a.val+k) (m-k))) := by
+  simp [TournamentIntervalMemo.makeRow,Window.graph]
+
+
+end TournamentTM2IntervalMatrix
+
+end
+
+-- Source module: TournamentTM2ParsedRelabeledMatrix
+section
+
+namespace TournamentTM2ParsedRelabeledMatrix
+
+open Turing Computability
+open TournamentTM2UnaryDouble (Symbol Command unary)
+open TournamentTM2Arithmetic (cfg)
+open TournamentTM2Embedding (frame liftStmt)
+open TournamentTM2ParsedLocalSearch (header acc matrixStack rankingStack degreeStack)
+open TournamentTM2UnaryRecordRead (record)
+open TournamentInputLength (matrixWord word)
+open TournamentNaturalAdditiveAlgorithm (denseNumerator denseDenominator)
+open TournamentAccuracyNatural (bucketCount sampleScale)
+open TournamentRankingEncoding (encode arcAt)
+
+abbrev Stack := TournamentTM2ParsedLocalSearch.Stack
+abbrev Old := TournamentTM2ParsedLocalSearch.Label
+abbrev Phase := TournamentTM2RelabeledMatrix.Label
+abbrev Label := Old ⊕ Phase
+abbrev done : Label := .inr .done
+abbrev reorderedStack : Stack := header TournamentTM2NumericHeader.digitsStack
+
+def prePC (pc : Old) : Label :=
+  if pc=TournamentTM2ParsedLocalSearch.done then .inr (.copy false) else .inl pc
+
+/-- Match the width, original matrix, materialized matrix and forward rank
+to their existing local-search ports. Extra slots retain precision and degree data. -/
+def toSearchPort : (Fin 14 ⊕ Fin 11) → (Fin 20 ⊕ Fin 5)
+  | .inl i => .inl (![0,1,2,3,4,5,6,7,12,9,10,11,8,13] i)
+  | .inr i => ![.inl 14,.inl 15,.inl 16,.inl 17,.inl 18,.inl 19,.inr 0,.inr 1,.inr 2,.inr 3,.inr 4] i
+
+def fromSearchPort : (Fin 20 ⊕ Fin 5) → (Fin 14 ⊕ Fin 11)
+  | .inl i => ![.inl 0,.inl 1,.inl 2,.inl 3,.inl 4,.inl 5,.inl 6,.inl 7,.inl 12,.inl 9,.inl 10,
+      .inl 11,.inl 8,.inl 13,.inr 0,.inr 1,.inr 2,.inr 3,.inr 4,.inr 5] i
+  | .inr i => .inr (![6,7,8,9,10] i)
+
+def ports : (Fin 14 ⊕ Fin 11) ≃ Stack :=
+  (⟨toSearchPort,fromSearchPort,by decide,by decide⟩ :
+    (Fin 14 ⊕ Fin 11) ≃ (Fin 20 ⊕ Fin 5)).trans TournamentTM2ParsedLocalSearch.localPorts
+
+def wider (l : Phase) : Command (Fin 14 ⊕ Fin 11) Phase :=
+  liftStmt id (TournamentTM2RelabeledMatrix.code id l)
+
+def program : Label → Command Stack Label
+  | .inl l => TournamentTM2Relabel.statement (Equiv.refl Stack) prePC (TournamentTM2ParsedLocalSearch.program l)
+  | .inr l => TournamentTM2Relabel.statement ports Sum.inr (wider l)
+
+def machine : FinTM2 where
+  K := Stack
+  k₀ := matrixStack
+  k₁ := reorderedStack
+  Γ _ := Symbol
+  Λ := Label
+  main := .inl TournamentTM2ParsedLocalSearch.machine.main
+  σ := Bool
+  initialState := false
+  m := program
+
+def bank (mat : List Symbol) (n a b x y k t : ℕ) (d ranks sorted : List Symbol) : Stack → List Symbol :=
+  Function.update (TournamentTM2ParsedLocalSearch.bank mat n a b x y k t d ranks) reorderedStack sorted
+
+private def saved (a b x y k t : ℕ) (d : List Symbol) : Fin 11 → List Symbol :=
+  ![[],[],[],[],unary k,unary t,unary a,unary b,unary x,unary y,d]
+
+private theorem layout (mat ranks sorted : List Symbol) (n a b x y k t : ℕ) (d : List Symbol) :
+    frame (TournamentTM2RelabeledMatrix.bank n mat ranks 0 0 0 0 sorted []) (saved a b x y k t d) ∘ ports.symm =
+      bank mat n a b x y k t d ranks sorted := by
+  funext p
+  rcases p with ((h | i) | j) | e
+  · rcases h with _ | (_ | i)
+    · rfl
+    · rfl
+    · fin_cases i <;> rfl
+  · fin_cases i <;> rfl
+  · fin_cases j <;> rfl
+  · fin_cases e <;> rfl
+
+private theorem empty_output (mat ranks : List Symbol) (n a b x y k t : ℕ) (d : List Symbol) :
+    bank mat n a b x y k t d ranks [] = TournamentTM2ParsedLocalSearch.bank mat n a b x y k t d ranks := by
+  unfold bank
+  exact Function.update_eq_self _ _
+
+private theorem initial (w : List Symbol) :
+    initList machine w = TournamentTM2Relabel.config (Equiv.refl Stack) prePC
+      (initList TournamentTM2ParsedLocalSearch.machine w) := rfl
+
+def graph {n : ℕ} (adj : Fin n → Fin n → Bool) : Fin n → Fin n → Bool :=
+  TournamentTM2RelabeledMatrix.relabeled adj (TournamentLocal.localRank ⟨n,adj⟩)
+
+def result (a b : ℕ) {n : ℕ} (adj : Fin n → Fin n → Bool) : machine.Cfg :=
+  let x := denseNumerator a
+  let y := denseDenominator b
+  cfg done (bank (matrixWord adj) n a b x y (bucketCount x y) (sampleScale x y)
+    (record (TournamentTM2DegreeRecord.degrees adj)) (record (TournamentLocal.localAnswer ⟨n,adj⟩)) (matrixWord (graph adj)))
+
+private def reorderRun {n : ℕ} (adj : Fin n → Fin n → Bool) (π : Equiv.Perm (Fin n))
+    (a b x y k t : ℕ) (d : List Symbol) :
+    let r := record (encode π)
+    let B := fun acc => bank (matrixWord adj) n a b x y k t d r acc
+    StateTransition.EvalsToInTime machine.step (cfg (Sum.inr (.copy false) : Label) (B []))
+      (some (cfg done (B (matrixWord (TournamentTM2RelabeledMatrix.relabeled adj π))))) (TournamentTM2RelabeledMatrix.timeBound n) := by
+  let r := record (encode π)
+  let mw := matrixWord adj
+  let newmat := matrixWord (TournamentTM2RelabeledMatrix.relabeled adj π)
+  let ext := saved a b x y k t d
+  have core := TournamentTM2RelabeledMatrix.caller_matrix_in_time wider id (fun _ _ => rfl)
+    adj π [] [] ext
+  have h := TournamentTM2Relabel.terminal_run ports Sum.inr wider program .done rfl (fun _ _ => rfl) _ _ rfl core
+  change StateTransition.EvalsToInTime machine.step
+    (cfg (Sum.inr (.copy false) : Label) (frame (TournamentTM2RelabeledMatrix.bank n mw r 0 0 0 0 [] []) ext ∘ ports.symm))
+    (some (cfg done (frame (TournamentTM2RelabeledMatrix.bank n mw r 0 0 0 0 (newmat++[]) []) ext ∘ ports.symm))) _ at h
+  rw [List.append_nil] at h
+  dsimp only
+  rw [← layout mw r [] n a b x y k t d, ← layout mw r newmat n a b x y k t d]
+  exact h
+
+def rawBudget (a b : ℕ) {n : ℕ} (adj : Fin n → Fin n → Bool) :=
+  TournamentTM2ParsedLocalSearch.rawBudget a b adj + TournamentTM2RelabeledMatrix.timeBound n
+
+/-- Local-search completion is the first instruction of the real matrix
+materialization phase. There is no intervening tape conversion. -/
+noncomputable def run_in_time (a b : ℕ) {n : ℕ} (adj : Fin n → Fin n → Bool) :
+    StateTransition.EvalsToInTime machine.step (initList machine (word a b adj)) (some (result a b adj)) (rawBudget a b adj) := by
+  have agree (l : Old) (hl : l ≠ TournamentTM2ParsedLocalSearch.done) :
+      program (prePC l) = TournamentTM2Relabel.statement (Equiv.refl Stack) prePC (TournamentTM2ParsedLocalSearch.program l) := by
+    simp [prePC,hl,program]
+  have pre := TournamentTM2Relabel.terminal_run (Equiv.refl Stack) prePC TournamentTM2ParsedLocalSearch.program program
+    TournamentTM2ParsedLocalSearch.done rfl agree _ _ rfl (TournamentTM2ParsedLocalSearch.run_in_time a b adj)
+  let x := denseNumerator a
+  let y := denseDenominator b
+  let k := bucketCount x y
+  let t := sampleScale x y
+  let d := record (TournamentTM2DegreeRecord.degrees adj)
+  let r := record (TournamentLocal.localAnswer ⟨n,adj⟩)
+  rw [initial]
+  change StateTransition.EvalsToInTime machine.step (TournamentTM2Relabel.config (Equiv.refl Stack) prePC
+    (initList TournamentTM2ParsedLocalSearch.machine (word a b adj))) (some (cfg (Sum.inr (.copy false) : Label)
+      (TournamentTM2ParsedLocalSearch.bank (matrixWord adj) n a b x y k t d r))) _ at pre
+  rw [← empty_output (matrixWord adj) r n a b x y k t d] at pre
+  exact TournamentTM2LocalCandidate.followed pre (reorderRun adj (TournamentLocal.localRank ⟨n,adj⟩) a b x y k t d)
+
+noncomputable def polynomial (a b : ℕ) : Polynomial ℕ :=
+  TournamentTM2ParsedLocalSearch.polynomial a b + Polynomial.C 47*(Polynomial.X+1)^2
+
+theorem budget_le (a b : ℕ) {n : ℕ} (adj : Fin n → Fin n → Bool) :
+    rawBudget a b adj ≤ (polynomial a b).eval (word a b adj).length := by
+  have old := TournamentTM2ParsedLocalSearch.budget_le a b adj
+  have new := TournamentTM2RelabeledMatrix.bound_in_word (TournamentInputLength.matrix_size_le_word a b adj)
+  simpa only [rawBudget,polynomial,Polynomial.eval_add,Polynomial.eval_mul,Polynomial.eval_pow,
+    Polynomial.eval_X,Polynomial.eval_C,Polynomial.eval_one] using Nat.add_le_add old new
+
+open OMA.S_opg_ptas_for_feedback_arc_set_in_tournaments in
+theorem original_in_polynomial (ε : Tolerance) (input : Input) :
+    Nonempty (StateTransition.EvalsToInTime machine.step (initList machine (encodeInput ε input))
+      (some (result ε.val.num.natAbs ε.val.den input.2))
+        ((polynomial ε.val.num.natAbs ε.val.den).eval (encodeInput ε input).length)) := by
+  let run := run_in_time ε.val.num.natAbs ε.val.den input.2
+  exact ⟨{run with steps_le_m := run.steps_le_m.trans (budget_le _ _ input.2)}⟩
+
+open OMA.S_opg_ptas_for_feedback_arc_set_in_tournaments in
+theorem original_outputs (ε : Tolerance) (input : Input) :
+    let c := result ε.val.num.natAbs ε.val.den input.2
+    let π := TournamentLocal.localRank input
+    let δ := TournamentIntervalDPApproximation.precision ε
+    c.stk matrixStack = matrixWord input.2 ∧ c.stk reorderedStack = matrixWord (fun i j => input.2 (π.symm i) (π.symm j)) ∧
+    c.stk rankingStack = record (encode π) ∧ c.stk degreeStack = record (TournamentTM2DegreeRecord.degrees input.2) ∧
+    c.stk (header none) = unary input.1 ∧
+    c.stk (header TournamentTM2NumericHeader.numeratorStack) = unary ε.val.num.natAbs ∧
+    c.stk (header TournamentTM2NumericHeader.denominatorStack) = unary ε.val.den ∧
+    c.stk (acc 0) = unary (denseNumerator ε.val.num.natAbs) ∧ c.stk (acc 1) = unary (denseDenominator ε.val.den) ∧
+    c.stk (acc 3) = unary (TournamentAccuracyParameters.buckets δ) ∧ c.stk (acc 4) = unary (TournamentAccuracyParameters.scale δ) := by
+  obtain ⟨hk,ht⟩ := TournamentTM2ParsedDenseAccuracy.original_parameters ε
+  exact ⟨rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,congrArg unary hk,congrArg unary ht⟩
+
+def storedGraph (c : machine.Cfg) (n : ℕ) (u v : Fin n) := arcAt n (c.stk reorderedStack) u v
+
+theorem read_graph (a b : ℕ) {n : ℕ} (adj : Fin n → Fin n → Bool) :
+    storedGraph (result a b adj) n = graph adj := by
+  funext u v
+  exact TournamentRankingEncoding.arcAt_matrix (graph adj) u v
+
+open OMA.S_opg_ptas_for_feedback_arc_set_in_tournaments in
+theorem memo_input (a b : ℕ) (input : Input) :
+    let π := TournamentLocal.localRank input
+    let A := storedGraph (result a b input.2) input.1
+    (result a b input.2).stk rankingStack = record (encode π) ∧
+      TournamentNaturalAdditiveAlgorithm.memoAlgorithm a b input = π.trans (TournamentIntervalMemo.root A
+        (fun start width h => TournamentNaturalAdditiveAlgorithm.algorithm (denseNumerator a) (denseDenominator b)
+          (TournamentIntervalDP.slice A start width h))) := by
+  dsimp only
+  rw [read_graph]
+  exact ⟨rfl,rfl⟩
+
+open OMA.S_opg_ptas_for_feedback_arc_set_in_tournaments in
+/-- The stored forward rank and the graph read from the new tape are precisely
+the factors used by the original quality witness once its interval root is known. -/
+theorem original_answer_bridge (ε : Tolerance) (input : Input) :
+    let π := TournamentLocal.localRank input
+    let A := storedGraph (result ε.val.num.natAbs ε.val.den input.2) input.1
+    TournamentNaturalAnswer.originalAnswer ε input = TournamentRankingEncoding.compose (encode π)
+      (encode (TournamentIntervalMemo.root A (TournamentIntervalDP.denseOracle (TournamentIntervalDPApproximation.precision ε) A))) := by
+  dsimp only
+  rw [read_graph,TournamentRankingEncoding.compose_encode]
+  exact TournamentNaturalAnswer.answerNat_encoded ε input
+
+
+end TournamentTM2ParsedRelabeledMatrix
+
+end
+
+-- Source module: TournamentTM2BlockEmit
+section
+
+namespace TournamentTM2BlockEmit
+
+open Computability Turing
+open TournamentTM2UnaryDouble (Symbol Command token unary jump)
+open TournamentTM2Arithmetic (cfg AddPorts)
+open TournamentTM2Embedding (frame liftStmt)
+open TournamentTM2RecordCopy (forwardStmt backStmt word_exact)
+open TournamentTM2UnaryRecordRead (record field)
+open TournamentTimedTransfer (next stackFrame)
+open TournamentNaturalScoring (greedyNat)
+open TournamentSamplingStep (tag)
+
+inductive Aux where | block | rev | ids | labels deriving DecidableEq
+instance : Fintype Aux where
+  elems := {.block,.rev,.ids,.labels}
+  complete x := by cases x <;> decide
+abbrev Stack := TournamentTM2GreedyLabel.Stack ⊕ Aux
+abbrev GreedyPC := TournamentTM2GreedyLabel.Stage
+abbrev vertex : Stack := .inl (.inl (.inl (.inl .column)))
+abbrev best : Stack := .inl (.inr .best)
+abbrev score : Stack := .inl (.inr .bestScore)
+abbrev pIDs : Stack := .inl (.inl (.inr (.inl (.source false))))
+abbrev pLabels : Stack := .inl (.inl (.inr (.inl (.source true))))
+
+inductive Copy where | ids | prefixIDs | prefixLabels deriving DecidableEq
+instance : Fintype Copy where
+  elems := {.ids,.prefixIDs,.prefixLabels}
+  complete x := by cases x <;> decide
+inductive Stage where
+  | reverse | test | read | greedy (pc : GreedyPC) | comma | label | clearScore | clearVertex
+  | copy (c : Copy) | back (c : Copy) | done | malformed deriving DecidableEq, Fintype
+
+def copySrc : Copy → Stack | .ids => .inr .block | .prefixIDs => pIDs | .prefixLabels => pLabels
+def copyDst : Copy → Stack | .ids | .prefixIDs => .inr .ids | .prefixLabels => .inr .labels
+def afterCopy : Copy → Stage | .ids => .copy .prefixIDs | .prefixIDs => .copy .prefixLabels | .prefixLabels => .done
+def copyPorts (c : Copy) : AddPorts Stack where
+  src := copySrc c
+  dst := copyDst c
+  tmp := .inr .rev
+  sd := by cases c <;> decide
+  ts := by cases c <;> decide
+  td := by cases c <;> decide
+
+def link : GreedyPC → Stage | .done => .comma | l => .greedy l
+
+/-- The block is read backwards so each finished label can be prepended in
+the correct order. Only the final two copies read the entry prefix for output. -/
+def program : Stage → Command Stack Stage
+  | .reverse => TournamentTM2MemoCell.moveStatement (.inr .block) (.inr .rev) .reverse .test
+  | .test => .peek (.inr .rev) (fun _ x => x.isSome) (.branch id
+      (.pop (.inr .rev) (fun _ x => decide (x = some .comma)) (.branch id
+        (.push (.inr .block) (fun _ => .comma) (jump .read)) (jump .malformed))) (jump (.copy .ids)))
+  | .read => .peek (.inr .rev) (fun _ x => decide (x = some token)) (.branch id
+      (.pop (.inr .rev) (fun _ _ => false) (.push (.inr .block) (fun _ => token)
+        (.push vertex (fun _ => token) (jump .read)))) (jump (.greedy (.copy false))))
+  | .greedy pc => liftStmt link (TournamentTM2GreedyLabel.program pc)
+  | .comma => .push (.inr .labels) (fun _ => .comma) (jump .label)
+  | .label => TournamentTM2MemoCell.moveStatement best (.inr .labels) .label .clearScore
+  | .clearScore => TournamentTM2Cleanup.clearStatement score .clearScore .clearVertex
+  | .clearVertex => TournamentTM2Cleanup.clearStatement vertex .clearVertex .test
+  | .copy c => forwardStmt (copyPorts c) (.copy c) (.back c)
+  | .back c => backStmt (copyPorts c) (.back c) (afterCopy c)
+  | .done | .malformed => .halt
+
+def machine : FinTM2 where
+  K := Stack
+  k₀ := .inr .block
+  k₁ := .inr .labels
+  Γ _ := Symbol
+  Λ := Stage
+  main := .reverse
+  σ := Bool
+  initialState := false
+  m := program
+
+structure Context (n k : ℕ) where
+  adj : Fin n → Fin n → Bool
+  p : List (Fin n × Fin k)
+  s : List (Fin n × Fin k)
+  t : ℕ
+  future : ℕ
+  out : List Symbol
+  saved : List Symbol
+
+variable {n k : ℕ} (d : Context n k)
+
+def data (v : Fin n) := TournamentTM2GreedyLabel.typedData d.adj v d.p d.s d.t d.future d.out d.saved
+
+def ids {n k} (xs : List (Fin n × Fin k)) := record (xs.map (fun x => x.1.val))
+def labels {n k} (xs : List (Fin n × Fin k)) := record (xs.map (fun x => x.2.val))
+def blockWord {n} (b : List (Fin n)) := record (b.map Fin.val)
+
+/-- Direct stack description for all n, including an empty block at n = 0.
+It needs no inhabitant or dummy vertex of Fin n. -/
+def inner (v a c : ℕ) : TournamentTM2GreedyLabel.Stack → List Symbol
+  | .inl (.inl (.inl .matrix)) => TournamentInputLength.matrixWord d.adj
+  | .inl (.inl (.inl .width)) => unary n
+  | .inl (.inl (.inl .column)) => unary v
+  | .inl (.inl (.inl .output)) => d.out
+  | .inl (.inr (.inl (.source false))) => ids d.p
+  | .inl (.inr (.inl (.source true))) => labels d.p
+  | .inl (.inr (.inr i)) => match i.val with
+    | 0 => ids d.s | 1 => labels d.s | 3 => unary d.t | 4 => unary d.future | 9 => d.saved | _ => []
+  | .inr .width => unary k
+  | .inr .best => unary a
+  | .inr .bestScore => unary c
+  | _ => []
+
+def aux (b r i l : List Symbol) : Aux → List Symbol
+  | .block => b | .rev => r | .ids => i | .labels => l
+def bank (v a c : ℕ) (b r i l : List Symbol) : Stack → List Symbol := frame (inner d v a c) (aux b r i l)
+
+local macro "allPorts" : tactic => `(tactic|
+  (funext ix
+   rcases ix with (((s|i)|(r|j))|z)|q
+   · cases s <;> rfl
+   · fin_cases i <;> rfl
+   · cases r with
+     | source b => cases b <;> rfl
+     | work b => cases b <;> rfl
+     | tmp => rfl
+   · fin_cases j <;> rfl
+   · cases z <;> rfl
+   · cases q <;> rfl))
+
+theorem lower_ids (xs : List (Fin n × Fin k)) :
+    TournamentTM2ScoreSum.idWord (TournamentTM2GreedyLabel.lower xs) = ids xs := by
+  simp [TournamentTM2ScoreSum.idWord,TournamentTM2GreedyLabel.lower,ids,List.map_map,Function.comp_def]
+theorem lower_labels (xs : List (Fin n × Fin k)) :
+    TournamentTM2ScoreSum.labelWord (TournamentTM2GreedyLabel.lower xs) = labels xs := by
+  simp [TournamentTM2ScoreSum.labelWord,TournamentTM2GreedyLabel.lower,labels,List.map_map,Function.comp_def]
+
+theorem inner_eq (v : Fin n) (a c : ℕ) :
+    TournamentTM2GreedyLabel.bank (data d v) k 0 0 0 a c = inner d v a c := by
+  funext ix
+  rcases ix with ((s|i)|(r|j))|z
+  · cases s <;> rfl
+  · fin_cases i <;> rfl
+  · cases r with
+    | source b => cases b <;> first | exact lower_ids d.p | exact lower_labels d.p
+    | work b => cases b <;> rfl
+    | tmp => rfl
+  · fin_cases j <;> first | rfl | exact lower_ids d.s | exact lower_labels d.s
+  · cases z <;> rfl
+
+private abbrev q (pc : Stage) (v a c : ℕ) (b r i l : List Symbol) :=
+  some (cfg pc (bank d v a c b r i l))
+private abbrev step := next (TM2.step program)
+
+private theorem seq {X : Type*} {f : X → X} {x y z : X} {i j : ℕ}
+    (h : f^[i] x=y) (k : f^[j] y=z) : f^[i+j] x=z := by
+  rw [Nat.add_comm i j,Function.iterate_add_apply,h,k]
+
+private theorem reverse_exact (b i l : List Symbol) :
+    step^[b.length+1] (q d .reverse 0 0 0 b [] i l) = q d .test 0 0 0 [] b.reverse i l := by
+  let s := bank d 0 0 0 b [] i l
+  have h₁ : stackFrame s (Sum.inr Aux.block) (Sum.inr Aux.rev) b [] = s := by allPorts
+  have h₂ : stackFrame s (Sum.inr Aux.block) (Sum.inr Aux.rev) [] b.reverse = bank d 0 0 0 [] b.reverse i l := by allPorts
+  have h := TournamentTM2MemoCell.move_exact program (src:=.inr .block) (dst:=.inr .rev) (by decide)
+    .reverse .test rfl s b []
+  simpa only [List.append_nil,h₁,h₂,q,s] using h
+
+private theorem setBlock (v a c : ℕ) (b r i l xb : List Symbol) :
+    Function.update (bank d v a c b r i l) (.inr .block) xb = bank d v a c xb r i l := by allPorts
+private theorem setRev (v a c : ℕ) (b r i l xr : List Symbol) :
+    Function.update (bank d v a c b r i l) (.inr .rev) xr = bank d v a c b xr i l := by allPorts
+private theorem setLabels (v a c : ℕ) (b r i l xl : List Symbol) :
+    Function.update (bank d v a c b r i l) (.inr .labels) xl = bank d v a c b r i xl := by allPorts
+private theorem setVertex (v a c x : ℕ) (b r i l : List Symbol) :
+    Function.update (bank d v a c b r i l) vertex (unary x) = bank d x a c b r i l := by allPorts
+private theorem setScore (v a c x : ℕ) (b r i l : List Symbol) :
+    Function.update (bank d v a c b r i l) score (unary x) = bank d v a x b r i l := by allPorts
+
+private theorem eat_comma (b r i l : List Symbol) :
+    step (q d .test 0 0 0 b (.comma::r) i l) = q d .read 0 0 0 (.comma::b) r i l := by
+  have hr : bank d 0 0 0 b (.comma::r) i l (.inr .rev) = .comma::r := rfl
+  have hb : bank d 0 0 0 b (.comma::r) i l (.inr .block) = b := rfl
+  simp [step,q,next,cfg,TM2.step,TM2.stepAux,program,jump,hr,setRev,hb,setBlock]
+
+private theorem eat_token (v : ℕ) (b r i l : List Symbol) :
+    step (q d .read v 0 0 b (token::r) i l) = q d .read (v+1) 0 0 (token::b) r i l := by
+  have hr : bank d v 0 0 b (token::r) i l (.inr .rev) = token::r := rfl
+  have hb : bank d v 0 0 b (token::r) i l (.inr .block) = b := rfl
+  have hv : bank d v 0 0 b r i l vertex = unary v := rfl
+  have hw : Function.update (bank d v 0 0 (token::b) r i l) vertex (token::unary v) =
+      bank d (v+1) 0 0 (token::b) r i l := by simpa [unary,List.replicate_succ] using setVertex d v 0 0 (v+1) (token::b) r i l
+  simp [step,q,next,cfg,TM2.step,TM2.stepAux,program,jump,hr,setRev,hb,setBlock,hv,hw]
+
+private theorem read_exact (x v : ℕ) (b r i l : List Symbol) (stop : r.head? ≠ some token) :
+    step^[x+1] (q d .read v 0 0 b (unary x++r) i l) =
+      q d (.greedy (.copy false)) (v+x) 0 0 (unary x++b) r i l := by
+  induction x generalizing v b with
+  | zero =>
+    have hr : bank d v 0 0 b r i l (.inr .rev) = r := rfl
+    simp [unary,step,q,next,cfg,TM2.step,TM2.stepAux,program,jump,hr,stop]
+  | succ x ih =>
+    rw [show unary (x+1) ++ r = token :: (unary x ++ r) by simp [unary,List.replicate_succ],
+      Function.iterate_succ_apply, eat_token, ih]
+    rw [show v+1+x = v+(x+1) by omega]
+    simp [unary,List.replicate_succ',List.append_assoc]
+
+def chosen (v : Fin n) := TournamentTM2GreedyLabel.bestID (TournamentTM2GreedyLabel.best (data d v) k)
+def cost (v : Fin n) := TournamentTM2GreedyLabel.bestValue (data d v) (TournamentTM2GreedyLabel.best (data d v) k)
+def greedyTime (v : Fin n) := TournamentTM2GreedyLabel.elapsed (data d v) k
+
+private theorem greedy_exact (v : Fin n) (b r i l : List Symbol) :
+    step^[greedyTime d v] (q d (.greedy (.copy false)) v 0 0 b r i l) = q d .comma v (chosen d v) (cost d v) b r i l := by
+  have code (l : GreedyPC) (h : l ≠ .done) : program (link l) = liftStmt link (TournamentTM2GreedyLabel.program l) := by
+    cases l <;> first | rfl | contradiction
+  let h := TournamentTM2Embedding.terminal_run_lift link (aux b r i l) TournamentTM2GreedyLabel.program program
+    .done rfl code _ _ rfl (TournamentTM2GreedyLabel.greedy_in_time (data d v) k)
+  have run := h.evals_in_steps
+  change step^[greedyTime d v] (some (cfg (.greedy (.copy false))
+      (frame (TournamentTM2GreedyLabel.bank (data d v) k 0 0 0 0 0) (aux b r i l)))) =
+    some (cfg .comma (frame (TournamentTM2GreedyLabel.bank (data d v) k 0 0 0 (chosen d v) (cost d v)) (aux b r i l))) at run
+  simpa only [inner_eq,bank,q] using run
+
+private theorem label_exact (v a c : ℕ) (b r i l : List Symbol) :
+    step^[1+(a+1)] (q d .comma v a c b r i l) = q d .clearScore v 0 c b r i (field a++l) := by
+  let s := bank d v a c b r i (.comma::l)
+  have enter : step^[1] (q d .comma v a c b r i l) = some (cfg .label s) := by
+    have hl : bank d v a c b r i l (.inr .labels) = l := rfl
+    simp [step,q,next,cfg,TM2.step,TM2.stepAux,program,jump,hl,s,setLabels]
+  have before : stackFrame s best (Sum.inr Aux.labels) (unary a) (.comma::l) = s := by allPorts
+  have after : stackFrame s best (Sum.inr Aux.labels) [] ((unary a).reverse++(.comma::l)) =
+      bank d v 0 c b r i (field a++l) := by
+    rw [show (unary a).reverse=unary a by simp [unary]]
+    simp only [field,List.append_assoc,List.singleton_append]
+    allPorts
+  have move := TournamentTM2MemoCell.move_exact program (src:=best) (dst:=.inr .labels) (by decide) .label .clearScore rfl s
+    (unary a) (.comma::l)
+  rw [before,after] at move
+  have hm : (unary a).length=a := by simp [unary]
+  rw [hm] at move
+  exact seq enter move
+
+private theorem cleanup_exact (v c : ℕ) (b r i l : List Symbol) :
+    step^[(c+1)+(v+1)] (q d .clearScore v 0 c b r i l) = q d .test 0 0 0 b r i l := by
+  have h₁ := TournamentTM2Cleanup.clear_bank_exact program score .clearScore .clearVertex rfl (bank d v 0 c b r i l)
+  have h₂ := TournamentTM2Cleanup.clear_bank_exact program vertex .clearVertex .test rfl (bank d v 0 0 b r i l)
+  have sc : (bank d v 0 c b r i l score).length = c := by change (unary c).length=c; simp [unary]
+  have sv : (bank d v 0 0 b r i l vertex).length = v := by change (unary v).length=v; simp [unary]
+  have ws : Function.update (bank d v 0 c b r i l) score [] = bank d v 0 0 b r i l := setScore d v 0 c 0 b r i l
+  have wv : Function.update (bank d v 0 0 b r i l) vertex [] = bank d 0 0 0 b r i l := setVertex d v 0 0 0 b r i l
+  rw [sc,ws] at h₁
+  rw [sv,wv] at h₂
+  simpa only [step,q,TournamentTM2Cleanup.config,cfg] using seq h₁ h₂
+
+private theorem block_snoc (xs : List (Fin n)) (v : Fin n) :
+    blockWord (xs++[v]) = blockWord xs ++ field v.val := by simp [blockWord]
+private theorem reversed_field (x : ℕ) : (field x).reverse = .comma :: unary x := by simp [field,unary]
+private theorem word_boundary (xs : List (Fin n)) : (blockWord xs).reverse.head? ≠ some token := by
+  induction xs using List.reverseRecOn with
+  | nil => simp [blockWord]
+  | append_singleton xs v _ => simp [block_snoc,List.reverse_append,reversed_field,token]
+
+def labelWord (xs : List (Fin n)) := record (xs.map (chosen d))
+def visitTime (v : Fin n) := 1+(v.val+1)+greedyTime d v+(1+(chosen d v+1))+((cost d v+1)+(v.val+1))
+def scanTime (xs : List (Fin n)) := (xs.map (visitTime d)).sum+1
+
+private theorem visit (v : Fin n) (b r i l : List Symbol) (stop : r.head? ≠ some token) :
+    step^[visitTime d v] (q d .test 0 0 0 b (.comma :: (unary v.val ++ r)) i l) =
+    q d .test 0 0 0 (field v.val++b) r i (field (chosen d v)++l) := by
+  have a : step^[1] (q d .test 0 0 0 b (.comma :: (unary v.val ++ r)) i l) =
+      q d .read 0 0 0 (.comma::b) (unary v.val++r) i l := eat_comma d b (unary v.val++r) i l
+  have fetch := read_exact d v.val 0 (.comma::b) r i l stop
+  have restore : unary v.val ++ (.comma::b) = field v.val++b := by simp [field,List.append_assoc]
+  rw [Nat.zero_add,restore] at fetch
+  have g := greedy_exact d v (field v.val++b) r i l
+  exact seq (seq (seq (seq a fetch) g) (label_exact d v (chosen d v) (cost d v) (field v.val++b) r i l))
+    (cleanup_exact d v (cost d v) (field v.val++b) r i (field (chosen d v)++l))
+
+private theorem scan (xs : List (Fin n)) (b i l : List Symbol) :
+    step^[scanTime d xs] (q d .test 0 0 0 b (blockWord xs).reverse i l) =
+    q d (.copy .ids) 0 0 0 (blockWord xs++b) [] i (labelWord d xs++l) := by
+  induction xs using List.reverseRecOn generalizing b i l with
+  | nil => rfl
+  | append_singleton xs v ih =>
+    have one := visit d v b (blockWord xs).reverse i l (word_boundary xs)
+    have rest := ih (field v.val++b) i (field (chosen d v)++l)
+    have order : scanTime d (xs++[v]) = visitTime d v+scanTime d xs := by simp [scanTime]; omega
+    rw [order,block_snoc,List.reverse_append,reversed_field]
+    simpa [labelWord,List.append_assoc,TournamentTM2UnaryRecordRead.record_append] using seq one rest
+
+/-- All chosen labels have now been collected; the old prefix has remained
+the input to every call. The block ID source is restored in its original order. -/
+theorem tagging_exact (xs : List (Fin n)) (i l : List Symbol) :
+    step^[(blockWord xs).length+1+scanTime d xs] (q d .reverse 0 0 0 (blockWord xs) [] i l) =
+      q d (.copy .ids) 0 0 0 (blockWord xs) [] i (labelWord d xs++l) := by
+  have h := seq (reverse_exact d (blockWord xs) i l) (scan d xs [] i l)
+  simpa only [List.append_nil] using h
+
+private def fromWord (c : Copy) (b : List Symbol) := match c with
+  | .ids => b | .prefixIDs => ids d.p | .prefixLabels => labels d.p
+private def destWord (c : Copy) (i l : List Symbol) := match c with
+  | .ids | .prefixIDs => i | .prefixLabels => l
+private def copied (c : Copy) (b i l : List Symbol) := match c with
+  | .ids => bank d 0 0 0 b [] (b++i) l
+  | .prefixIDs => bank d 0 0 0 b [] (ids d.p++i) l
+  | .prefixLabels => bank d 0 0 0 b [] i (labels d.p++l)
+
+private theorem copy_exact (c : Copy) (b i l : List Symbol) :
+    step^[2*(fromWord d c b).length+2] (q d (.copy c) 0 0 0 b [] i l) =
+      some (cfg (afterCopy c) (copied d c b i l)) := by
+  let s := bank d 0 0 0 b [] i l
+  have before : (copyPorts c).frame s (fromWord d c b) (destWord c i l) [] = s := by cases c <;> allPorts
+  have after : (copyPorts c).frame s (fromWord d c b) (fromWord d c b++destWord c i l) [] = copied d c b i l := by
+    cases c <;> allPorts
+  have h := word_exact program (copyPorts c) (.copy c) (.back c) (afterCopy c) rfl rfl s (fromWord d c b) (destWord c i l)
+  simpa only [before,after,q,s] using h
+
+def elapsed (xs : List (Fin n)) :=
+  (blockWord xs).length+1+scanTime d xs+(2*(blockWord xs).length+2)+(2*(ids d.p).length+2)+(2*(labels d.p).length+2)
+
+theorem block_exact (xs : List (Fin n)) (i l : List Symbol) :
+    (next (TM2.step program))^[elapsed d xs] (some (cfg .reverse (bank d 0 0 0 (blockWord xs) [] i l))) =
+      some (cfg .done (bank d 0 0 0 (blockWord xs) [] (ids d.p++blockWord xs++i) (labels d.p++labelWord d xs++l))) := by
+  let b := blockWord xs
+  let w := labelWord d xs++l
+  have h := seq (seq (seq (tagging_exact d xs i l) (copy_exact d .ids b i w))
+    (copy_exact d .prefixIDs b (b++i) w)) (copy_exact d .prefixLabels b (ids d.p++(b++i)) w)
+  simpa only [copied,fromWord,afterCopy,elapsed,b,w,List.append_assoc] using h
+
+def tagged [NeZero k] (xs : List (Fin n)) := xs.map (tag (greedyNat d.adj d.t d.p d.future d.s))
+
+theorem chosen_original [NeZero k] (v : Fin n) :
+    chosen d v = (greedyNat d.adj d.t d.p d.future d.s v : ℕ) :=
+  TournamentTM2GreedyLabel.original_label d.adj v d.p d.s d.t d.future d.out d.saved
+
+theorem tagged_words [NeZero k] (xs : List (Fin n)) :
+    ids (tagged d xs) = blockWord xs ∧ labels (tagged d xs) = labelWord d xs := by
+  have hf := funext (chosen_original d)
+  simp only [ids,labels,tagged,blockWord,labelWord,List.map_map,Function.comp_def,tag,hf,and_self]
+
+/-- Both materialized result words encode the prefix that the original
+recursion passes to the next block. Empty blocks and duplicate sample draws
+follow the same code path as the other valid inputs. -/
+theorem updated_exact [NeZero k] (xs : List (Fin n)) (i l : List Symbol) :
+    (next (TM2.step program))^[elapsed d xs] (some (cfg .reverse (bank d 0 0 0 (blockWord xs) [] i l))) =
+      some (cfg .done (bank d 0 0 0 (blockWord xs) [] (ids (d.p++tagged d xs)++i) (labels (d.p++tagged d xs)++l))) := by
+  have h₁ : ids (d.p++tagged d xs) = ids d.p++blockWord xs := by
+    rw [← (tagged_words d xs).1]; simp [ids]
+  have h₂ : labels (d.p++tagged d xs) = labels d.p++labelWord d xs := by
+    rw [← (tagged_words d xs).2]; simp [labels]
+  rw [h₁,h₂]
+  exact block_exact d xs i l
+
+/-- Uniform numerical budget per vertex; independent of its ID and even
+defined for n=0. A and B are the lengths of the two paired source records. -/
+def maxScore := d.t^2*d.p.length+d.future*d.s.length
+def passBound (v : List (Fin n × Fin k)) := 4*((ids v).length+(labels v).length)+v.length*(5*n^2+6*n+2*k+5)+5
+def vertexBudget :=
+  let w := passBound (k:=k) d.p + passBound (k:=k) d.s +
+    TournamentTM2WeightedScore.arithmeticTime d.t d.future d.p.length d.s.length
+  2*k+2+k*(w+4*maxScore d+3*k+10+1)+(k+2)
+
+theorem greedy_bound (v : Fin n) : TournamentTM2GreedyLabel.bound (data d v) k = vertexBudget d := by
+  simp only [TournamentTM2GreedyLabel.bound,TournamentTM2GreedyLabel.perLabel,TournamentTM2GreedyLabel.maxScore,
+    TournamentTM2WeightedScore.bound,TournamentTM2WeightedScore.sumBound,TournamentTM2ScoreSum.bound,
+    TournamentTM2WeightedScore.passData,TournamentTM2BlockEmit.data,TournamentTM2GreedyLabel.typedData,vertexBudget,
+    passBound,maxScore,TournamentTM2GreedyLabel.lower,List.length_map,
+    TournamentTM2ScoreSum.idWord,TournamentTM2ScoreSum.labelWord,ids,labels,List.map_map,Function.comp_def]
+
+theorem cost_le (v : Fin n) : cost d v ≤ maxScore d := by
+  unfold cost TournamentTM2GreedyLabel.bestValue
+  cases hb : TournamentTM2GreedyLabel.best (data d v) k with
+  | none => exact Nat.zero_le _
+  | some a =>
+    have h := TournamentNaturalScoring.score_le_size d.adj d.t (TournamentTM2GreedyLabel.lower d.p) d.future
+      (TournamentTM2GreedyLabel.lower d.s) v a
+    simpa only [TournamentTM2GreedyLabel.value,TournamentTM2WeightedScore.value,data,TournamentTM2GreedyLabel.typedData,
+      TournamentTM2GreedyLabel.lower,List.length_map,maxScore,Option.map_some,Option.getD_some] using h
+
+def perVertex := vertexBudget d + 2*n+k+maxScore d+6
+def bound (xs : List (Fin n)) := 3*(blockWord xs).length+2*((ids d.p).length+(labels d.p).length)+xs.length*perVertex d+8
+
+theorem elapsed_le [NeZero k] (xs : List (Fin n)) : elapsed d xs ≤ bound d xs := by
+  have site (v : Fin n) : visitTime d v ≤ perVertex d := by
+    have hg := TournamentTM2GreedyLabel.elapsed_le (data d v) k
+    rw [greedy_bound] at hg
+    have hc := cost_le d v
+    have ha : chosen d v < k := by rw [chosen_original]; exact Fin.isLt _
+    have hv := v.isLt
+    unfold visitTime greedyTime perVertex
+    omega
+  have hs : (xs.map (visitTime d)).sum ≤ xs.length*perVertex d := by
+    induction xs with
+    | nil => simp
+    | cons x xs ih =>
+      simp only [List.map_cons,List.sum_cons,List.length_cons,Nat.succ_mul]
+      exact le_trans (Nat.add_le_add (site x) ih) (by omega)
+  unfold elapsed bound scanTime
+  omega
+
+def updated_in_time [NeZero k] (xs : List (Fin n)) (i l : List Symbol) :
+    StateTransition.EvalsToInTime machine.step (cfg .reverse (bank d 0 0 0 (blockWord xs) [] i l))
+      (some (cfg .done (bank d 0 0 0 (blockWord xs) [] (ids (d.p++tagged d xs)++i) (labels (d.p++tagged d xs)++l))))
+      (bound d xs) :=
+  ⟨⟨_,updated_exact d xs i l⟩,elapsed_le d xs⟩
+
+def caller_updated_in_time [NeZero k] {K L : Type} [DecidableEq K] (ports : Stack ≃ K)
+    (M : L → Command K L) (pc : Stage → L)
+    (ok : ∀ s, s ≠ .done → M (pc s) = TournamentTM2Relabel.statement ports pc (program s))
+    (xs : List (Fin n)) (i l : List Symbol) :
+    StateTransition.EvalsToInTime (TM2.step M)
+      (cfg (pc .reverse) (bank d 0 0 0 (blockWord xs) [] i l ∘ ports.symm))
+      (some (cfg (pc .done) (bank d 0 0 0 (blockWord xs) [] (ids (d.p++tagged d xs)++i)
+        (labels (d.p++tagged d xs)++l) ∘ ports.symm))) (bound d xs) :=
+  TournamentTM2Relabel.terminal_run ports pc program M .done rfl ok _ _ rfl (updated_in_time d xs i l)
+
+theorem emit_cons [NeZero k] (b : List (Fin n)) (bs : List (List (Fin n)))
+    (schedule : TournamentTM2RadixEnumeration.Schedule k d.t (b::bs))
+    (hs : d.s = TournamentTM2RadixEnumeration.decode k d.t bs.flatten schedule.1)
+    (hf : d.future=bs.flatten.length) :
+    TournamentTM2RadixEnumeration.emit (greedyNat d.adj d.t) d.t d.p (b::bs) schedule =
+      tagged d b ++ TournamentTM2RadixEnumeration.emit (greedyNat d.adj d.t) d.t (d.p++tagged d b) bs schedule.2 := by
+  simp only [TournamentTM2RadixEnumeration.emit,tagged,hs,hf]
+
+end TournamentTM2BlockEmit
+
+end
+
+-- Source module: TournamentTM2KeepBestRecord
+section
+
+namespace TournamentTM2KeepBestRecord
+
+open Computability Turing
+open TournamentTM2UnaryDouble (Symbol Command unary)
+open TournamentTM2Arithmetic (cfg AddPorts)
+open TournamentTM2RecordCopy (word_exact forwardStmt backStmt)
+open TournamentTM2UnaryCompare (compareStatement restoreStatement compare_bank_exact)
+open TournamentTM2Cleanup (clearStatement clear_bank_exact)
+open TournamentTimedTransfer (next)
+open TournamentTM2UnaryRecordRead (record)
+open TournamentRankingEncoding (encode)
+
+/-- Candidate word/cost, incumbent word/cost, and one scratch port. -/
+abbrev Ports (K : Type) := Fin 5 ↪ K
+
+inductive Stage where
+  | compare | restore (o : Ordering) | install | clearCost
+  | word | wordBack | cost | costBack | done
+  deriving DecidableEq, Fintype
+
+variable {K L : Type} [DecidableEq K]
+
+def wordPorts (p : Ports K) : AddPorts K where
+  src := p 0
+  dst := p 2
+  tmp := p 4
+  sd := by simp
+  ts := by simp
+  td := by simp
+
+def costPorts (p : Ports K) : AddPorts K where
+  src := p 1
+  dst := p 3
+  tmp := p 4
+  sd := by simp
+  ts := by simp
+  td := by simp
+
+def after (o : Ordering) : Stage := if o = .lt then .install else .done
+
+def code (p : Ports K) (pc : Stage → L) : Stage → Command K L
+  | .compare => compareStatement (costPorts p) (pc .compare) (fun o => pc (.restore o))
+  | .restore o => restoreStatement (costPorts p) (pc (.restore o)) (pc (after o))
+  | .install => clearStatement (p 2) (pc .install) (pc .clearCost)
+  | .clearCost => clearStatement (p 3) (pc .clearCost) (pc .word)
+  | .word => forwardStmt (wordPorts p) (pc .word) (pc .wordBack)
+  | .wordBack => backStmt (wordPorts p) (pc .wordBack) (pc .cost)
+  | .cost => forwardStmt (costPorts p) (pc .cost) (pc .costBack)
+  | .costBack => backStmt (costPorts p) (pc .costBack) (pc .done)
+  | .done => .halt
+
+def Implements (M : L → Command K L) (p : Ports K) (pc : Stage → L) : Prop :=
+  ∀ s, s ≠ .done → M (pc s) = code p pc s
+
+def installed (p : Ports K) (bank : K → List Symbol) :=
+  Function.update (Function.update bank (p 2) (bank (p 0))) (p 3) (bank (p 1))
+
+def result (p : Ports K) (bank : K → List Symbol) (a b : ℕ) :=
+  if a<b then installed p bank else bank
+
+def installTime (candidate incumbent : List Symbol) (a b : ℕ) :=
+  incumbent.length+2*candidate.length+b+2*a+6
+
+def chooseTime (candidate incumbent : List Symbol) (a b : ℕ) :=
+  2*min a b+2+(if a<b then installTime candidate incumbent a b else 0)
+
+private theorem seq {X : Type*} {f : X → X} {x y z : X} {i j : ℕ}
+    (h : f^[i] x=y) (k : f^[j] y=z) : f^[i+j] x=z := by
+  rw [Nat.add_comm i j,Function.iterate_add_apply,h,k]
+
+private theorem copy_empty (M : L → Command K L) (p : AddPorts K) (f b done : L)
+    (hf : M f = forwardStmt p f b) (hb : M b = backStmt p b done)
+    (s : K → List Symbol) (hd : s p.dst = []) (ht : s p.tmp = []) :
+    (next (TM2.step M))^[2*(s p.src).length+2] (some (cfg f s)) =
+      some (cfg done (Function.update s p.dst (s p.src))) := by
+  have align (dst : List Symbol) : p.frame s (s p.src) dst [] = Function.update s p.dst dst := by
+    funext i
+    by_cases hs : i=p.src
+    · subst i; simp [Function.update_of_ne p.sd]
+    by_cases hdst : i=p.dst
+    · subst i; simp
+    by_cases htmp : i=p.tmp
+    · subst i; simp [Function.update_of_ne p.td,ht]
+    rw [TournamentTM2Arithmetic.frame_outside _ _ _ _ _ hs hdst htmp,Function.update_of_ne hdst]
+  have initial : p.frame s (s p.src) [] [] = s := by
+    rw [align,←hd,Function.update_eq_self]
+  have h := word_exact M p f b done hf hb s (s p.src) []
+  rw [initial,List.append_nil,align] at h
+  exact h
+
+variable (M : L → Command K L) (p : Ports K) (pc : Stage → L) (ok : Implements M p pc)
+  (s : K → List Symbol) (a b : ℕ) (ha : s (p 1)=unary a) (hb : s (p 3)=unary b) (ht : s (p 4)=[])
+
+include ok ha hb ht in
+/-- Unconditionally install the first candidate, even if the retained contents
+were assigned a lower score. The candidate is copied and the scratch restored. -/
+theorem install_exact :
+    (next (TM2.step M))^[installTime (s (p 0)) (s (p 2)) a b] (some (cfg (pc .install) s)) =
+      some (cfg (pc .done) (installed p s)) := by
+  let erasedWord := Function.update s (p 2) []
+  let erased := Function.update erasedWord (p 3) []
+  let copied := Function.update erased (p 2) (s (p 0))
+  have clearW := clear_bank_exact M (p 2) (pc .install) (pc .clearCost) (ok _ (by decide)) s
+  have clearC := clear_bank_exact M (p 3) (pc .clearCost) (pc .word) (ok _ (by decide)) erasedWord
+  have hc : (erasedWord (p 3)).length = b := by simp [erasedWord,hb,unary]
+  rw [hc] at clearC
+  have oldW : erased (wordPorts p).dst = [] := by simp [erased,erasedWord,wordPorts]
+  have tmpW : erased (wordPorts p).tmp = [] := by simp [erased,erasedWord,wordPorts,ht]
+  have cpW := copy_empty M (wordPorts p) (pc .word) (pc .wordBack) (pc .cost)
+    (ok _ (by decide)) (ok _ (by decide)) erased oldW tmpW
+  have cw : erased (wordPorts p).src = s (p 0) := by simp [erased,erasedWord,wordPorts]
+  rw [cw] at cpW
+  have oldC : copied (costPorts p).dst = [] := by simp [copied,erased,erasedWord,costPorts]
+  have tmpC : copied (costPorts p).tmp = [] := by simp [copied,erased,erasedWord,costPorts,ht]
+  have cpC := copy_empty M (costPorts p) (pc .cost) (pc .costBack) (pc .done)
+    (ok _ (by decide)) (ok _ (by decide)) copied oldC tmpC
+  have cc : copied (costPorts p).src = s (p 1) := by simp [copied,erased,erasedWord,costPorts]
+  rw [cc] at cpC
+  have cs : (s (p 1)).length = a := by simp [ha,unary]
+  rw [cs] at cpC
+  have finalBank : Function.update copied (costPorts p).dst (s (p 1)) = installed p s := by
+    funext i
+    by_cases hi : i=p 3
+    · subst i; simp [costPorts,installed]
+    · by_cases hj : i=p 2
+      · subst i; simp [copied,costPorts,installed]
+      · simp [copied,erased,erasedWord,costPorts,installed,hi,hj]
+  rw [finalBank] at cpC
+  have h := seq (seq (seq clearW clearC) cpW) cpC
+  have time : (s (p 2)).length+1+(b+1)+(2*(s (p 0)).length+2)+(2*a+2) =
+      installTime (s (p 0)) (s (p 2)) a b := by unfold installTime; omega
+  rw [time] at h
+  exact h
+
+include ok ha hb ht in
+/-- The original incumbent survives equal costs, even when its word differs
+from the candidate. A higher-cost candidate also returns immediately. -/
+theorem choose_exact :
+    (next (TM2.step M))^[chooseTime (s (p 0)) (s (p 2)) a b] (some (cfg (pc .compare) s)) =
+      some (cfg (pc .done) (result p s a b)) := by
+  have cmp := compare_bank_exact M (costPorts p) (pc .compare) (fun o => pc (.restore o)) (fun o => pc (after o))
+    (ok _ (by decide)) (fun o => ok _ (by simp)) s a b ha hb ht
+  by_cases h : a<b
+  · have hh : after (compare a b) = .install := by simp [after,Nat.compare_eq_lt,h]
+    rw [hh] at cmp
+    simpa only [chooseTime,result,if_pos h] using seq cmp (install_exact M p pc ok s a b ha hb ht)
+  · have hh : after (compare a b) = .done := by simp [after,Nat.compare_eq_lt,h]
+    rw [hh] at cmp
+    simpa only [chooseTime,result,if_neg h,Nat.add_zero] using cmp
+
+include ok ha hb ht in
+def caller_install_in_time :
+    StateTransition.EvalsToInTime (TM2.step M) (cfg (pc .install) s) (some (cfg (pc .done) (installed p s)))
+      (installTime (s (p 0)) (s (p 2)) a b) := ⟨⟨_,install_exact M p pc ok s a b ha hb ht⟩,le_rfl⟩
+
+include ok ha hb ht in
+def caller_choose_in_time :
+    StateTransition.EvalsToInTime (TM2.step M) (cfg (pc .compare) s) (some (cfg (pc .done) (result p s a b)))
+      (chooseTime (s (p 0)) (s (p 2)) a b) := ⟨⟨_,choose_exact M p pc ok s a b ha hb ht⟩,le_rfl⟩
+
+theorem chooseTime_le {n : ℕ} (candidate incumbent : Equiv.Perm (Fin n)) {a b : ℕ} (ha : a≤n^2) (hb : b≤n^2) :
+    chooseTime (record (encode candidate)) (record (encode incumbent)) a b ≤ 8*n^2+8 := by
+  have h₁ := TournamentUnaryRecordStorage.rank_length candidate
+  have h₂ := TournamentUnaryRecordStorage.rank_length incumbent
+  have hm := Nat.min_le_left a b
+  unfold chooseTime installTime
+  split <;> omega
+
+include ok ha hb ht in
+def caller_rank_in_time {n : ℕ} (candidate incumbent : Equiv.Perm (Fin n))
+    (hc : s (p 0) = record (encode candidate)) (hi : s (p 2) = record (encode incumbent))
+    (hca : a ≤ n^2) (hib : b ≤ n^2) :
+    StateTransition.EvalsToInTime (TM2.step M) (cfg (pc .compare) s) (some (cfg (pc .done) (result p s a b))) (8*n^2+8) := by
+  let h := caller_choose_in_time M p pc ok s a b ha hb ht
+  refine { h with steps_le_m := h.steps_le_m.trans ?_ }
+  rw [hc,hi]
+  exact chooseTime_le candidate incumbent hca hib
+
+def winner {α : Type*} (cost : α → ℕ) (old candidate : α) :=
+  if cost candidate < cost old then candidate else old
+
+/-- The low-level strict test is precisely the next update of the original
+left-to-right first-minimum choice, including duplicate-cost candidates. -/
+theorem best_append {α : Type*} (cost : α → ℕ) (base candidate : α) (xs : List α) :
+    TournamentCandidateSearch.best cost base (xs++[candidate]) =
+      winner cost (TournamentCandidateSearch.best cost base xs) candidate := by
+  unfold TournamentCandidateSearch.best
+  change ((base::xs++[candidate]).argmin cost).getD base = _
+  rw [show base::xs++[candidate] = (base::xs)++[candidate] by rfl,List.argmin_concat]
+  cases h : (base::xs).argmin cost with
+  | none => simp only [List.argmin_eq_none] at h; contradiction
+  | some old =>
+    simp only [Option.getD_some,winner]
+    split <;> rfl
+
+/-- The returned record and score are the reference search on the candidate
+list extended by one. This applies to any representation of the candidates. -/
+theorem result_best_append {α : Type*} (word : α → List Symbol) (cost : α → ℕ)
+    (base candidate : α) (xs : List α) (p : Ports K) (s : K → List Symbol)
+    (hc : s (p 0) = word candidate) (ha : s (p 1) = unary (cost candidate))
+    (hi : s (p 2) = word (TournamentCandidateSearch.best cost base xs))
+    (hb : s (p 3) = unary (cost (TournamentCandidateSearch.best cost base xs))) :
+    let old := TournamentCandidateSearch.best cost base xs
+    let new := TournamentCandidateSearch.best cost base (xs++[candidate])
+    let returned := result p s (cost candidate) (cost old)
+    returned (p 2) = word new ∧ returned (p 3) = unary (cost new) := by
+  dsimp only
+  rw [best_append]
+  by_cases h : cost candidate < cost (TournamentCandidateSearch.best cost base xs) <;>
+    simp [result,winner,installed,h,hc,ha,hi,hb]
+
+def program := code (Function.Embedding.refl (Fin 5)) id
+def machine : FinTM2 where
+  K := Fin 5
+  k₀ := 0
+  k₁ := 2
+  Γ _ := Symbol
+  Λ := Stage
+  main := .compare
+  σ := Bool
+  initialState := false
+  m := program
+
+end TournamentTM2KeepBestRecord
+
+end
+
+-- Source module: TournamentTM2RadixGroup
+section
+
+namespace TournamentTM2RadixGroup
+
+open Turing Computability
+open TournamentTM2UnaryDouble (Symbol Command unary jump)
+open TournamentTM2Arithmetic (AddPorts MulPorts cfg)
+open TournamentTM2RadixCounter (word)
+open TournamentTimedTransfer (next)
+
+inductive Slot where | scale | labels | future | output | draw | radix | duplicate | tmp | saved
+  deriving DecidableEq
+instance : Fintype Slot where
+  elems := {.scale,.labels,.future,.output,.draw,.radix,.duplicate,.tmp,.saved}
+  complete s := by cases s <;> simp
+
+abbrev Stack (m : ℕ) := Slot ⊕ Fin m
+abbrev p {m : ℕ} (s : Slot) : Stack m := .inl s
+
+def copyPorts (m : ℕ) : AddPorts (Stack m) := ⟨p .scale,p .duplicate,p .tmp,by simp,by simp,by simp⟩
+def src (base : Bool) : Slot := if base then .labels else .scale
+def dst (base : Bool) : Slot := if base then .radix else .draw
+def times (base : Bool) : Slot := if base then .future else .duplicate
+
+def mulPorts (m : ℕ) (b : Bool) : MulPorts (Stack m) where
+  src := p (src b)
+  dst := p (dst b)
+  tmp := p .tmp
+  times := p (times b)
+  saved := p .saved
+  sd := by cases b <;> simp [src,dst]
+  ts := by cases b <;> simp [src]
+  td := by cases b <;> simp [dst]
+  separate := by cases b <;> simp [times]
+  timesOutside := by cases b <;> simp [times,src,dst]
+  savedOutside := by cases b <;> simp [src,dst]
+
+def initPorts (m : ℕ) : MulPorts (Stack m) where
+  src := p .draw
+  dst := p .duplicate
+  tmp := p .tmp
+  times := p .radix
+  saved := p .output
+  sd := by simp
+  ts := by simp
+  td := by simp
+  separate := by simp
+  timesOutside := by simp
+  savedOutside := by simp
+
+inductive Label where
+  | check | copy | copyBack | mult (b : Bool) | add (b : Bool) | addBack (b : Bool) | mulBack (b : Bool)
+  | clearDup | init (pc : TournamentTM2RadixInit.Label) | clearDraw | clearRadix | done
+  deriving DecidableEq,Fintype
+
+def initPC : TournamentTM2RadixInit.Label → Label
+  | .ready | .noChoices => .clearDraw
+  | pc => .init pc
+
+def afterMul (b : Bool) : Label := if b then .init .check else .clearDup
+
+def program (m : ℕ) : Label → Command (Stack m) Label
+  | .check => .peek (p .future) (fun _ z => z.isSome) (.branch id (jump .copy) (jump .done))
+  | .copy => TournamentTM2Arithmetic.addStatement (copyPorts m) .copy .copyBack
+  | .copyBack => TournamentTM2BoolScan.moveStatement (p .tmp) (p .scale) .copyBack (.mult false)
+  | .mult b => TournamentTM2Arithmetic.multiplyStatement (mulPorts m b) (.add b) (.mulBack b)
+  | .add b => TournamentTM2Arithmetic.addStatement (mulPorts m b).toAddPorts (.add b) (.addBack b)
+  | .addBack b => TournamentTM2BoolScan.moveStatement (p .tmp) (p (src b)) (.addBack b) (.mult b)
+  | .mulBack b => TournamentTM2BoolScan.moveStatement (p .saved) (p (times b)) (.mulBack b) (afterMul b)
+  | .clearDup => TournamentTM2Cleanup.clearStatement (p .duplicate) .clearDup (.mult true)
+  | .init q => TournamentTM2RadixInit.code (initPorts m) initPC q
+  | .clearDraw => TournamentTM2Cleanup.clearStatement (p .draw) .clearDraw .clearRadix
+  | .clearRadix => TournamentTM2Cleanup.clearStatement (p .radix) .clearRadix .done
+  | .done => .halt
+
+def bank {m : ℕ} (t k f : ℕ) (out : List Symbol) (d b x : ℕ) (ext : Fin m → List Symbol) : Stack m → List Symbol
+  | .inl .scale => unary t
+  | .inl .labels => unary k
+  | .inl .future => unary f
+  | .inl .output => out
+  | .inl .draw => unary d
+  | .inl .radix => unary b
+  | .inl .duplicate => unary x
+  | .inl .tmp | .inl .saved => []
+  | .inr j => ext j
+
+def machine (m : ℕ) : FinTM2 where
+  K := Stack m
+  k₀ := p .scale
+  k₁ := p .output
+  Γ _ := Symbol
+  Λ := Label
+  main := .check
+  σ := Bool
+  initialState := false
+  m := program m
+
+def group (t k f : ℕ) := TournamentTM2RadixInit.zeroDigits (TournamentTM2DrawBudget.draws t f) (f*k)
+def elapsed (t k f : ℕ) := if f=0 then 1 else
+  1+(2*t+2)+(t*(2*t+4)+2)+(t+1)+(f*(2*k+4)+2)+TournamentTM2RadixInit.elapsed (t^2) (f*k)+(t^2+1)+(f*k+1)
+def bound (t k f : ℕ) := 2*t^2*(f*k)+7*t^2+3*(f*k)+7*t+4*f+14
+
+private theorem chain {A : Type*} {f : A → A} {x y z : A} {a b : ℕ}
+    (ha : f^[a] x=y) (hb : f^[b] y=z) : f^[a+b] x=z := by rw [Nat.add_comm a b,Function.iterate_add_apply,ha,hb]
+local macro "group_ext" : tactic => `(tactic| (funext j; rcases j with slot | j <;> first | (cases slot <;> rfl) | rfl))
+
+variable {m : ℕ} (ext : Fin m → List Symbol)
+
+theorem group_exact (t k f : ℕ) (hk : 0 < k) (out : List Symbol) :
+    (next (TM2.step (program m)))^[elapsed t k f] (some (cfg Label.check (bank t k f out 0 0 0 ext))) =
+      some (cfg .done (bank t k f (word (group t k f)++out) 0 0 0 ext)) := by
+  cases f with
+  | zero =>
+    simp [elapsed,group,TournamentTM2DrawBudget.draws,TournamentTM2RadixInit.zeroDigits,word,cfg,next,TM2.step,
+      program,TM2.stepAux,jump,bank,unary]
+  | succ a =>
+    let f := a+1
+    let b := f*k
+    let d := t^2
+    let base := bank t k f out 0 0 0 ext
+    have pos : 0<b := Nat.mul_pos (by simp [f]) hk
+    have first : (next (TM2.step (program m)))^[1] (some (cfg Label.check base)) = some (cfg .copy base) := by
+      simp [base,f,cfg,next,TM2.step,program,TM2.stepAux,jump,bank,unary,List.replicate_succ]
+    have cf (x : ℕ) : (copyPorts m).frame base (unary t) (unary x) [] = bank t k f out 0 0 x ext := by group_ext
+    have cz : (copyPorts m).frame base (unary t) [] [] = base := cf 0
+    have cp := TournamentTM2Arithmetic.copy_exact (program m) (copyPorts m) .copy .copyBack (.mult false) rfl rfl base t
+    rw [cz,cf] at cp
+    have sf (x : ℕ) : (mulPorts m false).frame base (unary t) (unary x) [] (unary t) [] = bank t k f out x 0 t ext := by group_ext
+    have sq := TournamentTM2Arithmetic.multiply_exact (program m) (mulPorts m false) (.mult false) (.add false)
+      (.addBack false) (.mulBack false) .clearDup rfl rfl rfl rfl base t t 0
+    rw [Nat.zero_add,← pow_two,sf,sf] at sq
+    have clr := TournamentTM2Cleanup.clear_bank_exact (program m) (p .duplicate) .clearDup (.mult true) rfl (bank t k f out d 0 t ext)
+    have ce : Function.update (bank t k f out d 0 t ext) (p .duplicate) [] = bank t k f out d 0 0 ext := by group_ext
+    rw [ce,show (bank t k f out d 0 t ext (p .duplicate)).length=t by simp [bank,unary]] at clr
+    have bf (x : ℕ) : (mulPorts m true).frame (bank t k f out d 0 0 ext) (unary k) (unary x) [] (unary f) [] =
+        bank t k f out d x 0 ext := by group_ext
+    have mul := TournamentTM2Arithmetic.multiply_exact (program m) (mulPorts m true) (.mult true) (.add true)
+      (.addBack true) (.mulBack true) (.init .check) rfl rfl rfl rfl (bank t k f out d 0 0 ext) k f 0
+    rw [Nat.zero_add,bf,bf] at mul
+    have fr (w : List Symbol) : (initPorts m).frame base (unary d) [] [] (unary b) w = bank t k f w d b 0 ext := by group_ext
+    have ok : TournamentTM2RadixInit.Implements (program m) (initPorts m) initPC := by
+      intro q hr hn; cases q <;> first | rfl | contradiction
+    have append := TournamentTM2RadixInit.init_exact (program m) (initPorts m) initPC ok base d b out
+    rw [fr,fr] at append
+    have ready : TournamentTM2RadixInit.exitLabel d b = .ready := by
+      simp [TournamentTM2RadixInit.exitLabel,TournamentTM2RadixInit.valid,pos]
+    have outEq : TournamentTM2RadixInit.result d b out = word (group t k f)++out := by
+      simp [TournamentTM2RadixInit.result,TournamentTM2RadixInit.valid,pos,group,TournamentTM2DrawBudget.draws,f,b,d]
+    rw [ready,outEq] at append
+    let w := word (group t k f)++out
+    have cd := TournamentTM2Cleanup.clear_bank_exact (program m) (p .draw) .clearDraw .clearRadix rfl (bank t k f w d b 0 ext)
+    have cr := TournamentTM2Cleanup.clear_bank_exact (program m) (p .radix) .clearRadix .done rfl (bank t k f w 0 b 0 ext)
+    have eqD : Function.update (bank t k f w d b 0 ext) (p .draw) [] = bank t k f w 0 b 0 ext := by group_ext
+    have eqR : Function.update (bank t k f w 0 b 0 ext) (p .radix) [] = bank t k f w 0 0 0 ext := by group_ext
+    rw [eqD,show (bank t k f w d b 0 ext (p .draw)).length = d by simp [bank,unary]] at cd
+    rw [eqR,show (bank t k f w 0 b 0 ext (p .radix)).length = b by simp [bank,unary]] at cr
+    have h := chain (chain (chain (chain (chain (chain (chain first cp) sq) clr) mul) append) cd) cr
+    simpa only [elapsed,Nat.succ_ne_zero,if_false,f,b,d,w,base,initPC,cfg,TournamentTM2Cleanup.config] using h
+
+theorem elapsed_le (t k f : ℕ) (hk : 0 < k) : elapsed t k f ≤ bound t k f := by
+  cases f with
+  | zero => simp [elapsed,bound]
+  | succ f =>
+    have pos : 0<(f+1)*k := Nat.mul_pos (by omega) hk
+    have init := TournamentTM2RadixInit.elapsed_le (t^2) ((f+1)*k)
+    simp [TournamentTM2RadixInit.result,TournamentTM2RadixInit.valid,pos,TournamentTM2RadixInit.word_length] at init
+    simp only [elapsed,Nat.succ_ne_zero,if_false,bound]
+    nlinarith
+
+theorem group_original {V : Type*} (k t : ℕ) (vs : List V) (c : TournamentTM2RadixEnumeration.Choice k t vs) :
+    group t k vs.length = TournamentTM2RadixLoop.zeroed (TournamentTM2RadixEnumeration.digitsFor _ c) := by
+  rw [TournamentTM2RadixLoop.zeroed,TournamentTM2RadixEnumeration.digitsFor_radices]
+  simp only [group,TournamentTM2RadixInit.zeroDigits,TournamentTM2DrawBudget.draws_length,List.map_replicate,
+    TournamentTM2RadixEnumeration.alphabet,List.length_product,List.length_finRange]
+
+def caller_group {K L : Type} [DecidableEq K] (layout : Stack m ≃ K) (M : L → Command K L) (link : Label → L)
+    (ok : ∀ pc, pc ≠ .done → M (link pc) = TournamentTM2Relabel.statement layout link (program m pc))
+    {V : Type*} (k t : ℕ) (hk : 0 < k) (vs : List V) (c : TournamentTM2RadixEnumeration.Choice k t vs) (out : List Symbol) :
+    StateTransition.EvalsToInTime (TM2.step M) (cfg (link .check) (bank t k vs.length out 0 0 0 ext ∘ layout.symm))
+      (some (cfg (link .done) (bank t k vs.length
+        (word (TournamentTM2RadixLoop.zeroed (TournamentTM2RadixEnumeration.digitsFor _ c))++out) 0 0 0 ext ∘ layout.symm)))
+      (bound t k vs.length) := by
+  have run := group_exact ext t k vs.length hk out
+  rw [group_original k t vs c] at run
+  exact TournamentTM2Relabel.terminal_run layout link (program m) M .done rfl ok _ _ rfl ⟨⟨_,run⟩,elapsed_le t k vs.length hk⟩
+
+section Sizes
+open TournamentTM2RadixEnumeration (Choice Schedule digitsFor draws pack)
+
+theorem digit_word_length {V : Type*} (k t : ℕ) (vs : List V) (c : Choice k t vs) :
+    (word (digitsFor _ c)).length = draws t vs*(vs.length*k) := by
+  rw [TournamentTM2RadixLoop.length_word,TournamentTM2RadixEnumeration.digitsFor_radices]
+  simp [TournamentTM2RadixEnumeration.alphabet,List.length_product]
+
+theorem draws_le {V : Type*} (t : ℕ) (vs : List V) : draws t vs ≤ t^2 := by
+  cases vs <;> simp [draws]
+
+theorem digit_word_le {V : Type*} (n k t : ℕ) (vs : List V) (c : Choice k t vs) (hn : vs.length ≤ n) :
+    (word (digitsFor _ c)).length ≤ t^2*(n*k) := by
+  rw [digit_word_length k t vs c]
+  exact Nat.mul_le_mul (draws_le t vs) (Nat.mul_le_mul_right k hn)
+
+theorem pack_word_le {V : Type*} (n k t : ℕ) (bs : List (List V)) (s : Schedule k t bs)
+    (hn : bs.flatten.length ≤ n) (hk : bs.length ≤ k) :
+    (word (pack k t bs s)).length ≤ k*(t^2*(n*k)) := by
+  have aux (xs : List (List V)) (sch : Schedule k t xs) (lim : xs.flatten.length ≤ n) :
+      (word (pack k t xs sch)).length ≤ xs.length*(t^2*(n*k)) := by
+    induction xs with
+    | nil => simp [pack,word]
+    | cons x xs ih =>
+      have tail : xs.flatten.length ≤ n := by simp only [List.flatten_cons,List.length_append] at lim; omega
+      have a := ih sch.2 tail
+      have b := digit_word_le n k t xs.flatten sch.1 tail
+      have len (us vs : List TournamentTM2RadixCounter.Digit) : (word (us++vs)).length = (word us).length+(word vs).length := by simp [word]
+      rw [pack,len,List.length_cons,Nat.succ_mul xs.length]
+      exact Nat.add_le_add a b
+  exact (aux bs s hn).trans (Nat.mul_le_mul_right _ hk)
+
+theorem record_vertices_le {n : ℕ} (vs : List (Fin n)) :
+    (TournamentTM2UnaryRecordRead.record (vs.map Fin.val)).length ≤ vs.length*n := by
+  induction vs with
+  | nil => simp
+  | cons v vs ih =>
+    simp only [List.map_cons,TournamentTM2UnaryRecordRead.record_cons,List.length_append,
+      TournamentTM2UnaryRecordRead.field_length,List.length_cons,Nat.succ_mul]
+    have := v.isLt
+    omega
+
+theorem window_bound {n : ℕ} (k t : ℕ) (vs : List (Fin n)) (c : Choice k t vs)
+    (low : List TournamentTM2RadixCounter.Digit) (hn : vs.length ≤ n) :
+    TournamentTM2SampleWindow.bound (vs.map Fin.val) low (digitsFor _ c) ≤
+      2*(word low).length+12*(t^2*(n*k))+t^2*(3*n^2+9)+5 := by
+  have size := digit_word_le n k t vs c hn
+  have recLen : (TournamentTM2UnaryRecordRead.record (vs.map Fin.val)).length ≤ n^2 := by
+    rw [pow_two]
+    exact (record_vertices_le vs).trans (Nat.mul_le_mul_right n hn)
+  have prod := Nat.mul_le_mul (draws_le t vs) (Nat.add_le_add_right (Nat.mul_le_mul_left 3 recLen) 9)
+  unfold TournamentTM2SampleWindow.bound
+  rw [TournamentTM2SampleInterface.length_digitsFor]
+  omega
+
+end Sizes
+
+end TournamentTM2RadixGroup
+
+end
+
+-- Source module: TournamentTM2StackInjection
+section
+
+namespace TournamentTM2StackInjection
+
+open Turing
+
+variable {I K L Q S G : Type} [DecidableEq I] [DecidableEq K]
+
+/-- Execute a component on named caller banks. Its finite code only uses the
+forward map. It reads and writes no caller bank outside that map. -/
+def statement (ports : I ↪ K) (pc : L → Q) : TM2.Stmt (fun _ : I => G) L S →
+    TM2.Stmt (fun _ : K => G) Q S
+  | .push i f q => .push (ports i) f (statement ports pc q)
+  | .peek i f q => .peek (ports i) f (statement ports pc q)
+  | .pop i f q => .pop (ports i) f (statement ports pc q)
+  | .load f q => .load f (statement ports pc q)
+  | .branch f l r => .branch f (statement ports pc l) (statement ports pc r)
+  | .goto f => .goto (pc ∘ f)
+  | .halt => .halt
+
+private noncomputable def overlay (p : I ↪ K) (base : K → List G) (localBank : I → List G)
+    (j : K) : List G := by
+  classical
+  exact if h : ∃ i, p i=j then localBank h.choose else base j
+
+omit [DecidableEq K] [DecidableEq I] in
+private theorem at_port (p : I ↪ K) (b : K → List G) (l : I → List G) (i : I) :
+    overlay p b l (p i) = l i := by
+  classical
+  unfold overlay
+  split
+  next h => exact congrArg l (p.injective h.choose_spec)
+  next h => exact False.elim (h ⟨i,rfl⟩)
+
+omit [DecidableEq K] [DecidableEq I] in
+private theorem outside (p : I ↪ K) (b : K → List G) (l : I → List G) (j : K) (h : ∀ i,p i ≠ j) :
+    overlay p b l j=b j := by classical exact dif_neg (by simpa using h)
+
+private theorem update_overlay (p : I ↪ K) (base : K → List G) (l : I → List G) (i : I) (xs) :
+    Function.update (overlay p base l) (p i) xs = overlay p base (Function.update l i xs) := by
+  funext j
+  by_cases h : ∃ a, p a=j
+  · obtain ⟨a,rfl⟩ := h
+    by_cases e : a=i
+    · subst a; simp [at_port]
+    · simp [Function.update_of_ne e,Function.update_of_ne (p.injective.ne e),at_port]
+  · have he : p i ≠ j := fun e => h ⟨i,e⟩
+    simp [Function.update_of_ne he.symm, outside p base _ j (fun a e => h ⟨a,e⟩)]
+
+private noncomputable def config (p : I ↪ K) (pc : L → Q) (base : K → List G)
+    (c : TM2.Cfg (fun _ : I => G) L S) : TM2.Cfg (fun _ : K => G) Q S :=
+  ⟨c.l.map pc,c.var,overlay p base c.stk⟩
+
+private theorem aux_step (p : I ↪ K) (pc : L → Q) (base : K → List G)
+    (q : TM2.Stmt (fun _ : I => G) L S) (r : S) (b : I → List G) :
+    TM2.stepAux (statement p pc q) r (overlay p base b) = config p pc base (TM2.stepAux q r b) := by
+  induction q generalizing r b with
+  | push i f q ih => simpa only [statement,TM2.stepAux,at_port,update_overlay] using ih r (Function.update b i (f r :: b i))
+  | peek i f q ih => simpa only [statement,TM2.stepAux,at_port] using ih (f r (b i).head?) b
+  | pop i f q ih => simpa only [statement,TM2.stepAux,at_port,update_overlay] using ih (f r (b i).head?) (Function.update b i (b i).tail)
+  | load f q ih => exact ih _ _
+  | branch f l q hl hr => cases h : f r <;> simp [statement,TM2.stepAux,h,hl,hr]
+  | goto f => rfl
+  | halt => rfl
+
+/-- An exact interface at named, live caller labels. The two bank projections
+specify only the component's ports. Every other bank keeps its initial word. -/
+def run (p : I ↪ K) (pc : L → Q) (P : L → TM2.Stmt (fun _ : I => G) L S)
+    (M : Q → TM2.Stmt (fun _ : K => G) Q S) (entry doneLabel : L)
+    (halt : P doneLabel=.halt) (code : ∀ l,l ≠ doneLabel → M (pc l)=statement p pc (P l))
+    (v w : S) (x y : I → List G) (b c : K → List G) (h₁ : ∀ i,b (p i)=x i)
+    (h₂ : ∀ i,c (p i)=y i) (h₃ : ∀ j,(∀ i,p i ≠ j) → c j=b j) {T : ℕ}
+    (cert : StateTransition.EvalsToInTime (TM2.step P) ⟨some entry,v,x⟩ (some ⟨some doneLabel,w,y⟩) T) :
+    StateTransition.EvalsToInTime (TM2.step M) ⟨some (pc entry),v,b⟩ (some ⟨some (pc doneLabel),w,c⟩) T := by
+  classical
+  have fixbank (localBank : I → List G) (globalBank : K → List G)
+      (hon : ∀ i,globalBank (p i)=localBank i) (hoff : ∀ j,(∀ i,p i ≠ j) → globalBank j=b j) :
+      overlay p b localBank = globalBank := by
+    funext j
+    by_cases h : ∃ i,p i=j
+    · obtain ⟨i,rfl⟩ := h; exact (at_port ..).trans (hon i).symm
+    · have off : ∀ i,p i ≠ j := fun i e => h ⟨i,e⟩
+      exact (outside _ _ _ _ off).trans (hoff j off).symm
+  have start : config p pc b ⟨some entry,v,x⟩ = ⟨some (pc entry),v,b⟩ := by
+    simp only [config,Option.map_some,fixbank x b h₁ (fun _ _ => rfl)]
+  have finish : config p pc b ⟨some doneLabel,w,y⟩ = ⟨some (pc doneLabel),w,c⟩ := by
+    simp only [config,Option.map_some,fixbank y c h₂ h₃]
+  refine ⟨⟨cert.steps,?_⟩,cert.steps_le_m⟩
+  rw [←start,←finish]
+  apply (TournamentTimedTransfer.timed_transfer (TM2.step P) (TM2.step M) (config p pc b) cert ?_).evals_in_steps
+  intro i hi state at_i
+  have alive := TournamentTM2Embedding.terminal_not_earlier P doneLabel halt _ _ cert.steps rfl cert.evals_in_steps i hi state at_i
+  rcases state with ⟨l,r,bank⟩
+  cases l with
+  | none => rfl
+  | some l =>
+    have hn : l≠doneLabel := fun e => alive (by simp [e])
+    simp only [config,Option.map_some,TM2.step,code l hn]
+    exact congrArg some (aux_step p pc b (P l) r bank)
+
+end TournamentTM2StackInjection
+
+end
+
+-- Source module: TournamentTM2SampledBlock
+section
+
+namespace TournamentTM2SampledBlock
+
+open Computability Turing
+open TournamentTM2UnaryDouble (Symbol Command unary)
+open TournamentTM2Arithmetic (cfg)
+open TournamentTM2RadixEnumeration (Choice digitsFor decode draws)
+open TournamentTM2RadixCounter (Digit word)
+
+inductive Aux where
+  | digits | undo | count | saved | futureIDs | value | index | tmp | vertex | skip | lowSaved
+  deriving DecidableEq
+instance : Fintype Aux where
+  elems := {.digits,.undo,.count,.saved,.futureIDs,.value,.index,.tmp,.vertex,.skip,.lowSaved}
+  complete q := by cases q <;> decide
+
+abbrev Stack := TournamentTM2BlockEmit.Stack ⊕ Aux
+local instance : DecidableEq TournamentTM2BlockEmit.Stack := TournamentTM2BlockEmit.machine.kDecidableEq
+local instance : Fintype TournamentTM2BlockEmit.Stack := TournamentTM2BlockEmit.machine.kFin
+instance : DecidableEq Stack := inferInstanceAs (DecidableEq (TournamentTM2BlockEmit.Stack ⊕ Aux))
+instance : Fintype Stack := inferInstanceAs (Fintype (TournamentTM2BlockEmit.Stack ⊕ Aux))
+abbrev BPC := TournamentTM2BlockEmit.Stage
+abbrev WPC := TournamentTM2SampleWindow.Label
+abbrev WStack := TournamentTM2SampleWindow.Stack 0
+abbrev sp (i : Fin 10) : Stack := .inl (.inl (.inl (.inr (.inr i))))
+abbrev kPort : Stack := .inl (.inl (.inr .width))
+
+def windowPort : WStack → Stack
+  | .inl .digits => .inr .digits | .inl .undo => .inr .undo
+  | .inl .count => .inr .count | .inl .saved => .inr .saved
+  | .inl .labels => kPort | .inl .vertices => .inr .futureIDs
+  | .inl .value => .inr .value | .inl .index => .inr .index
+  | .inl .tmp => .inr .tmp | .inl .vertex => .inr .vertex
+  | .inl .idsOut => sp 0 | .inl .labelsOut => sp 1
+  | .inr i => if i.val=0 then .inr .skip else .inr .lowSaved
+
+def win : WStack ↪ Stack := ⟨windowPort,by decide⟩
+inductive Stage where | window (pc : WPC) | emit (pc : BPC) | done deriving DecidableEq,Fintype
+def winPC : WPC → Stage | .done => .emit .reverse | q => .window q
+def emitPC : BPC → Stage | .done => .done | q => .emit q
+def program : Stage → Command Stack Stage
+  | .window q => TournamentTM2StackInjection.statement win winPC (TournamentTM2SampleWindow.program 0 q)
+  | .emit q => TournamentTM2StackInjection.statement Function.Embedding.inl emitPC (TournamentTM2BlockEmit.program q)
+  | .done => .halt
+
+def machine : FinTM2 where
+  K := Stack
+  k₀ := .inr .digits
+  k₁ := .inl (.inr .labels)
+  Γ _ := Symbol
+  Λ := Stage
+  main := .window .seek
+  σ := Bool
+  initialState := false
+  m := program
+
+structure Data (n k : ℕ) where
+  adj : Fin n → Fin n → Bool
+  p : List (Fin n × Fin k)
+  t : ℕ
+  future : List (Fin n)
+  block : List (Fin n)
+  out : List Symbol := []
+  saved : List Symbol := []
+
+variable {n k : ℕ} (d : Data n k)
+
+def context (sm : List (Fin n × Fin k)) : TournamentTM2BlockEmit.Context n k :=
+  ⟨d.adj,d.p,sm,d.t,d.future.length,d.out,d.saved⟩
+
+def extra (counter : List Symbol) (skip count : ℕ) : Aux → List Symbol
+  | .digits => counter | .skip => unary skip | .count => unary count
+  | .futureIDs => TournamentTM2BlockEmit.blockWord d.future
+  | _ => []
+
+def bank (sm : List (Fin n × Fin k)) (counter : List Symbol) (skip count : ℕ) (ids labels : List Symbol) :
+    Stack → List Symbol :=
+  Sum.elim (TournamentTM2BlockEmit.bank (context d sm) 0 0 0 (TournamentTM2BlockEmit.blockWord d.block) [] ids labels)
+    (extra d counter skip count)
+
+abbrev ds (f : Choice k d.t d.future) := digitsFor _ f
+abbrev sample (f : Choice k d.t d.future) := decode k d.t d.future f
+def counter (low : List Digit) (f : Choice k d.t d.future) (tail : List Symbol) :=
+  word low ++ (word (ds d f) ++ tail)
+def budget (low : List Digit) (f : Choice k d.t d.future) :=
+  TournamentTM2SampleWindow.bound (d.future.map Fin.val) low (ds d f) +
+    TournamentTM2BlockEmit.bound (context d (sample d f)) d.block
+
+private theorem sample_outside (s : List (Fin n × Fin k)) (w : List Symbol) (skip count : ℕ) (i l : List Symbol)
+    (j : Stack) (h : ∀ a,win a ≠ j) : bank d s w skip count i l j = bank d [] w skip count i l j := by
+  rcases j with ((((q|v)|(r|z))|g)|a)|u
+  · cases q <;> rfl
+  · fin_cases v <;> rfl
+  · cases r with
+    | source b => cases b <;> rfl
+    | work b => cases b <;> rfl
+    | tmp => rfl
+  · fin_cases z <;> first | rfl | exact False.elim (h (.inl .idsOut) rfl) | exact False.elim (h (.inl .labelsOut) rfl)
+  · cases g <;> rfl
+  · cases a <;> rfl
+  · rfl
+
+private def window_run (hk : 0<k) (low : List Digit) (f : Choice k d.t d.future) (tail i l : List Symbol) :
+    StateTransition.EvalsToInTime machine.step
+      (cfg (.window .seek) (bank d [] (counter d low f tail) low.length (draws d.t d.future) i l))
+      (some (cfg (.emit .reverse) (bank d (sample d f) (counter d low f tail) low.length (draws d.t d.future) i l)))
+      (TournamentTM2SampleWindow.bound (d.future.map Fin.val) low (ds d f)) := by
+  let inp := TournamentTM2SampleInterface.input 0 k d.future Fin.elim0
+  have ok (pc : WPC) (hn : pc ≠ .done) : program (winPC pc) =
+      TournamentTM2StackInjection.statement win winPC (TournamentTM2SampleWindow.program 0 pc) := by
+    cases pc <;> first | rfl | contradiction
+  have valid (digit) (h : digit ∈ ds d f) : digit.used/inp.k < inp.vs.length := by
+    simpa only [inp,TournamentTM2SampleInterface.input,List.length_map] using
+      TournamentTM2SampleInterface.valid_digits k hk d.future _ f digit h
+  obtain ⟨hi,hl⟩ := TournamentTM2SampleInterface.outputs hk d.t d.future f
+  change _ = TournamentTM2ScoreSum.idWord (TournamentTM2GreedyLabel.lower (sample d f)) at hi
+  change _ = TournamentTM2ScoreSum.labelWord (TournamentTM2GreedyLabel.lower (sample d f)) at hl
+  rw [TournamentTM2BlockEmit.lower_ids] at hi
+  rw [TournamentTM2BlockEmit.lower_labels] at hl
+  apply TournamentTM2StackInjection.run win winPC (TournamentTM2SampleWindow.program 0) program .seek .done
+    rfl ok false false _ _ _ _ ?_ ?_ (sample_outside d (sample d f) _ _ _ i l)
+    (TournamentTM2SampleWindow.window_in_time inp low (ds d f) tail [] [] valid)
+  · intro j
+    rcases j with q | v
+    · cases q <;> first | rfl | simp [bank,extra,TournamentTM2SampleWindow.bank,TournamentTM2SampleWindow.before,
+        TournamentTM2SampleDecode.bank,win,windowPort,ds,draws]
+    · fin_cases v <;> rfl
+  · intro j
+    rcases j with q | v
+    · cases q <;> first | rfl | simp [bank,context,extra,TournamentTM2BlockEmit.bank,TournamentTM2BlockEmit.inner,
+        TournamentTM2Embedding.frame,TournamentTM2SampleWindow.bank,TournamentTM2SampleWindow.after,TournamentTM2SampleWindow.before,
+        TournamentTM2SampleDecode.bank,win,windowPort,inp,TournamentTM2SampleInterface.input,ds,hi,hl]
+    · fin_cases v <;> rfl
+
+/-- Decode the selected sample, run the fixed-prefix greedy block and return
+the enlarged prefix records. The complete mixed-radix counter is restored. -/
+def sampled_in_time [NeZero k] (low : List Digit) (f : Choice k d.t d.future) (tail i l : List Symbol) :
+    let w := counter d low f tail
+    let s := sample d f
+    let p := d.p ++ TournamentTM2BlockEmit.tagged (context d s) d.block
+    let draw := draws d.t d.future
+    StateTransition.EvalsToInTime machine.step
+      (cfg (.window .seek) (bank d [] w low.length draw i l))
+      (some (cfg .done (bank d s w low.length draw (TournamentTM2BlockEmit.ids p++i) (TournamentTM2BlockEmit.labels p++l))))
+      (budget d low f) := by
+  let ok (pc : BPC) (_hn : pc ≠ .done) : program (emitPC pc) =
+      TournamentTM2StackInjection.statement Function.Embedding.inl emitPC (TournamentTM2BlockEmit.program pc) := by
+    cases pc <;> rfl
+  dsimp only
+  rw [budget,Nat.add_comm]
+  apply StateTransition.EvalsToInTime.trans machine.step _ _ _ _ _ (window_run d (Nat.pos_of_ne_zero (NeZero.ne k)) low f tail i l)
+  apply TournamentTM2StackInjection.run Function.Embedding.inl emitPC TournamentTM2BlockEmit.program program .reverse .done
+    rfl ok false false _ _ _ _ ?_ ?_ ?_
+    (TournamentTM2BlockEmit.updated_in_time (context d (sample d f)) d.block i l)
+  · intro j; rfl
+  · intro j; rfl
+  intro j h
+  cases j with
+  | inl q => exact False.elim (h q rfl)
+  | inr a => rfl
+
+/-- Uniform cost of one traversal of two synchronized records of at most
+L vertex/label pairs, with values respectively below n and k. -/
+def passCap (n k len : ℕ) := 4*(len*n+len*k)+len*(5*n^2+6*n+2*k+5)+5
+def scoreCap (n t : ℕ) := t^2*n+n*t^2
+def vertexCap (n k t : ℕ) :=
+  let w := passCap n k n + passCap n k (t^2) + TournamentTM2WeightedScore.arithmeticTime t n n (t^2)
+  (2*k+2+k*(w+4*scoreCap n t+3*k+10+1)+(k+2)) + 2*n+k+scoreCap n t+6
+def emitCap (n k t : ℕ) := 3*(n*n)+2*(n*n+n*k)+n*vertexCap n k t+8
+
+private theorem lengths (xs : List (Fin n × Fin k)) :
+    (TournamentTM2BlockEmit.ids xs).length ≤ xs.length*n ∧
+    (TournamentTM2BlockEmit.labels xs).length ≤ xs.length*k := by
+  constructor
+  · simpa [TournamentTM2BlockEmit.ids] using TournamentUnaryRecordStorage.record_length_le
+      (xs.map fun v => v.1.val) n (by intro y hy; obtain ⟨v,_,rfl⟩ := List.mem_map.mp hy; exact v.1.isLt)
+  · simpa [TournamentTM2BlockEmit.labels] using TournamentUnaryRecordStorage.record_length_le
+      (xs.map fun v => v.2.val) k (by intro y hy; obtain ⟨v,_,rfl⟩ := List.mem_map.mp hy; exact v.2.isLt)
+
+private theorem pass_le (xs : List (Fin n × Fin k)) (u : ℕ) (h : xs.length ≤ u) :
+    TournamentTM2BlockEmit.passBound xs ≤ passCap n k u := by
+  have ⟨hi,hl⟩ := lengths xs
+  have a := hi.trans (Nat.mul_le_mul_right n h)
+  have b := hl.trans (Nat.mul_le_mul_right k h)
+  unfold TournamentTM2BlockEmit.passBound passCap
+  gcongr
+
+theorem emit_bound (f : Choice k d.t d.future) (hp : d.p.length ≤ n) (hf : d.future.length ≤ n)
+    (hb : d.block.length ≤ n) :
+    TournamentTM2BlockEmit.bound (context d (sample d f)) d.block ≤ emitCap n k d.t := by
+  let s := sample d f
+  have hs : s.length ≤ d.t^2 := by
+    simp only [s,decode,List.length_ofFn]; exact TournamentTM2RadixGroup.draws_le _ _
+  have ⟨hi,hl⟩ := lengths d.p
+  have a := hi.trans (Nat.mul_le_mul_right n hp)
+  have b := hl.trans (Nat.mul_le_mul_right k hp)
+  have blockSize : (TournamentTM2BlockEmit.blockWord d.block).length ≤ n*n := by
+    have le := TournamentUnaryRecordStorage.record_length_le (d.block.map Fin.val) n
+      (by intro x hx; obtain ⟨v,_,rfl⟩ := List.mem_map.mp hx; exact v.isLt)
+    simpa [TournamentTM2BlockEmit.blockWord] using le.trans (Nat.mul_le_mul_right n (by simpa using hb))
+  have pp := pass_le d.p n hp
+  have ps := pass_le s (d.t^2) hs
+  have score : TournamentTM2BlockEmit.maxScore (context d s) ≤ scoreCap n d.t := by
+    unfold TournamentTM2BlockEmit.maxScore scoreCap context
+    dsimp only
+    gcongr
+  have arith : TournamentTM2WeightedScore.arithmeticTime d.t d.future.length d.p.length s.length ≤
+      TournamentTM2WeightedScore.arithmeticTime d.t n n (d.t^2) := by
+    unfold TournamentTM2WeightedScore.arithmeticTime TournamentTM2WeightedScore.mulTime
+    gcongr
+  have v : TournamentTM2BlockEmit.perVertex (context d s) ≤ vertexCap n k d.t := by
+    unfold TournamentTM2BlockEmit.perVertex TournamentTM2BlockEmit.vertexBudget vertexCap
+    dsimp only [context] at *
+    gcongr
+  unfold TournamentTM2BlockEmit.bound emitCap
+  change 3*_+2*((TournamentTM2BlockEmit.ids d.p).length+(TournamentTM2BlockEmit.labels d.p).length)+
+    d.block.length*TournamentTM2BlockEmit.perVertex (context d s)+8 ≤ _
+  gcongr
+
+/-- This polynomial accounts for all lower digit groups of an original
+schedule, the selected group, and the loop over the current block. -/
+def roundCap (n k t : ℕ) :=
+  (2*(k*(t^2*(n*k)))+12*(t^2*(n*k))+t^2*(3*n^2+9)+5) + emitCap n k t
+
+/-- Explicit natural-coefficient polynomial in the input length, for fixed
+numbers of blocks and draws. -/
+noncomputable def roundPolynomial (k t : ℕ) : Polynomial ℕ :=
+  let x : Polynomial ℕ := Polynomial.X
+  let K := Polynomial.C k
+  let T := Polynomial.C t
+  let pass := fun len => 4*(len*x+len*K)+len*(5*x^2+6*x+2*K+5)+5
+  let mulCost := fun count a => count*(2*a+4)+2
+  let arith := mulCost T x + mulCost T (T*x) + mulCost x (T^2) + (x+1)+(T*x+1)+(T^2+1)
+  let w := pass x + pass (T^2) + arith
+  let cost := T^2*x+x*T^2
+  let visit := (2*K+2+K*(w+4*cost+3*K+10+1)+(K+2)) + 2*x+K+cost+6
+  (2*(K*(T^2*(x*K)))+12*(T^2*(x*K))+T^2*(3*x^2+9)+5) + (3*(x*x)+2*(x*x+x*K)+x*visit+8)
+
+theorem eval_round (n k t : ℕ) : (roundPolynomial k t).eval n = roundCap n k t := by
+  simp [roundPolynomial,roundCap,emitCap,vertexCap,scoreCap,passCap,
+    TournamentTM2WeightedScore.arithmeticTime,TournamentTM2WeightedScore.mulTime]
+
+theorem round_le_input (a b k t : ℕ) {N n : ℕ} (adj : Fin N → Fin N → Bool) (hn : n≤N) :
+    roundCap n k t ≤ (roundPolynomial k t).eval (TournamentInputLength.word a b adj).length := by
+  rw [←eval_round]
+  exact TournamentInputLength.eval_mono _ (hn.trans (TournamentInputLength.vertex_count_le_word a b adj))
+
+theorem budget_le {V : Type*} (bs : List (List V)) (sched : TournamentTM2RadixEnumeration.Schedule k d.t bs)
+    (f : Choice k d.t d.future) (hp : d.p.length ≤ n) (hf : d.future.length ≤ n) (hb : d.block.length ≤ n)
+    (hn : bs.flatten.length ≤ n) (hk : bs.length ≤ k) :
+    budget d (TournamentTM2RadixEnumeration.pack k d.t bs sched) f ≤ roundCap n k d.t := by
+  have w := TournamentTM2RadixGroup.window_bound k d.t d.future f (TournamentTM2RadixEnumeration.pack k d.t bs sched) hf
+  have low := TournamentTM2RadixGroup.pack_word_le n k d.t bs sched hn hk
+  unfold budget roundCap
+  exact Nat.add_le_add (w.trans (by gcongr)) (emit_bound d f hp hf hb)
+
+/-- Process one logical head of an original mixed-radix schedule, keeping the
+entire physical counter and any appended higher-order groups intact. -/
+def scheduled_in_time [NeZero k] (adj : Fin n → Fin n → Bool) (p : List (Fin n × Fin k))
+    (t : ℕ) (b : List (Fin n)) (bs : List (List (Fin n))) (s : TournamentTM2RadixEnumeration.Schedule k t (b::bs))
+    (hp : p.length ≤ n) (hb : b.length ≤ n) (hn : bs.flatten.length ≤ n) (hcount : bs.length ≤ k)
+    (high out saved i l : List Symbol) :
+    let d : Data n k := ⟨adj,p,t,bs.flatten,b,out,saved⟩
+    let sm := decode k t bs.flatten s.1
+    let updated := p ++ TournamentTM2BlockEmit.tagged (context d sm) b
+    let w := word (TournamentTM2RadixEnumeration.pack k t (b::bs) s) ++ high
+    let skip := TournamentTM2SampleWindow.slots t bs
+    let count := draws t bs.flatten
+    StateTransition.EvalsToInTime machine.step (cfg (.window .seek) (bank d [] w skip count i l))
+      (some (cfg .done (bank d sm w skip count (TournamentTM2BlockEmit.ids updated++i)
+        (TournamentTM2BlockEmit.labels updated++l)))) (roundCap n k t) := by
+  let d : Data n k := ⟨adj,p,t,bs.flatten,b,out,saved⟩
+  let low := TournamentTM2RadixEnumeration.pack k t bs s.2
+  have hw : counter d low s.1 high = word (TournamentTM2RadixEnumeration.pack k t (b::bs) s)++high := by
+    simp [counter,low,ds,d,TournamentTM2RadixEnumeration.pack,word,List.append_assoc]
+  let h := sampled_in_time d low s.1 high i l
+  let bigger : StateTransition.EvalsToInTime machine.step _ _ (roundCap n k t) :=
+    { h with steps_le_m := h.steps_le_m.trans (budget_le d bs s.2 s.1 hp hn hb hn hcount) }
+  simpa only [hw,low,TournamentTM2SampleWindow.pack_length] using bigger
+
+/-- The two physical records appended by the block are the head of the
+original dense branch and its next call receives precisely this prefix. -/
+theorem emit_cons [NeZero k] (bs : List (List (Fin n))) (hf : d.future=bs.flatten)
+    (s : TournamentTM2RadixEnumeration.Schedule k d.t (d.block::bs)) :
+    let sm := decode k d.t bs.flatten s.1
+    let updated := TournamentTM2BlockEmit.tagged (context d sm) d.block
+    TournamentTM2RadixEnumeration.emit (TournamentNaturalScoring.greedyNat d.adj d.t) d.t d.p (d.block::bs) s =
+      updated ++ TournamentTM2RadixEnumeration.emit (TournamentNaturalScoring.greedyNat d.adj d.t) d.t (d.p++updated) bs s.2 :=
+  TournamentTM2BlockEmit.emit_cons (context d _) d.block bs s rfl (congrArg List.length hf)
+
+end TournamentTM2SampledBlock
+
+end
+
+-- Source module: TournamentTM2DenseInit
+section
+
+namespace TournamentTM2DenseInit
+
+open Turing Computability
+open TournamentTM2UnaryDouble (Command Symbol unary token jump)
+open TournamentTM2Arithmetic (AddPorts cfg)
+open TournamentTM2BlockLayout (Out)
+open TournamentTimedTransfer (next)
+open TournamentTM2RadixCounter (word)
+open TournamentTM2RadixEnumeration (Schedule pack)
+
+inductive Slot where
+  | width | buckets | scale | output | fuel | index
+  | vertex | product | quotient | tmp | saved | blockWord | futureWord | blockSize | futureSize
+  deriving DecidableEq
+instance : Fintype Slot where
+  elems := {.width,.buckets,.scale,.output,.fuel,.index,.vertex,.product,.quotient,.tmp,.saved,
+    .blockWord,.futureWord,.blockSize,.futureSize}
+  complete s := by cases s <;> simp
+
+def layoutKey : TournamentTM2BlockLayout.Stack 0 → Slot
+  | .inl .width => .width
+  | .inl .buckets => .buckets
+  | .inl .vertex => .vertex
+  | .inl .product => .product
+  | .inl .quotient => .quotient
+  | .inl .tmp => .tmp
+  | .inl .saved => .saved
+  | .inr j => ![.index,.blockWord,.futureWord,.blockSize,.futureSize] j
+def layoutPorts : TournamentTM2BlockLayout.Stack 0 ↪ Slot := ⟨layoutKey,by decide⟩
+
+def groupKey : TournamentTM2RadixGroup.Stack 0 → Slot
+  | .inl .scale => .scale
+  | .inl .labels => .buckets
+  | .inl .future => .futureSize
+  | .inl .output => .output
+  | .inl .draw => .vertex
+  | .inl .radix => .product
+  | .inl .duplicate => .quotient
+  | .inl .tmp => .tmp
+  | .inl .saved => .saved
+  | .inr j => j.elim0
+def groupPorts : TournamentTM2RadixGroup.Stack 0 ↪ Slot := ⟨groupKey,by decide⟩
+
+def copyPorts : AddPorts Slot := ⟨.buckets,.fuel,.tmp,by decide,by decide,by decide⟩
+
+inductive Label where
+  | start | back | guardLoop | layout (pc : TournamentTM2BlockLayout.Label)
+  | group (pc : TournamentTM2RadixGroup.Label) | clearBW | clearFW | clearBC | clearFC | bump | finish | done
+  deriving DecidableEq,Fintype
+
+def layoutPC : TournamentTM2BlockLayout.Label → Label | .done => .group .check | pc => .layout pc
+def groupPC : TournamentTM2RadixGroup.Label → Label | .done => .clearBW | pc => .group pc
+
+def program : Label → Command Slot Label
+  | .start => TournamentTM2Arithmetic.addStatement copyPorts .start .back
+  | .back => TournamentTM2BoolScan.moveStatement .tmp .buckets .back .guardLoop
+  | .guardLoop => .pop .fuel (fun _ z => z.isSome) (.branch id (jump (.layout .start)) (jump .finish))
+  | .layout pc => TournamentTM2StackInjection.statement layoutPorts layoutPC (TournamentTM2BlockLayout.program 0 pc)
+  | .group pc => TournamentTM2StackInjection.statement groupPorts groupPC (TournamentTM2RadixGroup.program 0 pc)
+  | .clearBW => TournamentTM2Cleanup.clearStatement .blockWord .clearBW .clearFW
+  | .clearFW => TournamentTM2Cleanup.clearStatement .futureWord .clearFW .clearBC
+  | .clearBC => TournamentTM2Cleanup.clearStatement .blockSize .clearBC .clearFC
+  | .clearFC => TournamentTM2Cleanup.clearStatement .futureSize .clearFC .bump
+  | .bump => .push .index (fun _ => token) (jump .guardLoop)
+  | .finish => TournamentTM2Cleanup.clearStatement .index .finish .done
+  | .done => .halt
+
+def machine : FinTM2 where
+  K := Slot
+  k₀ := .width
+  k₁ := .output
+  Γ _ := Symbol
+  Λ := Label
+  main := .start
+  σ := Bool
+  initialState := false
+  m := program
+
+structure Params where
+  n : ℕ
+  k : ℕ
+  t : ℕ
+
+def bank (a : Params) (j fuel : ℕ) (w : List Symbol) (o : Out := {}) : Slot → List Symbol
+  | .width => unary a.n
+  | .buckets => unary a.k
+  | .scale => unary a.t
+  | .output => w
+  | .index => unary j
+  | .fuel => unary fuel
+  | .blockWord => o.bw
+  | .futureWord => o.fw
+  | .blockSize => unary o.bc
+  | .futureSize => unary o.fc
+  | _ => []
+
+abbrev Run (pc : Label) (b : Slot → List Symbol) (tm : ℕ) (q : Label) (c : Slot → List Symbol) :=
+  (next (TM2.step program))^[tm] (some (cfg pc b)) = some (cfg q c)
+
+private theorem chain {p q r x y z s t} (h : Run p x s q y) (g : Run q y t r z) : Run p x (s+t) r z := by
+  unfold Run at *
+  rw [Nat.add_comm s t,Function.iterate_add_apply,h,g]
+
+variable (a : Params)
+
+def geometry (j : ℕ) : Out := TournamentTM2BlockLayout.prepend
+  (TournamentTM2BlockLayout.row a.n a.k j a.n .eq) (TournamentTM2BlockLayout.row a.n a.k j a.n .gt) {}
+
+def groupWord (j : ℕ) := word (TournamentTM2RadixGroup.group a.t a.k (geometry a j).fc)
+
+def sweepWord : ℕ → ℕ → List Symbol
+  | _,0 => []
+  | j,r+1 => sweepWord (j+1) r ++ groupWord a j
+
+def clearTime (o : Out) := o.bw.length+1+(o.fw.length+1)+(o.bc+1)+(o.fc+1)
+
+def itemTime (j : ℕ) :=
+  1+TournamentTM2BlockLayout.elapsed a.n a.k j+TournamentTM2RadixGroup.elapsed a.t a.k (geometry a j).fc+
+    clearTime (geometry a j)+1
+
+def sweepTime : ℕ → ℕ → ℕ
+  | j,0 => 1+(j+1)
+  | j,r+1 => itemTime a j + sweepTime (j+1) r
+
+def elapsed := 2*a.k+2+sweepTime a 0 a.k
+
+private theorem start_exact (w : List Symbol) : Run .start (bank a 0 0 w) (2*a.k+2) .guardLoop (bank a 0 a.k w) := by
+  have fr (r : ℕ) : copyPorts.frame (bank a 0 0 w) (unary a.k) (unary r) [] = bank a 0 r w := by
+    funext i; cases i <;> rfl
+  have h := TournamentTM2Arithmetic.copy_exact program copyPorts .start .back .guardLoop rfl rfl (bank a 0 0 w) a.k
+  rw [show copyPorts.frame (bank a 0 0 w) (unary a.k) [] [] = bank a 0 0 w from fr 0,fr] at h
+  exact h
+
+private theorem guard_step (j r : ℕ) (w : List Symbol) : Run .guardLoop (bank a j (r+1) w) 1 (.layout .start) (bank a j r w) := by
+  have fr : Function.update (bank a j (r+1) w) .fuel (unary r) = bank a j r w := by funext i; cases i <;> rfl
+  simpa only [Run,Function.iterate_one,next,TM2.step,cfg,program,TM2.stepAux,bank,unary,List.replicate_succ,
+    List.head?_cons,List.tail_cons,Option.isSome_some,Option.bind_some,id_eq,cond_true,jump] using
+    congrArg (fun b => some (cfg (Label.layout .start) b)) fr
+
+private theorem layout_exact (j r : ℕ) (w : List Symbol) :
+    Run (.layout .start) (bank a j r w) (TournamentTM2BlockLayout.elapsed a.n a.k j)
+      (.group .check) (bank a j r w (geometry a j)) := by
+  let i : TournamentTM2BlockLayout.Input 0 := ⟨a.n,a.k,j,Fin.elim0⟩
+  let cert : StateTransition.EvalsToInTime (TM2.step (TournamentTM2BlockLayout.program 0))
+      (cfg TournamentTM2BlockLayout.Label.start (TournamentTM2BlockLayout.bank i {} 0 0))
+      (some (cfg .done (TournamentTM2BlockLayout.bank i (geometry a j) 0 0))) (TournamentTM2BlockLayout.elapsed a.n a.k j) :=
+    ⟨⟨_,TournamentTM2BlockLayout.layout_exact i {}⟩,le_rfl⟩
+  have port (o : Out) (key) : bank a j r w o (layoutPorts key) = TournamentTM2BlockLayout.bank i o 0 0 key := by
+    rcases key with s | f
+    · cases s <;> rfl
+    · fin_cases f <;> rfl
+  have off (s : Slot) (avoid : ∀ key, layoutPorts key ≠ s) : bank a j r w (geometry a j) s = bank a j r w {} s := by
+    cases s <;> first | rfl | exact (avoid (.inr 1) rfl).elim | exact (avoid (.inr 2) rfl).elim |
+      exact (avoid (.inr 3) rfl).elim | exact (avoid (.inr 4) rfl).elim
+  let run := TournamentTM2StackInjection.run layoutPorts layoutPC (TournamentTM2BlockLayout.program 0) program .start .done rfl
+    (by intro pc hn; cases pc <;> first | rfl | contradiction) false false _ _ _ _ (port {}) (port _) off cert
+  exact run.evals_in_steps
+
+private theorem group_exact (hk : 0<a.k) (j r : ℕ) (w : List Symbol) (o : Out) :
+    Run (.group .check) (bank a j r w o) (TournamentTM2RadixGroup.elapsed a.t a.k o.fc)
+      .clearBW (bank a j r (word (TournamentTM2RadixGroup.group a.t a.k o.fc) ++ w) o) := by
+  let newWord := word (TournamentTM2RadixGroup.group a.t a.k o.fc) ++ w
+  let cert : StateTransition.EvalsToInTime (TM2.step (TournamentTM2RadixGroup.program 0))
+      (cfg TournamentTM2RadixGroup.Label.check (TournamentTM2RadixGroup.bank a.t a.k o.fc w 0 0 0 Fin.elim0))
+      (some (cfg .done (TournamentTM2RadixGroup.bank a.t a.k o.fc newWord 0 0 0 Fin.elim0)))
+      (TournamentTM2RadixGroup.elapsed a.t a.k o.fc) := ⟨⟨_,TournamentTM2RadixGroup.group_exact Fin.elim0 a.t a.k o.fc hk w⟩,le_rfl⟩
+  have port (out : List Symbol) (key) : bank a j r out o (groupPorts key) = TournamentTM2RadixGroup.bank a.t a.k o.fc out 0 0 0 Fin.elim0 key := by
+    rcases key with s | f
+    · cases s <;> rfl
+    · exact f.elim0
+  have off (s : Slot) (avoid : ∀ key, groupPorts key ≠ s) : bank a j r newWord o s = bank a j r w o s := by
+    cases s <;> first | rfl | exact (avoid (.inl .output) rfl).elim
+  let run := TournamentTM2StackInjection.run groupPorts groupPC (TournamentTM2RadixGroup.program 0) program .check .done rfl
+    (by intro pc hn; cases pc <;> first | rfl | contradiction) false false _ _ _ _ (port w) (port newWord) off cert
+  exact run.evals_in_steps
+
+def cleanup : List (Slot × Label) := [(.blockWord,.clearBW),(.futureWord,.clearFW),(.blockSize,.clearBC),(.futureSize,.clearFC)]
+
+private theorem clear_exact (j r : ℕ) (w : List Symbol) (o : Out) :
+    Run .clearBW (bank a j r w o) (clearTime o) .bump (bank a j r w) := by
+  have plan : TournamentTM2Cleanup.Plan program .bump cleanup := ⟨rfl,rfl,rfl,rfl,trivial⟩
+  have h := TournamentTM2Cleanup.plan_exact program .bump cleanup plan (bank a j r w o)
+  have fr : TournamentTM2Cleanup.cleaned cleanup (bank a j r w o) = bank a j r w := by funext i; cases i <;> rfl
+  have tm : TournamentTM2Cleanup.elapsed cleanup (bank a j r w o) = clearTime o := by
+    simp [TournamentTM2Cleanup.elapsed,cleanup,clearTime,bank,unary,Function.update,Nat.add_assoc]
+  rw [fr,tm] at h
+  exact h
+
+private theorem bump_exact (j r : ℕ) (w : List Symbol) : Run .bump (bank a j r w) 1 .guardLoop (bank a (j+1) r w) := by
+  have fr : Function.update (bank a j r w) .index (token::unary j) = bank a (j+1) r w := by
+    funext i; cases i <;> rfl
+  simpa only [Run,Function.iterate_one,next,TM2.step,cfg,program,TM2.stepAux,Option.bind_some,jump,bank] using
+    congrArg (fun b => some (cfg Label.guardLoop b)) fr
+
+theorem item_exact (hk : 0<a.k) (j r : ℕ) (w : List Symbol) :
+    Run .guardLoop (bank a j (r+1) w) (itemTime a j) .guardLoop (bank a (j+1) r (groupWord a j++w)) :=
+  chain (chain (chain (chain (guard_step a j r w) (layout_exact a j r w)) (group_exact a hk j r w _))
+    (clear_exact a j r _ _)) (bump_exact a j r _)
+
+private theorem finish_exact (j : ℕ) (w : List Symbol) : Run .guardLoop (bank a j 0 w) (1+(j+1)) .done (bank a 0 0 w) := by
+  have start : Run .guardLoop (bank a j 0 w) 1 .finish (bank a j 0 w) := by
+    have fr : Function.update (bank a j 0 w) .fuel [] = bank a j 0 w := by funext i; cases i <;> rfl
+    simpa only [Run,Function.iterate_one,next,TM2.step,cfg,program,TM2.stepAux,bank,unary,List.replicate_zero,
+      List.head?_nil,List.tail_nil,Option.isSome_none,Option.bind_some,id_eq,cond_false,jump] using
+      congrArg (fun b => some (cfg Label.finish b)) fr
+  have fr : Function.update (bank a j 0 w) .index [] = bank a 0 0 w := by funext i; cases i <;> rfl
+  have h := TournamentTM2Cleanup.clear_bank_exact program .index .finish .done rfl (bank a j 0 w)
+  rw [fr,show (bank a j 0 w {} Slot.index).length=j by simp [bank,unary]] at h
+  exact chain start h
+
+theorem sweep_exact (hk : 0<a.k) (j r : ℕ) (w : List Symbol) :
+    Run .guardLoop (bank a j r w) (sweepTime a j r) .done (bank a 0 0 (sweepWord a j r++w)) := by
+  induction r generalizing j w with
+  | zero => exact finish_exact a j w
+  | succ r ih =>
+    have h := chain (item_exact a hk j r w) (ih (j+1) (groupWord a j++w))
+    simpa only [sweepTime,sweepWord,List.append_assoc] using h
+
+theorem init_exact (hk : 0<a.k) (w : List Symbol) :
+    Run .start (bank a 0 0 w) (elapsed a) .done (bank a 0 0 (sweepWord a 0 a.k++w)) :=
+  chain (start_exact a w) (sweep_exact a hk 0 a.k w)
+
+/-- Later logical blocks occupy less significant physical fields. The choice is
+arbitrary because clearing the digits keeps only the radices. -/
+theorem suffix_word (hk : 0<a.k) (j : ℕ) (bs : List (List (Fin a.n))) (s : Schedule a.k a.t bs)
+    (suffix : (TournamentBalancedBlocks.blocks a.n hk).drop j = bs) :
+    sweepWord a j bs.length = word (TournamentTM2RadixLoop.zeroed (pack a.k a.t bs s)) := by
+  induction bs generalizing j with
+  | nil => rfl
+  | cons b bs ih =>
+    have here : j < a.k := by
+      have h := congrArg List.length suffix
+      simp only [List.length_drop,TournamentBalancedBlocks.blocks_length,List.length_cons] at h
+      omega
+    have later : (TournamentBalancedBlocks.blocks a.n hk).drop (j+1) = bs := by
+      rw [← List.drop_drop (i:=1),suffix]
+      rfl
+    have future : TournamentTM2BalancedLayout.future a.n hk ⟨j,here⟩ = bs.flatten :=
+      congrArg List.flatten later
+    have count : (geometry a j).fc = bs.flatten.length := by
+      unfold geometry TournamentTM2BlockLayout.prepend
+      rw [TournamentTM2BalancedLayout.future_row a.n hk ⟨j,here⟩,future]
+      simp only [List.length_map,Nat.zero_add]
+    rw [List.length_cons,sweepWord,ih (j+1) s.2 later,groupWord,count,TournamentTM2RadixGroup.group_original a.k a.t bs.flatten s.1]
+    simp [pack,TournamentTM2RadixLoop.zeroed,word]
+
+theorem original_word (hk : 0<a.k) (s : Schedule a.k a.t (TournamentBalancedBlocks.blocks a.n hk)) :
+    sweepWord a 0 a.k = word (TournamentTM2RadixLoop.zeroed (pack a.k a.t (TournamentBalancedBlocks.blocks a.n hk) s)) := by
+  simpa only [TournamentBalancedBlocks.blocks_length] using suffix_word a hk 0 _ s (by simp)
+
+theorem original_exact (hk : 0<a.k) (s : Schedule a.k a.t (TournamentBalancedBlocks.blocks a.n hk)) (w : List Symbol) :
+    Run .start (bank a 0 0 w) (elapsed a) .done
+      (bank a 0 0 (word (TournamentTM2RadixLoop.zeroed (pack a.k a.t (TournamentBalancedBlocks.blocks a.n hk) s))++w)) := by
+  rw [← original_word a hk s]
+  exact init_exact a hk w
+
+private theorem row_length (j : ℕ) (o : Ordering) : (TournamentTM2BlockLayout.row a.n a.k j a.n o).length ≤ a.n := by
+  unfold TournamentTM2BlockLayout.row
+  exact (List.length_filter_le ..).trans (by simp)
+
+private theorem row_size (j : ℕ) (o : Ordering) :
+    (TournamentTM2UnaryRecordRead.record (TournamentTM2BlockLayout.row a.n a.k j a.n o)).length ≤ a.n^2 := by
+  let xs := TournamentTM2BlockLayout.row a.n a.k j a.n o
+  have lim (ys : List ℕ) (h : ∀ x∈ys,x<a.n) : (TournamentTM2UnaryRecordRead.record ys).length ≤ ys.length*a.n := by
+    induction ys with
+    | nil => simp
+    | cons y ys ih =>
+      have hy := h y (by simp)
+      have tail := ih (fun x hx => h x (by simp [hx]))
+      simp only [TournamentTM2UnaryRecordRead.record_cons,List.length_append,TournamentTM2UnaryRecordRead.field_length,
+        List.length_cons,Nat.succ_mul]
+      omega
+  have each (y) (hy : y∈xs) : y<a.n := List.mem_range.mp (List.mem_filter.mp hy).1
+  rw [pow_two]
+  exact (lim xs each).trans (Nat.mul_le_mul_right a.n (row_length a j o))
+
+def perBlock {R : Type*} [Semiring R] (n k t : R) : R :=
+  1+(2*n+3+n*(12*n*k+6*n+2*k+13))+(2*t^2*(n*k)+7*t^2+3*(n*k)+7*t+4*n+14)+
+    (2*n^2+2*n+4)+1
+
+def budget {R : Type*} [Semiring R] (n k t : R) : R := 2*k+2+k*perBlock n k t+(k+2)
+
+theorem itemTime_le (hk : 0<a.k) (j : ℕ) (hj : j≤a.k) : itemTime a j ≤ perBlock a.n a.k a.t := by
+  have stage := TournamentTM2BlockLayout.elapsed_le a.n a.k j
+  have group := TournamentTM2RadixGroup.elapsed_le a.t a.k (geometry a j).fc hk
+  have hb := row_length a j .eq
+  have hf := row_length a j .gt
+  have rb := row_size a j .eq
+  have rf := row_size a j .gt
+  have c : (geometry a j).fc ≤ a.n := by simpa [geometry,TournamentTM2BlockLayout.prepend] using hf
+  have small : clearTime (geometry a j) ≤ 2*a.n^2+2*a.n+4 := by
+    simp only [clearTime,geometry,TournamentTM2BlockLayout.prepend,List.append_nil,Nat.zero_add]
+    omega
+  have s : TournamentTM2BlockLayout.elapsed a.n a.k j ≤ 2*a.n+3+a.n*(12*a.n*a.k+6*a.n+2*a.k+13) := by
+    refine stage.trans ?_
+    unfold TournamentTM2BlockLayout.bound TournamentTM2BlockLayout.perVertex
+    gcongr
+  have g : TournamentTM2RadixGroup.elapsed a.t a.k (geometry a j).fc ≤
+      2*a.t^2*(a.n*a.k)+7*a.t^2+3*(a.n*a.k)+7*a.t+4*a.n+14 := by
+    refine group.trans ?_
+    unfold TournamentTM2RadixGroup.bound
+    gcongr
+  unfold itemTime perBlock
+  omega
+
+theorem elapsed_le (hk : 0<a.k) : elapsed a ≤ budget a.n a.k a.t := by
+  have sweep (j r : ℕ) (ends : j+r=a.k) : sweepTime a j r ≤ r*perBlock a.n a.k a.t+(a.k+2) := by
+    induction r generalizing j with
+    | zero => simp [sweepTime] at *; omega
+    | succ r ih =>
+      have tail := ih (j+1) (by omega)
+      have h := itemTime_le a hk j (by omega)
+      rw [sweepTime,Nat.succ_mul]
+      omega
+  have := sweep 0 a.k (by omega)
+  unfold elapsed budget
+  omega
+
+noncomputable def timePolynomial (k t : ℕ) : Polynomial ℕ := budget Polynomial.X (Polynomial.C k) (Polynomial.C t)
+
+theorem eval_timePolynomial (n k t : ℕ) : (timePolynomial k t).eval n = budget n k t := by
+  simp [timePolynomial,budget,perBlock]
+
+theorem original_input_time (hk : 0<a.k) (num den : ℕ) (adj : Fin a.n → Fin a.n → Bool) :
+    elapsed a ≤ (timePolynomial a.k a.t).eval (TournamentInputLength.word num den adj).length := by
+  apply TournamentInputLength.polynomial_bound_transfer
+  rw [eval_timePolynomial]
+  exact elapsed_le a hk
+
+/-- Live continuation in a caller with disjoint graph records and any external data. -/
+def caller_initial {K L : Type} [DecidableEq K] (ports : Slot ↪ K) (link : Label → L) (M : L → Command K L)
+    (code : ∀ pc, pc ≠ .done → M (link pc)=TournamentTM2StackInjection.statement ports link (program pc))
+    (hk : 0<a.k) (s : Schedule a.k a.t (TournamentBalancedBlocks.blocks a.n hk)) (suffix : List Symbol)
+    (b c : K → List Symbol) (hb : ∀ i,b (ports i)=bank a 0 0 suffix {} i)
+    (hc : ∀ i,c (ports i)=bank a 0 0
+      (word (TournamentTM2RadixLoop.zeroed (pack a.k a.t (TournamentBalancedBlocks.blocks a.n hk) s))++suffix) {} i)
+    (keep : ∀ i,(∀ j,ports j ≠ i) → c i=b i) :
+    StateTransition.EvalsToInTime (TM2.step M) (cfg (link .start) b) (some (cfg (link .done) c)) (budget a.n a.k a.t) :=
+  TournamentTM2StackInjection.run ports link program M .start .done rfl code false false _ _ b c hb hc keep
+    ⟨⟨_,original_exact a hk s suffix⟩,elapsed_le a hk⟩
+
+/-- A scheduled tuple of actual original alphabet indices exists even if all
+futures are empty or the draw count is zero. -/
+def firstChoice {V : Type*} {k : ℕ} (hk : 0<k) (t : ℕ) (vs : List V) : TournamentTM2RadixEnumeration.Choice k t vs :=
+  match vs with
+  | [] => Fin.elim0
+  | _::tail => fun _ => ⟨0,by simp [TournamentTM2RadixEnumeration.alphabet,List.length_product,hk]⟩
+
+def firstSchedule {V : Type*} {k : ℕ} (hk : 0<k) (t : ℕ) : (bs : List (List V)) → Schedule k t bs
+  | [] => PUnit.unit
+  | _::bs => (firstChoice hk t bs.flatten,firstSchedule hk t bs)
+
+private theorem firstChoice_value {V : Type*} {k : ℕ} (hk : 0<k) (t : ℕ) (vs : List V) :
+    TournamentTM2RadixCounter.value (TournamentTM2RadixEnumeration.digitsFor _ (firstChoice hk t vs)) = 0 := by
+  cases vs with
+  | nil => rfl
+  | cons x xs =>
+    have zeros {m : ℕ} (d : ℕ) (f : Fin d → Fin m) (hz : ∀ i,(f i).val=0) :
+        TournamentTM2RadixCounter.value (TournamentTM2RadixEnumeration.digitsFor d f) = 0 := by
+      induction d with
+      | zero => rfl
+      | succ d ih =>
+        rw [TournamentTM2RadixEnumeration.value_digitsFor_succ,hz 0,Nat.zero_mul,Nat.zero_add]
+        exact ih (Fin.tail f) (fun i => hz i.succ)
+    exact zeros _ _ (fun _ => rfl)
+
+theorem first_value {V : Type*} {k : ℕ} (hk : 0<k) (t : ℕ) (bs : List (List V)) :
+    TournamentTM2RadixCounter.value (pack k t bs (firstSchedule hk t bs))=0 := by
+  induction bs with
+  | nil => rfl
+  | cons b bs ih => simp only [pack,firstSchedule,TournamentTM2RadixEnumeration.value_append,ih,firstChoice_value,Nat.mul_zero,Nat.zero_add]
+
+theorem first_exact (hk : 0<a.k) (w : List Symbol) :
+    let bs := TournamentBalancedBlocks.blocks a.n hk
+    Run .start (bank a 0 0 w) (elapsed a) .done (bank a 0 0 (word (pack a.k a.t bs (firstSchedule hk a.t bs))++w)) := by
+  let bs := TournamentBalancedBlocks.blocks a.n hk
+  let ds := pack a.k a.t bs (firstSchedule hk a.t bs)
+  have first : TournamentTM2RadixLoop.zeroed ds=ds := TournamentTM2RadixEnumeration.digits_ext
+    (TournamentTM2RadixLoop.zeroed_radices ds) ((TournamentTM2RadixLoop.zeroed_value ds).trans (first_value hk a.t bs).symm)
+  have run := original_exact a hk (firstSchedule hk a.t bs) w
+  change Run .start (bank a 0 0 w) (elapsed a) .done (bank a 0 0 (word (TournamentTM2RadixLoop.zeroed ds)++w)) at run
+  rw [first] at run
+  exact run
+
+end TournamentTM2DenseInit
+
+end
+
+-- Source module: TournamentTM2RangeRecord
+section
+
+namespace TournamentTM2RangeRecord
+
+open Turing Computability
+open TournamentTM2UnaryDouble (Symbol Command unary jump)
+open TournamentTM2Arithmetic (AddPorts cfg)
+open TournamentTM2UnaryRecordRead (record field)
+open TournamentTimedTransfer (next)
+
+inductive Slot where | width | counter | tmp | output
+  deriving DecidableEq
+instance : Fintype Slot where
+  elems := {.width,.counter,.tmp,.output}
+  complete := by intro x; cases x <;> simp
+
+inductive Label where | copyWidth | backWidth | loop | delimiter | copyValue | backValue | done
+  deriving DecidableEq
+instance : Fintype Label where
+  elems := {.copyWidth,.backWidth,.loop,.delimiter,.copyValue,.backValue,.done}
+  complete := by intro x; cases x <;> simp
+
+abbrev Stack (m : ℕ) := Slot ⊕ Fin m
+
+def widthPorts (m : ℕ) : AddPorts (Stack m) where
+  src := .inl .width
+  dst := .inl .counter
+  tmp := .inl .tmp
+  sd := by simp
+  ts := by simp
+  td := by simp
+
+def valuePorts (m : ℕ) : AddPorts (Stack m) where
+  src := .inl .counter
+  dst := .inl .output
+  tmp := .inl .tmp
+  sd := by simp
+  ts := by simp
+  td := by simp
+
+def code {L : Type} (m : ℕ) (link : Label → L) : Label → Command (Stack m) L
+  | .copyWidth => TournamentTM2RecordCopy.forwardStmt (widthPorts m) (link .copyWidth) (link .backWidth)
+  | .backWidth => TournamentTM2RecordCopy.backStmt (widthPorts m) (link .backWidth) (link .loop)
+  | .loop => TournamentTM2CountedLoop.dispatch (.inl .counter) (link .delimiter) (link .done)
+  | .delimiter => .push (.inl .output) (fun _ => .comma) (jump (link .copyValue))
+  | .copyValue => TournamentTM2RecordCopy.forwardStmt (valuePorts m) (link .copyValue) (link .backValue)
+  | .backValue => TournamentTM2RecordCopy.backStmt (valuePorts m) (link .backValue) (link .loop)
+  | .done => .halt
+
+def Implements {m : ℕ} {L : Type} (M : L → Command (Stack m) L) (link : Label → L) :=
+  ∀ l, l ≠ .done → M (link l) = code m link l
+
+def bank {m : ℕ} (width counter tmp output : List Symbol) (extra : Fin m → List Symbol) : Stack m → List Symbol
+  | .inl .width => width | .inl .counter => counter | .inl .tmp => tmp
+  | .inl .output => output | .inr i => extra i
+
+private theorem width_frame {m} (w c out : List Symbol) (extra : Fin m → List Symbol) :
+    (widthPorts m).frame (bank w [] [] out extra) w c [] = bank w c [] out extra := by
+  funext k; rcases k with s | i
+  · cases s <;> rfl
+  · rfl
+
+private theorem value_frame {m} (w c out out' : List Symbol) (extra : Fin m → List Symbol) :
+    (valuePorts m).frame (bank w c [] out extra) c out' [] = bank w c [] out' extra := by
+  funext k; rcases k with s | i
+  · cases s <;> rfl
+  · rfl
+
+@[simp] private theorem set_counter {m} (w c tmp out z : List Symbol) (extra : Fin m → List Symbol) :
+    Function.update (bank w c tmp out extra) (.inl .counter) z = bank w z tmp out extra := by
+  funext k; rcases k with s | i
+  · cases s <;> rfl
+  · rfl
+
+@[simp] private theorem set_output {m} (w c tmp out z : List Symbol) (extra : Fin m → List Symbol) :
+    Function.update (bank w c tmp out extra) (.inl .output) z = bank w c tmp z extra := by
+  funext k; rcases k with s | i
+  · cases s <;> rfl
+  · rfl
+
+private theorem chain {X : Type*} {f : X → X} {a b c : X} {i j : ℕ}
+    (h : f^[i] a = b) (k : f^[j] b = c) : f^[i+j] a = c := by
+  rw [Nat.add_comm i j,Function.iterate_add_apply,h,k]
+
+variable {m : ℕ} {L : Type} (M : L → Command (Stack m) L) (link : Label → L)
+  (ok : Implements M link) (extra : Fin m → List Symbol)
+
+include ok in
+theorem copy_width (n : ℕ) (out : List Symbol) :
+    (next (TM2.step M))^[2*n+2] (some (cfg (link .copyWidth) (bank (unary n) [] [] out extra))) =
+      some (cfg (link .loop) (bank (unary n) (unary n) [] out extra)) := by
+  have h := TournamentTM2RecordCopy.word_exact M (widthPorts m) (link .copyWidth) (link .backWidth)
+    (link .loop) (ok _ (by simp)) (ok _ (by simp)) (bank (unary n) [] [] out extra) (unary n) []
+  simpa only [width_frame,List.append_nil,unary,List.length_replicate] using h
+
+include ok in
+theorem copy_value (w : List Symbol) (c : ℕ) (out : List Symbol) :
+    (next (TM2.step M))^[2*c+2] (some (cfg (link .copyValue) (bank w (unary c) [] out extra))) =
+      some (cfg (link .loop) (bank w (unary c) [] (unary c++out) extra)) := by
+  have h := TournamentTM2RecordCopy.word_exact M (valuePorts m) (link .copyValue) (link .backValue)
+    (link .loop) (ok _ (by simp)) (ok _ (by simp)) (bank w (unary c) [] out extra) (unary c) out
+  simpa only [value_frame,unary,List.length_replicate] using h
+
+include ok in
+private theorem test_succ (w : List Symbol) (c : ℕ) (out : List Symbol) :
+    (next (TM2.step M))^[1] (some (cfg (link .loop) (bank w (unary (c+1)) [] out extra))) =
+      some (cfg (link .delimiter) (bank w (unary c) [] out extra)) := by
+  simp [next,cfg,TM2.step,ok .loop (by decide),code,TournamentTM2CountedLoop.dispatch,
+    TM2.stepAux,jump,unary,List.replicate_succ,bank,set_counter]
+
+include ok in
+private theorem delimiter (w : List Symbol) (c : ℕ) (out : List Symbol) :
+    (next (TM2.step M))^[1] (some (cfg (link .delimiter) (bank w (unary c) [] out extra))) =
+      some (cfg (link .copyValue) (bank w (unary c) [] (.comma::out) extra)) := by
+  simp [next,cfg,TM2.step,ok .delimiter (by decide),code,TM2.stepAux,jump,bank,set_output]
+
+include ok in
+theorem loop_exact (w : List Symbol) (c : ℕ) (out : List Symbol) :
+    (next (TM2.step M))^[c^2+3*c+1] (some (cfg (link .loop) (bank w (unary c) [] out extra))) =
+      some (cfg (link .done) (bank w [] [] (record (List.range c)++out) extra)) := by
+  induction c generalizing out with
+  | zero => simp [next,cfg,TM2.step,ok .loop (by decide),code,TournamentTM2CountedLoop.dispatch,
+      TM2.stepAux,jump,unary,bank,record]
+  | succ c ih =>
+    have h₁ := test_succ M link ok extra w c out
+    have h₂ := delimiter M link ok extra w c out
+    have h₃ := copy_value M link ok extra w c (.comma::out)
+    have h := chain (chain (chain h₁ h₂) h₃) (ih (unary c++ .comma::out))
+    have ht : 1+1+(2*c+2)+(c^2+3*c+1)=(c+1)^2+3*(c+1)+1 := by ring
+    rw [ht] at h
+    simpa only [List.range_succ,TournamentTM2UnaryRecordRead.record_append,
+      TournamentTM2UnaryRecordRead.record_cons,TournamentTM2UnaryRecordRead.record_nil,
+      field,List.append_assoc,List.append_nil,List.singleton_append] using h
+
+def elapsed (n : ℕ) := n^2+5*n+3
+
+include ok in
+/-- Build the actual unary record of the identity ranking. The width and all
+caller stacks survive, the two scratch stacks are empty, and the previous
+output remains a suffix. The finite machine also handles width zero. -/
+theorem range_exact (n : ℕ) (out : List Symbol) :
+    (next (TM2.step M))^[elapsed n] (some (cfg (link .copyWidth) (bank (unary n) [] [] out extra))) =
+      some (cfg (link .done) (bank (unary n) [] [] (record (List.range n)++out) extra)) := by
+  have h := chain (copy_width M link ok extra n out) (loop_exact M link ok extra (unary n) n out)
+  have ht : 2*n+2+(n^2+3*n+1)=elapsed n := by unfold elapsed; ring
+  rw [ht] at h
+  exact h
+
+abbrev machine (m : ℕ) : FinTM2 where
+  K := Stack m
+  k₀ := .inl .width
+  k₁ := .inl .output
+  Γ _ := Symbol
+  Λ := Label
+  main := .copyWidth
+  σ := Bool
+  initialState := false
+  m := code m id
+
+def range_in_time (n : ℕ) (out : List Symbol) (extra : Fin m → List Symbol) :
+    StateTransition.EvalsToInTime (machine m).step
+      (cfg Label.copyWidth (bank (unary n) [] [] out extra))
+      (some (cfg Label.done (bank (unary n) [] [] (record (List.range n)++out) extra))) (elapsed n) :=
+  ⟨⟨_,range_exact (code m id) id (fun _ _ => rfl) extra n out⟩,le_rfl⟩
+
+theorem encode_identity (n : ℕ) : TournamentRankingEncoding.encode (Equiv.refl (Fin n))=List.range n := by
+  apply List.ext_getElem (by simp [TournamentRankingEncoding.encode])
+  simp [TournamentRankingEncoding.encode]
+
+def identity_in_time (n : ℕ) (out : List Symbol) (extra : Fin m → List Symbol) :
+    StateTransition.EvalsToInTime (machine m).step
+      (cfg Label.copyWidth (bank (unary n) [] [] out extra))
+      (some (cfg Label.done (bank (unary n) [] []
+        (record (TournamentRankingEncoding.encode (Equiv.refl (Fin n)))++out) extra))) (elapsed n) := by
+  rw [encode_identity]
+  exact range_in_time n out extra
+
+def caller_identity_in_time {K L : Type} [DecidableEq K] (p : Stack m ≃ K)
+    (M : L → Command K L) (link : Label → L)
+    (agree : ∀ l,l ≠ .done → M (link l)=TournamentTM2Relabel.statement p link (code m id l))
+    (n : ℕ) (out : List Symbol) (extra : Fin m → List Symbol) :
+    StateTransition.EvalsToInTime (TM2.step M)
+      (cfg (link .copyWidth) (bank (unary n) [] [] out extra ∘ p.symm))
+      (some (cfg (link .done) (bank (unary n) [] []
+        (record (TournamentRankingEncoding.encode (Equiv.refl (Fin n)))++out) extra ∘ p.symm))) (elapsed n) :=
+  TournamentTM2Relabel.terminal_run p link (code m id) M .done rfl agree _ _ rfl
+    (identity_in_time n out extra)
+
+end TournamentTM2RangeRecord
+
+end
+
+-- Source module: TournamentTM2BranchMachine
+section
+
+namespace TournamentTM2BranchMachine
+
+open Computability Turing
+open TournamentTM2UnaryDouble (Symbol Command unary token jump)
+open TournamentTM2Arithmetic (cfg AddPorts)
+open TournamentTM2RadixEnumeration (Schedule pack decode draws)
+open TournamentTM2RadixCounter (word)
+open TournamentTM2BlockEmit (ids labels blockWord)
+open TournamentTM2SampleWindow (slots)
+open TournamentTimedTransfer (next)
+
+inductive Slot where
+  | width | buckets | scale | matrix | out | saved | oldI | oldL | newI | newL | block | future | bc | fc | sampleI | sampleL | counter | remaining | draw | index | fuel | tmp | scratchA | scratchB | scratchC | scratchD | scratchE
+  deriving DecidableEq
+instance : Fintype Slot where
+  elems := {.width,.buckets,.scale,.matrix,.out,.saved,.oldI,.oldL,.newI,.newL,.block,.future,.bc,.fc,.sampleI,.sampleL,.counter,.remaining,.draw,.index,.fuel,.tmp,.scratchA,.scratchB,.scratchC,.scratchD,.scratchE}
+  complete s := by cases s <;> decide
+
+abbrev SampleStack := TournamentTM2SampledBlock.Stack
+abbrev Stack := Slot ⊕ SampleStack
+instance : DecidableEq Stack := inferInstanceAs (DecidableEq (Slot ⊕ SampleStack))
+instance : Fintype Stack := inferInstanceAs (Fintype (Slot ⊕ SampleStack))
+abbrev p (s : Slot) : Stack := .inl s
+abbrev LayoutPC := TournamentTM2BlockLayout.Label
+abbrev DrawPC := TournamentTM2DrawBudget.Label
+abbrev SamplePC := TournamentTM2SampledBlock.Stage
+abbrev LayoutStack := TournamentTM2BlockLayout.Stack 0
+abbrev DrawStack := TournamentTM2DrawBudget.Stack 0
+
+def layoutPort : LayoutStack → Stack
+  | .inl .width => p .width | .inl .buckets => p .buckets | .inl .vertex => p .scratchA
+  | .inl .product => p .scratchB | .inl .quotient => p .scratchC | .inl .tmp => p .scratchD | .inl .saved => p .scratchE
+  | .inr a => ![p .index,p .block,p .future,p .bc,p .fc] a
+
+def drawPort : DrawStack → Stack
+  | .inl .counter => p .counter | .inl .remaining => p .remaining | .inl .scale => p .scale
+  | .inl .future => p .fc | .inl .draw => p .draw | .inl .duplicate => p .scratchA | .inl .tmp => p .scratchB | .inl .saved => p .scratchC
+  | .inr i => Fin.elim0 i
+
+def samplePort (q : SampleStack) : Stack := match q with
+  | .inl (.inl (.inl (.inl (.inl .matrix)))) => p .matrix
+  | .inl (.inl (.inl (.inl (.inl .width)))) => p .width
+  | .inl (.inl (.inl (.inl (.inl .output)))) => p .out
+  | .inl (.inl (.inl (.inr (.inl (.source false))))) => p .oldI
+  | .inl (.inl (.inl (.inr (.inl (.source true))))) => p .oldL
+  | .inl (.inl (.inl (.inr (.inr i)))) => match i.val with
+    | 0 => p .sampleI | 1 => p .sampleL | 3 => p .scale | 4 => p .fc | 9 => p .saved | _ => .inr q
+  | .inl (.inl (.inr .width)) => p .buckets
+  | .inl (.inr .block) => p .block | .inl (.inr .ids) => p .newI | .inl (.inr .labels) => p .newL
+  | .inr .digits => p .counter | .inr .skip => p .remaining | .inr .count => p .draw | .inr .futureIDs => p .future
+  | _ => .inr q
+
+def layoutPorts : LayoutStack ↪ Stack := ⟨layoutPort,by decide⟩
+def drawPorts : DrawStack ↪ Stack := ⟨drawPort,by decide⟩
+set_option maxRecDepth 2048 in
+set_option maxHeartbeats 1600000 in
+def samplePorts : SampleStack ↪ Stack := ⟨samplePort,by decide⟩
+
+inductive Stage where
+  | budget (initial : Bool) (q : DrawPC) | copy | back | test | layout (q : LayoutPC) | sample (q : SamplePC)
+  | clear (which : Fin 9) | move (lab back : Bool) | bump | finish | done
+  deriving DecidableEq,Fintype
+
+def budgetPC (initial : Bool) : DrawPC → Stage
+  | .done => if initial then .copy else .sample (.window .seek)
+  | l => .budget initial l
+def layoutPC : LayoutPC → Stage | .done => .budget false .check | q => .layout q
+def samplePC : SamplePC → Stage | .done => .clear 0 | q => .sample q
+def clearKey : Fin 9 → Slot := ![.oldI,.oldL,.block,.future,.bc,.fc,.sampleI,.sampleL,.draw]
+def afterClear (i : Fin 9) : Stage := if h : i.val+1<9 then .clear ⟨i.val+1,h⟩ else .move false false
+def afterMove : Bool → Bool → Stage | b,false => .move b true | false,true => .move true false | true,true => .bump
+def fresh (lab : Bool) : Slot := if lab then .newL else .newI
+def old (lab : Bool) : Slot := if lab then .oldL else .oldI
+def copyPorts : AddPorts Stack := ⟨p .buckets,p .fuel,p .tmp,by decide,by decide,by decide⟩
+
+def program : Stage → Command Stack Stage
+  | .budget initial q => TournamentTM2StackInjection.statement drawPorts (budgetPC initial) (TournamentTM2DrawBudget.program 0 q)
+  | .copy => TournamentTM2RecordCopy.forwardStmt copyPorts .copy .back
+  | .back => TournamentTM2RecordCopy.backStmt copyPorts .back .test
+  | .test => .pop (p .fuel) (fun _ s => s.isSome) (.branch id (jump (.layout .start)) (jump .finish))
+  | .layout q => TournamentTM2StackInjection.statement layoutPorts layoutPC (TournamentTM2BlockLayout.program 0 q)
+  | .sample q => TournamentTM2StackInjection.statement samplePorts samplePC (TournamentTM2SampledBlock.program q)
+  | .clear i => TournamentTM2Cleanup.clearStatement (p (clearKey i)) (.clear i) (afterClear i)
+  | .move lab rev => TournamentTM2MemoCell.moveStatement (p (if rev then .tmp else fresh lab))
+      (p (if rev then old lab else .tmp)) (.move lab rev) (afterMove lab rev)
+  | .bump => .push (p .index) (fun _ => token) (jump .test)
+  | .finish => TournamentTM2Cleanup.clearStatement (p .index) .finish .done
+  | .done => .halt
+
+def machine : FinTM2 where
+  K := Stack
+  k₀ := p .counter
+  k₁ := p .oldL
+  Γ _ := Symbol
+  Λ := Stage
+  main := .budget true .count
+  σ := Bool
+  initialState := false
+  m := program
+
+structure Data (n k : ℕ) where
+  adj : Fin n → Fin n → Bool
+  t : ℕ
+  counter : List Symbol
+  out : List Symbol := []
+  saved : List Symbol := []
+
+structure Work where
+  oldI : List Symbol := []
+  oldL : List Symbol := []
+  newI : List Symbol := []
+  newL : List Symbol := []
+  block : List Symbol := []
+  future : List Symbol := []
+  sampleI : List Symbol := []
+  sampleL : List Symbol := []
+  tmp : List Symbol := []
+  bc : ℕ := 0
+  fc : ℕ := 0
+  draw : ℕ := 0
+  remaining : ℕ := 0
+  index : ℕ := 0
+  fuel : ℕ := 0
+
+variable {n k : ℕ} (d : Data n k)
+def bank (x : Work) : Stack → List Symbol
+  | .inr _ => []
+  | .inl q => match q with
+    | .width => unary n | .buckets => unary k | .scale => unary d.t | .matrix => TournamentInputLength.matrixWord d.adj
+    | .out => d.out | .saved => d.saved | .counter => d.counter
+    | .oldI => x.oldI | .oldL => x.oldL | .newI => x.newI | .newL => x.newL | .block => x.block | .future => x.future
+    | .sampleI => x.sampleI | .sampleL => x.sampleL | .tmp => x.tmp
+    | .bc => unary x.bc | .fc => unary x.fc | .draw => unary x.draw | .remaining => unary x.remaining
+    | .index => unary x.index | .fuel => unary x.fuel | _ => []
+
+abbrev Run (start : Stage) (x : Work) (stop : Stage) (y : Work) (T : ℕ) :=
+  StateTransition.EvalsToInTime machine.step (cfg start (bank d x)) (some (cfg stop (bank d y))) T
+
+def chain {A B C : Stage} {x y z : Work} {s t : ℕ} (h : Run d A x B y s) (j : Run d B y C z t) :
+    Run d A x C z (s+t) := by
+  rw [Nat.add_comm]
+  exact StateTransition.EvalsToInTime.trans machine.step s t _ _ _ h j
+
+def weaken {A B : Stage} {x y : Work} {s t : ℕ} (h : Run d A x B y s) (le : s ≤ t) : Run d A x B y t :=
+  { h with steps_le_m := h.steps_le_m.trans le }
+
+def idle (pfx : List (Fin n × Fin k)) (j fuel rem : ℕ) : Work :=
+  {oldI:=ids pfx,oldL:=labels pfx,index:=j,fuel:=fuel,remaining:=rem}
+def geom (x : Work) (b f : List (Fin n)) : Work :=
+  {x with block:=blockWord b,future:=blockWord f,bc:=b.length,fc:=f.length}
+def setDraw (x : Work) (remaining count : ℕ) : Work := {x with remaining:=remaining,draw:=count}
+def tagged (x : Work) (sm out : List (Fin n × Fin k)) : Work :=
+  {x with sampleI:=ids sm,sampleL:=labels sm,newI:=ids out,newL:=labels out}
+
+theorem labelsDraw (b : Bool) (q : DrawPC) (h : q ≠ .done) :
+    program (budgetPC b q)=TournamentTM2StackInjection.statement drawPorts (budgetPC b) (TournamentTM2DrawBudget.program 0 q) := by
+  cases q <;> first | rfl | contradiction
+
+theorem labelsLayout (q : LayoutPC) (h : q ≠ .done) :
+    program (layoutPC q)=TournamentTM2StackInjection.statement layoutPorts layoutPC (TournamentTM2BlockLayout.program 0 q) := by
+  cases q <;> first | rfl | contradiction
+
+theorem labelsSample (q : SamplePC) (h : q ≠ .done) :
+    program (samplePC q)=TournamentTM2StackInjection.statement samplePorts samplePC (TournamentTM2SampledBlock.program q) := by
+  cases q <;> first | rfl | contradiction
+
+def count {V : Type*} (bs : List (List V)) (s : Schedule k d.t bs) (hc : d.counter=word (pack k d.t bs s)) :
+    Run d (.budget true .count) {} .copy {remaining:=slots d.t bs} (2*d.counter.length+2) := by
+  have h := TournamentTM2DrawBudget.count_exact (m:=0) Fin.elim0 d.counter 0 d.t 0 0
+  have c : d.counter.count .comma=slots d.t bs := by rw [hc,TournamentTM2DigitWindow.word_commas,TournamentTM2SampleWindow.pack_length]
+  rw [Nat.zero_add,c] at h
+  apply TournamentTM2StackInjection.run drawPorts (budgetPC true) (TournamentTM2DrawBudget.program 0) program .count .done rfl
+    (labelsDraw true) false false _ _ _ _ ?_ ?_ ?_ ⟨⟨_,h⟩,le_rfl⟩
+  · intro q; rcases q with q|q; cases q <;> rfl; exact Fin.elim0 q
+  · intro q; rcases q with q|q; cases q <;> rfl; exact Fin.elim0 q
+  · intro q off; rcases q with q|q
+    · cases q <;> first | rfl | exact False.elim (off (.inl .remaining) rfl)
+    · rfl
+
+def geometry (hk : 0<k) (j : Fin k) (pfx : List (Fin n × Fin k)) (fuel rem : ℕ) :
+    let x := idle pfx j.val fuel rem
+    Run d (.layout .start) x (.budget false .check)
+      (geom x (TournamentBalancedBlocks.block n hk j) (TournamentTM2BalancedLayout.future n hk j)) (TournamentTM2BlockLayout.bound n k j.val) := by
+  let inp : TournamentTM2BlockLayout.Input 0 := ⟨n,k,j,Fin.elim0⟩
+  have h := TournamentTM2BlockLayout.layout_in_time inp {}
+  rw [TournamentTM2BalancedLayout.block_row n hk j,TournamentTM2BalancedLayout.future_row n hk j] at h
+  apply TournamentTM2StackInjection.run layoutPorts layoutPC (TournamentTM2BlockLayout.program 0) program .start .done rfl labelsLayout false false
+    _ _ _ _ ?_ ?_ ?_ h
+  · intro q; rcases q with q|q; cases q <;> rfl; fin_cases q <;> rfl
+  · intro q; rcases q with q|q
+    · cases q <;> rfl
+    · fin_cases q <;> first | rfl | simp [layoutPorts,layoutPort,p,bank,geom,TournamentTM2BlockLayout.bank,TournamentTM2PositionBucket.bank,
+        TournamentTM2BlockLayout.extra,TournamentTM2BlockLayout.prepend,blockWord]; rfl
+  · intro q off; rcases q with q|q
+    · cases q <;> first | rfl | exact False.elim (off (.inr 1) rfl) | exact False.elim (off (.inr 2) rfl) |
+        exact False.elim (off (.inr 3) rfl) | exact False.elim (off (.inr 4) rfl)
+    · rfl
+
+def charge (x : Work) (targ : List (Fin n)) (rest : List (List (Fin n))) (hfc : x.fc=rest.flatten.length)
+    (hrem : x.remaining=slots d.t (targ::rest)) (hd : x.draw=0) :
+    Run d (.budget false .check) x (.sample (.window .seek))
+      (setDraw x (slots d.t rest) (draws d.t rest.flatten)) (TournamentTM2DrawBudget.time d.t rest.flatten.length) := by
+  have h := TournamentTM2DrawBudget.step_exact (m:=0) Fin.elim0 d.counter (slots d.t rest) d.t rest.flatten.length
+  rw [TournamentTM2DrawBudget.draws_length] at h
+  apply TournamentTM2StackInjection.run drawPorts (budgetPC false) (TournamentTM2DrawBudget.program 0) program .check .done rfl
+    (labelsDraw false) false false _ _ _ _ ?_ ?_ ?_ ⟨⟨_,h⟩,le_rfl⟩
+  · intro q; rcases q with q|q
+    · cases q <;> first | rfl | change unary _ = unary _; rw [hfc] | change unary _ = unary _; rw [hd] |
+        change unary _ = unary _; rw [hrem]; rfl
+    · exact Fin.elim0 q
+  · intro q; rcases q with q|q
+    · cases q <;> first | rfl | exact congrArg unary hfc
+    · exact Fin.elim0 q
+  · intro q off; rcases q with q|q
+    · cases q <;> first | rfl | exact False.elim (off (.inl .remaining) rfl) | exact False.elim (off (.inl .draw) rfl)
+    · rfl
+
+local macro "sample_cases" : tactic => `(tactic|
+  (intro j; rcases j with (((((s|i)|(r|z))|g)|a)|u)
+   · cases s <;> rfl
+   · fin_cases i <;> rfl
+   · cases r with
+     | source b => cases b <;> rfl
+     | work b => cases b <;> rfl
+     | tmp => rfl
+   · fin_cases z <;> rfl
+   · cases g <;> rfl
+   · cases a <;> rfl
+   · cases u <;> rfl))
+
+def visit [NeZero k] (pfx : List (Fin n × Fin k)) (j fuel : ℕ) (b : List (Fin n)) (bs : List (List (Fin n)))
+    (s : Schedule k d.t (b::bs)) (high : List Symbol)
+    (hw : d.counter=word (pack k d.t (b::bs) s)++high)
+    (hp : pfx.length≤n) (hb : b.length≤n) (hf : bs.flatten.length≤n) (hc : bs.length≤k) :
+    let sm := decode k d.t bs.flatten s.1
+    let sd : TournamentTM2SampledBlock.Data n k := ⟨d.adj,pfx,d.t,bs.flatten,b,d.out,d.saved⟩
+    let updated := pfx ++ TournamentTM2BlockEmit.tagged (TournamentTM2SampledBlock.context sd sm) b
+    let x := setDraw (geom (idle pfx j fuel (slots d.t (b::bs))) b bs.flatten) (slots d.t bs) (draws d.t bs.flatten)
+    Run d (.sample (.window .seek)) x (.clear 0) (tagged x sm updated) (TournamentTM2SampledBlock.roundCap n k d.t) := by
+  have h := TournamentTM2SampledBlock.scheduled_in_time d.adj pfx d.t b bs s hp hb hf hc high d.out d.saved [] []
+  dsimp only at h
+  rw [←hw,List.append_nil,List.append_nil] at h
+  apply TournamentTM2StackInjection.run samplePorts samplePC TournamentTM2SampledBlock.program program (.window .seek) .done rfl
+    labelsSample false false _ _ _ _ ?_ ?_ ?_ h
+  · sample_cases
+  · sample_cases
+  · intro q off
+    rcases q with q|q
+    · cases q <;> first | rfl | exact False.elim (off (TournamentTM2SampledBlock.sp 0) rfl) |
+        exact False.elim (off (TournamentTM2SampledBlock.sp 1) rfl) |
+        exact False.elim (off (.inl (.inr .ids)) rfl) | exact False.elim (off (.inl (.inr .labels)) rfl)
+    · rfl
+
+def copyFuel (r : ℕ) : Run d .copy {remaining:=r} .test (idle ([] : List (Fin n × Fin k)) 0 k r) (2*k+2) := by
+  have f (dest : ℕ) : copyPorts.frame (bank d {remaining:=r}) (unary k) (unary dest) [] =
+      bank d {remaining:=r,fuel:=dest} := by funext q; rcases q with q|q; cases q <;> rfl; rfl
+  have h := TournamentTM2RecordCopy.word_exact program copyPorts .copy .back .test rfl rfl (bank d {remaining:=r}) (unary k) []
+  rw [List.append_nil,show (unary k).length=k by simp [unary],
+    show copyPorts.frame (bank d {remaining:=r}) (unary k) [] [] = bank d {remaining:=r,fuel:=0} from f 0,f k] at h
+  exact ⟨⟨_,h⟩,le_rfl⟩
+
+def dispatch (pfx : List (Fin n × Fin k)) (j fuel rem : ℕ) :
+    Run d .test (idle pfx j (fuel+1) rem) (.layout .start) (idle pfx j fuel rem) 1 := by
+  refine ⟨⟨1,?_⟩,le_rfl⟩
+  have eq : Function.update (bank d (idle pfx j (fuel+1) rem)) (p .fuel) (unary fuel) = bank d (idle pfx j fuel rem) := by
+    funext q; rcases q with q|q; cases q <;> rfl; rfl
+  change next (TM2.step program) (some (cfg Stage.test (bank d (idle pfx j (fuel+1) rem)))) = _
+  have fuelWord : bank d (idle pfx j (fuel+1) rem) (p .fuel) = token :: unary fuel := by rfl
+  simp only [next,cfg,TM2.step,program,TM2.stepAux,jump,Option.bind_some,fuelWord,
+    List.head?_cons,List.tail_cons,Option.isSome_some,id_eq,cond_true,eq]
+  rfl
+
+def endTest (pfx : List (Fin n × Fin k)) (j : ℕ) : Run d .test (idle pfx j 0 0) .finish (idle pfx j 0 0) 1 := by
+  refine ⟨⟨1,?_⟩,le_rfl⟩
+  change some (cfg Stage.finish (Function.update (bank d (idle pfx j 0 0)) (p .fuel) []))=_
+  rw [show [] = bank d (idle pfx j 0 0) (p .fuel) by rfl,Function.update_eq_self]
+  rfl
+
+def finish (pfx : List (Fin n × Fin k)) (j : ℕ) : Run d .finish (idle pfx j 0 0) .done (idle pfx 0 0 0) (j+1) := by
+  have eq : Function.update (bank d (idle pfx j 0 0)) (p .index) [] = bank d (idle pfx 0 0 0) := by
+    funext q; rcases q with q|q; cases q <;> rfl; rfl
+  have h := TournamentTM2Cleanup.clear_bank_exact program (p .index) .finish .done rfl (bank d (idle pfx j 0 0))
+  rw [eq,show (bank d (idle pfx j 0 0) (p .index)).length=j by simp [bank,idle,unary]] at h
+  exact ⟨⟨_,h⟩,le_rfl⟩
+
+def bump (pfx : List (Fin n × Fin k)) (j fuel rem : ℕ) :
+    Run d .bump (idle pfx j fuel rem) .test (idle pfx (j+1) fuel rem) 1 := by
+  refine ⟨⟨1,?_⟩,le_rfl⟩
+  have eq : Function.update (bank d (idle pfx j fuel rem)) (p .index) (token::unary j) = bank d (idle pfx (j+1) fuel rem) := by
+    funext q; rcases q with q|q
+    · cases q <;> rfl
+    · rfl
+  exact congrArg (fun s => some (cfg Stage.test s)) eq
+
+end TournamentTM2BranchMachine
+
+end
+
+-- Source module: TournamentTM2BranchCommit
+section
+
+namespace TournamentTM2BranchCommit
+
+open Computability Turing TournamentTM2BranchMachine
+open TournamentTM2UnaryDouble (Symbol unary)
+open TournamentTM2UnaryRecordRead (record)
+open TournamentTM2BlockEmit (ids labels blockWord)
+open TournamentTM2Arithmetic (cfg)
+open TournamentTimedTransfer (next stackFrame)
+
+variable {n k : ℕ} (d : Data n k)
+
+def todo : List (Stack × Stage) := [(p (clearKey 0),.clear 0),(p (clearKey 1),.clear 1),(p (clearKey 2),.clear 2),(p (clearKey 3),.clear 3),(p (clearKey 4),.clear 4),(p (clearKey 5),.clear 5),(p (clearKey 6),.clear 6),(p (clearKey 7),.clear 7),(p (clearKey 8),.clear 8)]
+theorem plan : TournamentTM2Cleanup.Plan program (.move false false) todo := by repeat' constructor
+
+def emptyOld (x : Work) : Work :=
+  {newI:=x.newI,newL:=x.newL,tmp:=x.tmp,index:=x.index,fuel:=x.fuel,remaining:=x.remaining}
+def clearTime (x : Work) := x.oldI.length+x.oldL.length+x.block.length+x.future.length+x.bc+x.fc+
+    x.sampleI.length+x.sampleL.length+x.draw+9
+
+def cleanup (x : Work) : Run d (.clear 0) x (.move false false) (emptyOld x) (clearTime x) := by
+  have cert := TournamentTM2Cleanup.plan_exact program (.move false false) todo plan (bank d x)
+  have target : TournamentTM2Cleanup.cleaned todo (bank d x)=bank d (emptyOld x) := by
+    funext q; rw [TournamentTM2Cleanup.cleaned_eq]
+    rcases q with q|q
+    · cases q <;> rfl
+    · rfl
+  rw [target] at cert
+  refine ⟨⟨_,cert⟩,(TournamentTM2Cleanup.elapsed_le_budget _ _).trans ?_⟩
+  change (x.oldI.length+1)+(x.oldL.length+1+((x.block.length+1)+(x.future.length+1+
+      ((unary x.bc).length+1+((unary x.fc).length+1+((x.sampleI.length+1)+(x.sampleL.length+1+((unary x.draw).length+1+0)))))))) ≤ _
+  simp only [clearTime,unary,List.length_replicate]
+  omega
+
+def moveFrame (lab : Bool) (x : Work) (src dst tmp : List Symbol) : Work :=
+  if lab then {x with newL:=src,oldL:=dst,tmp:=tmp} else {x with newI:=src,oldI:=dst,tmp:=tmp}
+
+def movePair (lab : Bool) (x : Work) (xs : List Symbol) :
+    Run d (.move lab false) (moveFrame lab x xs [] []) (afterMove lab true) (moveFrame lab x [] xs []) (2*xs.length+2) := by
+  let base := bank d (moveFrame lab x [] [] [])
+  have fr (a b : List Symbol) : stackFrame base (p (fresh lab)) (p .tmp) a b = bank d (moveFrame lab x a [] b) := by
+    funext q; cases lab <;> rcases q with q|q <;> cases q <;> rfl
+  have bk (a b : List Symbol) : stackFrame base (p .tmp) (p (old lab)) a b = bank d (moveFrame lab x [] b a) := by
+    funext q; cases lab <;> rcases q with q|q <;> cases q <;> rfl
+  have first := TournamentTM2MemoCell.move_exact program (src:=p (fresh lab)) (dst:=p .tmp)
+    (by cases lab <;> decide) (.move lab false) (.move lab true) rfl base xs []
+  have second := TournamentTM2MemoCell.move_exact program (src:=p .tmp) (dst:=p (old lab))
+    (by cases lab <;> decide) (.move lab true) (afterMove lab true) rfl base xs.reverse []
+  rw [List.append_nil,fr,fr] at first
+  rw [List.append_nil,List.reverse_reverse,List.length_reverse,bk,bk] at second
+  have a : Run d (.move lab false) (moveFrame lab x xs [] []) (.move lab true) (moveFrame lab x [] [] xs.reverse) (xs.length+1) := ⟨⟨_,first⟩,le_rfl⟩
+  have b : Run d (.move lab true) (moveFrame lab x [] [] xs.reverse) (afterMove lab true) (moveFrame lab x [] xs []) (xs.length+1) := ⟨⟨_,second⟩,le_rfl⟩
+  exact weaken d (chain d a b) (by omega)
+
+def copiedTime (i l : List Symbol) := (2*i.length+2)+(2*l.length+2)
+def publishPrefix (updated : List (Fin n × Fin k)) (j fuel rem : ℕ) :
+    let a : Work := {newI:=ids updated,newL:=labels updated,index:=j,fuel:=fuel,remaining:=rem}
+    Run d (.move false false) a .bump (idle updated j fuel rem) (copiedTime (ids updated) (labels updated)) :=
+  chain d
+    (movePair d false {newL:=labels updated,index:=j,fuel:=fuel,remaining:=rem} (ids updated))
+    (movePair d true {oldI:=ids updated,index:=j,fuel:=fuel,remaining:=rem} (labels updated))
+
+def clearCap (n k t : ℕ) := n*n+n*k+n*n+n*n+n+n+t^2*n+t^2*k+t^2+9
+def moveCap (n k : ℕ) := (2*(n*n)+2)+(2*(n*k)+2)
+
+private theorem sizes (v : List (Fin n × Fin k)) :
+    (ids v).length≤v.length*n ∧ (labels v).length≤v.length*k := by
+  constructor
+  · simpa [ids] using TournamentUnaryRecordStorage.record_length_le (v.map fun z=>z.1.val) n
+      (by intro x hx; obtain ⟨z,_,rfl⟩ := List.mem_map.mp hx; exact z.1.isLt)
+  · simpa [labels] using TournamentUnaryRecordStorage.record_length_le (v.map fun z=>z.2.val) k
+      (by intro x hx; obtain ⟨z,_,rfl⟩ := List.mem_map.mp hx; exact z.2.isLt)
+
+def commit (pfx sm updated : List (Fin n × Fin k)) (b f : List (Fin n)) (j fuel rem draw : ℕ)
+    (hp : pfx.length≤n) (hb : b.length≤n) (hf : f.length≤n) (hu : updated.length≤n)
+    (hs : sm.length≤d.t^2) (hd : draw≤d.t^2) :
+    let x := tagged (setDraw (geom (idle pfx j fuel rem) b f) rem draw) sm updated
+    Run d (.clear 0) x .test (idle updated (j+1) fuel rem) (clearCap n k d.t+moveCap n k+1) := by
+  let x := tagged (setDraw (geom (idle pfx j fuel rem) b f) rem draw) sm updated
+  have h := chain d (chain d (cleanup d x) (publishPrefix d updated j fuel rem)) (bump d updated j fuel rem)
+  apply weaken d h
+  have hi := (sizes pfx).1.trans (Nat.mul_le_mul_right n hp)
+  have hl := (sizes pfx).2.trans (Nat.mul_le_mul_right k hp)
+  have bi := (TournamentTM2RadixGroup.record_vertices_le b).trans (Nat.mul_le_mul_right n hb)
+  have fi := (TournamentTM2RadixGroup.record_vertices_le f).trans (Nat.mul_le_mul_right n hf)
+  have si := (sizes sm).1.trans (Nat.mul_le_mul_right n hs)
+  have sl := (sizes sm).2.trans (Nat.mul_le_mul_right k hs)
+  have ui := (sizes updated).1.trans (Nat.mul_le_mul_right n hu)
+  have ul := (sizes updated).2.trans (Nat.mul_le_mul_right k hu)
+  dsimp only [x,clearTime,copiedTime,clearCap,moveCap,tagged,setDraw,geom,idle]
+  change (ids pfx).length+(labels pfx).length+(blockWord b).length+(blockWord f).length+
+    b.length+f.length+(ids sm).length+(labels sm).length+draw+9+_+1 ≤ _
+  unfold blockWord
+  omega
+
+end TournamentTM2BranchCommit
+
+end
+
+-- Source module: TournamentTM2BranchAssignment
+section
+
+namespace TournamentTM2BranchAssignment
+
+open Computability Turing TournamentTM2BranchMachine
+open TournamentTM2BranchCommit (clearCap moveCap)
+open TournamentTM2RadixEnumeration (Schedule pack decode emit draws digitsFor)
+open TournamentTM2RadixCounter (word)
+open TournamentTM2SampleWindow (slots)
+open TournamentBalancedBlocks (block blocks)
+open TournamentTM2UnaryDouble (Symbol)
+open TournamentTM2Arithmetic (cfg)
+
+def roundBudget (n k t : ℕ) :=
+  1+TournamentTM2BlockLayout.bound n k k+(4*t^2+7*t+8)+TournamentTM2SampledBlock.roundCap n k t+
+    (clearCap n k t+moveCap n k+1)
+def totalBudget (n k t : ℕ) := 2*(k*(t^2*(n*k)))+2+(2*k+2)+(k*roundBudget n k t+1)+(k+1)
+
+private theorem split_geometry {n k : ℕ} (hk : 0<k) (j : ℕ) (b : List (Fin n)) (bs : List (List (Fin n)))
+    (h : b::bs=(blocks n hk).drop j) :
+    ∃ jf : Fin k, jf.val=j ∧ b=block n hk jf ∧ bs=(blocks n hk).drop (j+1) := by
+  have len := congrArg List.length h
+  simp only [List.length_cons,List.length_drop,TournamentBalancedBlocks.blocks_length] at len
+  have hj : j<k := by omega
+  have within : j<(blocks n hk).length := by simpa [TournamentBalancedBlocks.blocks_length] using hj
+  have e := h.trans (List.drop_eq_getElem_cons within)
+  refine ⟨⟨j,hj⟩,rfl,?_,(List.cons.inj e).2⟩
+  have a := (List.cons.inj e).1
+  simpa [blocks] using a
+
+variable {n k : ℕ} [NeZero k] (d : Data n k)
+
+def sweep (bs : List (List (Fin n))) (s : Schedule k d.t bs) (pfx : List (Fin n × Fin k)) (j : ℕ) (high : List Symbol)
+    (geometryEq : bs=(blocks n (Nat.pos_of_ne_zero (NeZero.ne k))).drop j)
+    (size : pfx.length+bs.flatten.length ≤ n) (hw : d.counter=word (pack k d.t bs s)++high) :
+    let out := pfx ++ emit (TournamentNaturalScoring.greedyNat d.adj d.t) d.t pfx bs s
+    Run d .test (idle pfx j bs.length (slots d.t bs)) .finish (idle out (j+bs.length) 0 0)
+      (bs.length*roundBudget n k d.t+1) := by
+  let hk := Nat.pos_of_ne_zero (NeZero.ne k)
+  induction bs generalizing pfx j high with
+  | nil => simpa only [emit,List.append_nil,List.flatten_nil,List.length_nil,slots,Nat.zero_mul,Nat.zero_add,Nat.add_zero] using endTest d pfx j
+  | cons b bs ih =>
+    have hjk : j<k := by obtain ⟨i,hi,_,_⟩ := split_geometry hk j b bs geometryEq; exact hi ▸ i.isLt
+    let jf : Fin k := ⟨j,hjk⟩
+    have hj : jf.val=j := rfl
+    have bothEq : b=block n hk jf ∧ bs=(blocks n hk).drop (j+1) := by
+      obtain ⟨i,hi,he,ht⟩ := split_geometry hk j b bs geometryEq
+      exact ⟨(Fin.ext hi : i=jf) ▸ he,ht⟩
+    have blockEq := bothEq.1
+    have tailEq := bothEq.2
+    have hb : b.length≤n := by simp only [List.flatten_cons,List.length_append] at size; omega
+    have hf : bs.flatten.length≤n := by simp only [List.flatten_cons,List.length_append] at size; omega
+    have hp := (Nat.le_add_right pfx.length (b::bs).flatten.length).trans size
+    have hc : bs.length ≤ k := by rw [tailEq,List.length_drop,TournamentBalancedBlocks.blocks_length]; omega
+    let sm := decode k d.t bs.flatten s.1
+    let sd : TournamentTM2SampledBlock.Data n k := ⟨d.adj,pfx,d.t,bs.flatten,b,d.out,d.saved⟩
+    let tags := TournamentTM2BlockEmit.tagged (TournamentTM2SampledBlock.context sd sm) b
+    let u := pfx++tags
+    have lengthU : u.length+bs.flatten.length≤n := by
+      simpa only [u,tags,TournamentTM2BlockEmit.tagged,List.length_append,List.length_map,List.flatten_cons,Nat.add_assoc] using size
+    have hu := (Nat.le_add_right u.length bs.flatten.length).trans lengthU
+    have hs : sm.length ≤ d.t^2 := by
+      simp only [sm,decode,List.length_ofFn]; exact TournamentTM2RadixGroup.draws_le _ _
+    have hg := geometry d hk jf pfx bs.length (slots d.t (b::bs))
+    have fut : TournamentTM2BalancedLayout.future n hk jf=bs.flatten := by rw [TournamentTM2BalancedLayout.future,hj,←tailEq]
+    dsimp only at hg
+    rw [hj,←blockEq,fut] at hg
+    let rem := slots d.t bs
+    let draw := draws d.t bs.flatten
+    let pre := geom (idle pfx j bs.length (slots d.t (b::bs))) b bs.flatten
+    have charged := charge d pre b bs rfl rfl rfl
+    have sampled := visit d pfx j bs.length b bs s high hw hp hb hf hc
+    have committed := TournamentTM2BranchCommit.commit d pfx sm u b bs.flatten j bs.length rem draw hp hb hf hu hs
+      (TournamentTM2RadixGroup.draws_le _ _)
+    let a := chain d (dispatch d pfx j bs.length (slots d.t (b::bs))) hg
+    let one := chain d (chain d (chain d a charged) sampled) committed
+    have lg : TournamentTM2BlockLayout.bound n k j ≤ TournamentTM2BlockLayout.bound n k k := by
+      have hj' := jf.isLt
+      rw [hj] at hj'
+      unfold TournamentTM2BlockLayout.bound TournamentTM2BlockLayout.perVertex
+      gcongr
+    let step : Run d .test (idle pfx j (bs.length+1) (slots d.t (b::bs)))
+        .test (idle u (j+1) bs.length rem) (roundBudget n k d.t) := by
+      apply weaken d one
+      unfold roundBudget
+      gcongr
+      exact TournamentTM2DrawBudget.time_le _ _
+    have nextWord : d.counter=word (pack k d.t bs s.2)++(word (digitsFor _ s.1)++high) := by
+      simpa only [pack,word,List.flatMap_append,List.append_assoc] using hw
+    let rest := ih s.2 u (j+1) _ tailEq lengthU nextWord
+    have both := chain d step rest
+    have ord : j+1+bs.length=j+(b::bs).length := by simp; omega
+    have outEq : pfx ++ emit (TournamentNaturalScoring.greedyNat d.adj d.t) d.t pfx (b::bs) s =
+        u++emit (TournamentNaturalScoring.greedyNat d.adj d.t) d.t u bs s.2 := by
+      change pfx++(tags++_) = (pfx++tags)++_
+      rw [List.append_assoc]
+      rfl
+    dsimp only at both ⊢
+    rw [outEq,←ord]
+    apply weaken d both
+    simp only [List.length_cons,Nat.succ_mul]; omega
+
+def assignment (s : Schedule k d.t (blocks n (Nat.pos_of_ne_zero (NeZero.ne k))))
+    (hw : d.counter=word (pack k d.t _ s)) :
+    let out := emit (TournamentNaturalScoring.greedyNat d.adj d.t) d.t [] (blocks n (Nat.pos_of_ne_zero (NeZero.ne k))) s
+    Run d (.budget true .count) {} .done (idle out 0 0 0) (totalBudget n k d.t) := by
+  let hk := Nat.pos_of_ne_zero (NeZero.ne k)
+  let bs := blocks n hk
+  have hl : bs.length=k := TournamentBalancedBlocks.blocks_length n hk
+  have hf : bs.flatten.length=n := TournamentBalancedBlocks.flatten_length n hk
+  have c := count d bs s hw
+  have f := copyFuel d (slots d.t bs)
+  have sw := sweep d bs s [] 0 [] (by simp [bs]) (by simp [hf]) (by simpa only [List.append_nil] using hw)
+  dsimp only at sw
+  simp only [hl,List.nil_append,Nat.zero_add] at sw
+  have all := chain d (chain d (chain d c f) sw) (finish d _ k)
+  apply weaken d all
+  have wlen := TournamentTM2RadixGroup.pack_word_le n k d.t bs s hf.le hl.le
+  rw [←hw] at wlen
+  unfold totalBudget
+  gcongr
+
+/-- An enclosing finite program may choose any injective stack layout and
+continue execution at its own live return label. -/
+def caller_assignment {K L : Type} [DecidableEq K] (ports : Stack ↪ K) (pc : Stage → L)
+    (M : L → TournamentTM2UnaryDouble.Command K L)
+    (code : ∀ q,q ≠ .done → M (pc q)=TournamentTM2StackInjection.statement ports pc (program q))
+    (s : Schedule k d.t (blocks n (Nat.pos_of_ne_zero (NeZero.ne k)))) (hw : d.counter=word (pack k d.t _ s))
+    (x y : K → List Symbol) (hx : ∀ i,x (ports i)=bank d {} i)
+    (hy : ∀ i,y (ports i)=bank d (idle (emit (TournamentNaturalScoring.greedyNat d.adj d.t) d.t [] _ s) 0 0 0) i)
+    (hf : ∀ j,(∀ i,ports i ≠ j) → y j=x j) :
+    StateTransition.EvalsToInTime (TM2.step M) (cfg (pc (.budget true .count)) x) (some (cfg (pc .done) y)) (totalBudget n k d.t) :=
+  TournamentTM2StackInjection.run ports pc program M (.budget true .count) .done rfl code false false _ _ x y hx hy hf (assignment d s hw)
+
+/-- Every physical counter with the original shape runs the branch at its
+actual enumeration index. Neither uniqueness of labels nor of samples is required. -/
+theorem indexed_run (reference : Schedule k d.t (blocks n (Nat.pos_of_ne_zero (NeZero.ne k))))
+    (ds : List TournamentTM2RadixCounter.Digit)
+    (shape : ds.map TournamentTM2RadixCounter.radix = (pack k d.t _ reference).map TournamentTM2RadixCounter.radix)
+    (hw : d.counter = word ds) :
+    let bs := blocks n (Nat.pos_of_ne_zero (NeZero.ne k))
+    ∃ out : List (Fin n × Fin k), (TournamentBranchEnumeration.enumerate (TournamentNaturalScoring.greedyNat (k:=k) d.adj d.t) d.t [] bs)[TournamentTM2RadixCounter.value ds]?=some out ∧
+      Nonempty (Run d (.budget true .count) {} .done (idle out 0 0 0) (totalBudget n k d.t)) := by
+  let bs := blocks n (Nat.pos_of_ne_zero (NeZero.ne k))
+  have cap : TournamentTM2RadixCounter.capacity ds=TournamentTM2RadixCounter.capacity (pack k d.t bs reference) := congrArg List.prod shape
+  have lt := (TournamentTM2RadixCounter.value_lt ds).trans_eq (cap.trans (TournamentTM2RadixEnumeration.capacity_pack k d.t bs reference))
+  obtain ⟨s,hv,hit⟩ := TournamentTM2RadixEnumeration.enumerate_coverage (TournamentNaturalScoring.greedyNat (k:=k) d.adj d.t)
+    d.t [] bs (TournamentTM2RadixCounter.value ds) lt
+  have he := TournamentTM2RadixEnumeration.digits_ext (shape.trans (TournamentTM2RadixEnumeration.pack_radices k d.t bs reference s)) hv.symm
+  exact ⟨_,hit,⟨assignment d s (hw.trans (congrArg word he))⟩⟩
+
+omit [NeZero k] in
+private theorem emit_ids {V : Type*} (rule : TournamentBranchEnumeration.Rule V k) (t : ℕ)
+    (bs : List (List V)) (s : Schedule k t bs) (pfx : List (V × Fin k)) :
+    (emit rule t pfx bs s).map Prod.fst = bs.flatten := by
+  induction bs generalizing pfx with
+  | nil => rfl
+  | cons b bs ih => simp [emit,List.map_map,Function.comp_def,TournamentSamplingStep.tag,ih]
+
+/-- The label stream can be consumed as an array in vertex-ID order. -/
+theorem ascending_ids (s : Schedule k d.t (blocks n (Nat.pos_of_ne_zero (NeZero.ne k)))) :
+    (emit (TournamentNaturalScoring.greedyNat d.adj d.t) d.t [] _ s).map Prod.fst = List.finRange n := by
+  rw [emit_ids,TournamentBalancedBlocks.flatten_eq_finRange]
+
+noncomputable def polynomial (k t : ℕ) : Polynomial ℕ :=
+  let x := Polynomial.X (R:=ℕ)
+  let K := Polynomial.C k
+  let T := Polynomial.C t
+  let layout := 2*x+3+x*(12*x*K+6*x+2*K+13)
+  let clear := x*x+x*K+x*x+x*x+x+x+T^2*x+T^2*K+T^2+9
+  let move := (2*(x*x)+2)+(2*(x*K)+2)
+  let per := 1+layout+(4*T^2+7*T+8)+TournamentTM2SampledBlock.roundPolynomial k t+(clear+move+1)
+  2*(K*(T^2*(x*K)))+2+(2*K+2)+(K*per+1)+(K+1)
+
+theorem eval_polynomial (n k t : ℕ) : (polynomial k t).eval n=totalBudget n k t := by
+  simp [polynomial,totalBudget,roundBudget,TournamentTM2BlockLayout.bound,TournamentTM2BlockLayout.perVertex,
+    clearCap,moveCap,TournamentTM2SampledBlock.eval_round]
+
+theorem encoded_bound (a b k t : ℕ) {n N : ℕ} (adj : Fin N → Fin N → Bool) (hn : n≤N) :
+    totalBudget n k t ≤ (polynomial k t).eval (TournamentInputLength.word a b adj).length := by
+  rw [← eval_polynomial]
+  exact TournamentInputLength.eval_mono _ (hn.trans (TournamentInputLength.vertex_count_le_word a b adj))
+
+end TournamentTM2BranchAssignment
+
+end
+
+-- Source module: TournamentTM2SplitCandidate
+section
+
+namespace TournamentTM2SplitCandidate
+
+open Turing Computability
+open TournamentTM2UnaryDouble (Command Symbol unary)
+open TournamentTM2Arithmetic (cfg)
+open TournamentTM2Embedding (frame liftStmt)
+open TournamentTM2Cleanup (clearStatement)
+open TournamentTM2LocalCandidate (followed bounded)
+open TournamentTM2UnaryRecordRead (record)
+open TournamentRankingEncoding (encode)
+open TournamentIntervalDP (Rank Adjacency join)
+open TournamentBucketCost (cost)
+open TournamentTM2KeepBestRecord (winner)
+
+abbrev Stack := Fin 15 ⊕ Fin 6
+abbrev Split := TournamentTM2MemoSplit.Label
+abbrev Score := TournamentTM2RankingCost.Label
+abbrev Keep := TournamentTM2KeepBestRecord.Stage
+
+inductive Label where
+  | split (s : Split) | score (s : Score) | keep (s : Keep)
+  | clearLeft | clearRight | clearCandidate | clearPrice | done
+  deriving DecidableEq, Fintype
+
+def splitPC : Split → Label
+  | .done => .clearLeft
+  | s => .split s
+
+def scorePC : Score → Label
+  | .done => .keep .compare
+  | s => .score s
+
+def keepPC : Keep → Label
+  | .done => .clearCandidate
+  | s => .keep s
+
+/-- The original memo keys, fetched children and incumbent sit outside
+the twelve active scoring ports. Width and matrix are shared read-only. -/
+def scorePort : TournamentTM2PairCost.Stack 0 → Stack
+  | .inl .address => .inl 1
+  | .inl .matrix => .inr 0
+  | .inl .scratch => .inl 5
+  | .inl .output => .inl 6
+  | .inl .width => .inr 1
+  | .inl .row => .inl 7
+  | .inl .column => .inl 8
+  | .inl .savedRow => .inl 13
+  | .inr i => ![.inl 12,.inl 14,.inr 5,.inr 4] i
+
+def scorePorts : TournamentTM2PairCost.Stack 0 ↪ Stack := ⟨scorePort,by decide⟩
+
+def keepPorts : TournamentTM2KeepBestRecord.Ports Stack :=
+  ⟨![.inl 12,.inr 4,.inr 2,.inr 3,.inl 1],by decide⟩
+
+def program : Label → Command Stack Label
+  | .split s => liftStmt splitPC (TournamentTM2MemoSplit.code id s)
+  | .score s => TournamentTM2StackInjection.statement scorePorts scorePC (TournamentTM2RankingCost.program 0 s)
+  | .keep s => TournamentTM2KeepBestRecord.code keepPorts keepPC s
+  | .clearLeft => clearStatement (.inl 2) .clearLeft .clearRight
+  | .clearRight => clearStatement (.inl 9) .clearRight (.score .start)
+  | .clearCandidate => clearStatement (.inl 12) .clearCandidate .clearPrice
+  | .clearPrice => clearStatement (.inr 4) .clearPrice .done
+  | .done => .halt
+
+def machine : FinTM2 where
+  K := Stack
+  k₀ := .inl 0
+  k₁ := .inr 2
+  Γ _ := Symbol
+  Λ := Label
+  main := .split (.left .copy)
+  σ := Bool
+  initialState := false
+  m := program
+
+structure Data where
+  table : List Symbol
+  matrix : List Symbol
+  width : ℕ
+  start : ℕ
+  split : ℕ
+
+def load {m : ℕ} (A : Adjacency m) (table : TournamentIntervalMemo.Table) (a k : ℕ) : Data :=
+  ⟨TournamentUnaryRecordStorage.tableWord table,TournamentInputLength.matrixWord A,m,a,k⟩
+
+structure Work where
+  left : List Symbol := []
+  right : List Symbol := []
+  candidate : List Symbol := []
+  newCost : ℕ := 0
+  kept : List Symbol := []
+  keptCost : ℕ := 0
+
+def bank (d : Data) (s : Work) : Stack → List Symbol :=
+  frame (TournamentTM2MemoSplit.bank d.table d.split d.start (d.width-d.split) (d.start+d.split) s.left s.right s.candidate)
+    ![d.matrix,unary d.width,s.kept,unary s.keptCost,unary s.newCost,[]]
+
+def word {m : ℕ} (r : Rank m) := record (encode r)
+def ready {m : ℕ} (A : Adjacency m) (old : Rank m) : Work := {kept := word old, keptCost := cost A old}
+
+private def fetched {m k : ℕ} (hk : k ≤ m) (A : Adjacency m) (old : Rank m) (l : Rank k) (r : Rank (m-k)) : Work :=
+  {ready A old with left:=word l, right:=word r, candidate:=word (join hk l r)}
+
+def budget (m length : ℕ) := 16*length+TournamentTM2RankingCost.timeBound m+13*m^2+2*m+24
+
+theorem budget_eq (m len : ℕ) : budget m len =
+    16*len+13*m^4+4*m^3+18*m^2+8*m+27 := by
+  unfold budget TournamentTM2RankingCost.timeBound
+  ring
+
+private def fetchRun {m k a : ℕ} (A : Adjacency m) (hk : k ≤ m) (table : TournamentIntervalMemo.Table)
+    (old : Rank m) (l : Rank k) (r : Rank (m-k)) (hl : TournamentIntervalMemo.lookup? a k table=some l)
+    (hr : TournamentIntervalMemo.lookup? (a+k) (m-k) table=some r) :
+    let d := load A table a k
+    StateTransition.EvalsToInTime machine.step (cfg (Label.split (.left .copy)) (bank d (ready A old)))
+      (some (cfg Label.clearLeft (bank d (fetched hk A old l r))))
+      (16*(TournamentUnaryRecordStorage.tableWord table).length+2*m^2+2*m+12) := by
+  have ok (s : Split) (h : s≠.done) :
+      program (splitPC s)=liftStmt splitPC (TournamentTM2MemoSplit.code id s) := by
+    cases s <;> first | rfl | contradiction
+  let ext : Fin 6 → List Symbol := ![TournamentInputLength.matrixWord A,unary m,word old,unary (cost A old),[],[]]
+  have h := TournamentTM2MemoSplit.caller_split program splitPC ok hk table l r hl hr [] ext
+  simp only [List.append_nil] at h
+  exact h
+
+private theorem scoreFrame {m : ℕ} (A : Adjacency m) (table : TournamentIntervalMemo.Table)
+    (a k : ℕ) (s : Work) (c : Rank m) (hc : s.candidate=word c) (i : TournamentTM2PairCost.Stack 0) :
+    bank (load A table a k) s (scorePorts i) =
+      TournamentTM2RankingCost.bank A c [] (fun _ : Fin 4 => []) 0 0 s.newCost i := by
+  cases i with
+  | inl slot => cases slot <;> rfl
+  | inr j => fin_cases j <;> first | rfl | exact hc
+
+private theorem setPrice (d : Data) (s : Work) (v : ℕ) :
+    Function.update (bank d s) (.inr 4) (unary v) = bank d {s with newCost:=v} := by
+  funext j
+  cases j with
+  | inl q => rfl
+  | inr q => fin_cases q <;> rfl
+
+private def scoreRun {m : ℕ} (A : Adjacency m) (table : TournamentIntervalMemo.Table)
+    (a k : ℕ) (s : Work) (c : Rank m) (hc : s.candidate=word c) (hz : s.newCost=0) :
+    let d := load A table a k
+    StateTransition.EvalsToInTime machine.step (cfg (Label.score .start) (bank d s))
+      (some (cfg (Label.keep .compare) (bank d {s with newCost:=cost A c}))) (TournamentTM2RankingCost.timeBound m) := by
+  have good (j : Score) (h : j≠.done) : program (scorePC j) =
+      TournamentTM2StackInjection.statement scorePorts scorePC (TournamentTM2RankingCost.program 0 j) := by
+    cases j <;> first | rfl | contradiction
+  let d := load A table a k
+  have cert := TournamentTM2RankingCost.cost_in_time (m:=0) A c [] (fun _ : Fin 4 => []) 0
+  simp only [Nat.zero_add] at cert
+  apply TournamentTM2StackInjection.run scorePorts scorePC (TournamentTM2RankingCost.program 0) program .start .done
+    rfl good false false _ _ _ _ ?_ ?_ ?_ cert
+  · intro i
+    simpa only [hz] using scoreFrame A table a k s c hc i
+  · intro i
+    exact scoreFrame A table a k {s with newCost:=cost A c} c hc i
+  · intro j hj
+    rw [← setPrice]
+    exact Function.update_of_ne ((hj (.inr 3)).symm) _ _
+
+private def selected {m : ℕ} (A : Adjacency m) (s : Work) (old c : Rank m) : Work :=
+  {s with kept:=word (winner (cost A) old c), keptCost:=cost A (winner (cost A) old c)}
+
+private theorem installFrame (d : Data) (s : Work) :
+    TournamentTM2KeepBestRecord.installed keepPorts (bank d s) =
+      bank d {s with kept:=s.candidate, keptCost:=s.newCost} := by
+  funext j
+  cases j with
+  | inl q => rfl
+  | inr q => fin_cases q <;> rfl
+
+private def keepRun {m : ℕ} (A : Adjacency m) (d : Data) (s : Work) (old c : Rank m)
+    (hw : s.candidate=word c) (hc : s.newCost=cost A c) (ho : s.kept=word old) (hp : s.keptCost=cost A old) :
+    StateTransition.EvalsToInTime machine.step (cfg (Label.keep .compare) (bank d s))
+      (some (cfg Label.clearCandidate (bank d (selected A s old c)))) (8*m^2+8) := by
+  have good : TournamentTM2KeepBestRecord.Implements program keepPorts keepPC := by
+    intro j h; cases j <;> first | rfl | contradiction
+  have h := TournamentTM2KeepBestRecord.caller_rank_in_time program keepPorts keepPC good (bank d s)
+    (cost A c) (cost A old) (congrArg unary hc) (congrArg unary hp) rfl c old hw ho
+    (by rw [pow_two]; exact TournamentLocal.cost_le_square A c)
+    (by rw [pow_two]; exact TournamentLocal.cost_le_square A old)
+  have he : TournamentTM2KeepBestRecord.result keepPorts (bank d s) (cost A c) (cost A old) =
+      bank d (selected A s old c) := by
+    by_cases hlt : cost A c < cost A old
+    · simp only [TournamentTM2KeepBestRecord.result,selected,winner,if_pos hlt,installFrame,hw,hc]
+    · simp only [TournamentTM2KeepBestRecord.result,selected,winner,if_neg hlt]
+      cases s
+      simp_all only
+  rw [he] at h
+  exact h
+
+private def clearOne (d : Data) (u v : Work) (j : Stack) (pc dest : Label) (w : List Symbol)
+    (code : program pc=clearStatement j pc dest) (value : bank d u j=w)
+    (update : Function.update (bank d u) j []=bank d v) :
+    StateTransition.EvalsToInTime machine.step (cfg pc (bank d u))
+      (some (cfg dest (bank d v))) (w.length+1) := by
+  have h := TournamentTM2Cleanup.clear_bank_exact program j pc dest code (bank d u)
+  rw [value,update] at h
+  exact ⟨⟨_,h⟩,le_rfl⟩
+
+private theorem erasedLeft (d : Data) (s : Work) :
+    Function.update (bank d s) (.inl 2) [] = bank d {s with left:=[]} := by
+  unfold bank
+  rw [TournamentTM2Embedding.frame_update]
+  congr 1
+  change Function.update (_ : Fin 15 → List Symbol) ((0 : Fin 13).succ.succ) [] = _
+  simp only [TournamentTM2MemoSplit.bank,Matrix.vecCons,← Fin.cons_update,Fin.update_cons_zero]
+
+private theorem erasedRight (d : Data) (s : Work) :
+    Function.update (bank d s) (.inl 9) [] = bank d {s with right:=[]} := by
+  unfold bank
+  rw [TournamentTM2Embedding.frame_update]
+  congr 1
+  change Function.update (_ : Fin 15 → List Symbol) ((0 : Fin 6).succ.succ.succ.succ.succ.succ.succ.succ.succ) [] = _
+  simp only [TournamentTM2MemoSplit.bank,Matrix.vecCons,← Fin.cons_update,Fin.update_cons_zero]
+
+private theorem erasedCandidate (d : Data) (s : Work) :
+    Function.update (bank d s) (.inl 12) [] = bank d {s with candidate:=[]} := by
+  unfold bank
+  rw [TournamentTM2Embedding.frame_update]
+  congr 1
+  change Function.update (_ : Fin 15 → List Symbol) ((0 : Fin 3).succ.succ.succ.succ.succ.succ.succ.succ.succ.succ.succ.succ) [] = _
+  simp only [TournamentTM2MemoSplit.bank,Matrix.vecCons,← Fin.cons_update,Fin.update_cons_zero]
+
+private def dropChildren (d : Data) (s : Work) :
+    StateTransition.EvalsToInTime machine.step (cfg Label.clearLeft (bank d s))
+      (some (cfg (Label.score .start) (bank d {s with left:=[],right:=[]})))
+      (s.left.length+s.right.length+2) := by
+  let mid : Work := {s with left:=[]}
+  have l := clearOne d s mid (.inl 2) .clearLeft .clearRight s.left rfl rfl (erasedLeft d s)
+  have r := clearOne d mid {mid with right:=[]} (.inl 9) .clearRight (.score .start) s.right rfl rfl (erasedRight d mid)
+  exact bounded (followed l r) (by omega)
+
+private def dropCandidate (d : Data) (s : Work) :
+    StateTransition.EvalsToInTime machine.step (cfg Label.clearCandidate (bank d s))
+      (some (cfg Label.done (bank d {s with candidate:=[],newCost:=0})))
+      (s.candidate.length+s.newCost+2) := by
+  let mid : Work := {s with candidate:=[]}
+  have l := clearOne d s mid (.inl 12) .clearCandidate .clearPrice s.candidate rfl rfl (erasedCandidate d s)
+  have r := clearOne d mid {mid with newCost:=0} (.inr 4) .clearPrice .done (unary s.newCost) rfl rfl (setPrice d mid 0)
+  exact bounded (followed l r) (by simp only [unary,List.length_replicate]; omega)
+
+def scoreBudget (m : ℕ) := TournamentTM2RankingCost.timeBound m+10*m^2+10
+
+/-- Shared scoring and strict installation for a loaded candidate. It does not
+read the memo table. The incumbent wins a tie and both candidate tapes finish empty. -/
+def score_keep_in_time {m : ℕ} (A : Adjacency m) (table : TournamentIntervalMemo.Table) (a k : ℕ)
+    (old c : Rank m) :
+    let d := load A table a k
+    StateTransition.EvalsToInTime machine.step
+      (cfg (Label.score .start) (bank d {ready A old with candidate:=word c}))
+      (some (cfg Label.done (bank d (ready A (winner (cost A) old c))))) (scoreBudget m) := by
+  let d := load A table a k
+  let s : Work := {ready A old with candidate:=word c}
+  let t : Work := {s with newCost:=cost A c}
+  let v := selected A t old c
+  have sc := scoreRun A table a k s c rfl rfl
+  have keep := keepRun A d t old c rfl rfl rfl rfl
+  have clean := dropCandidate d v
+  have hw : (word c).length ≤ m^2 := TournamentUnaryRecordStorage.rank_length c
+  have hp : cost A c ≤ m^2 := by rw [pow_two]; exact TournamentLocal.cost_le_square A c
+  apply bounded (followed (followed sc keep) clean)
+  change _ + ((word c).length+cost A c+2) ≤ scoreBudget m
+  unfold scoreBudget
+  omega
+
+def caller_score_keep_in_time {E L : Type} [DecidableEq E] (M : L → Command (Stack ⊕ E) L) (pc : Label → L)
+    (ok : ∀ j,j≠.done → M (pc j)=liftStmt pc (program j))
+    {m : ℕ} (A : Adjacency m) (table : TournamentIntervalMemo.Table) (a k : ℕ)
+    (old c : Rank m) (extra : E → List Symbol) :
+    let d := load A table a k
+    StateTransition.EvalsToInTime (TM2.step M)
+      (cfg (pc (.score .start)) (frame (bank d {ready A old with candidate:=word c}) extra))
+      (some (cfg (pc .done) (frame (bank d (ready A (winner (cost A) old c))) extra))) (scoreBudget m) :=
+  TournamentTM2Embedding.terminal_run_lift pc extra program M .done rfl ok _ _ rfl
+    (score_keep_in_time A table a k old c)
+
+private theorem childSize {m k : ℕ} (hk : k ≤ m) (l : Rank k) (r : Rank (m-k)) :
+    (word l).length+(word r).length ≤ m^2 := by
+  apply (Nat.add_le_add (TournamentUnaryRecordStorage.rank_length l) (TournamentUnaryRecordStorage.rank_length r)).trans
+  have hx := Nat.sub_add_cancel hk
+  nlinarith [Nat.zero_le (k*(m-k))]
+
+/-- One strict update of the incumbent. Both successful table hits, all four
+keys and the current score are represented physically in the hypotheses. -/
+def candidate_in_time {m k a : ℕ} (A : Adjacency m) (hk : k ≤ m) (table : TournamentIntervalMemo.Table)
+    (old : Rank m) (l : Rank k) (r : Rank (m-k)) (hl : TournamentIntervalMemo.lookup? a k table=some l)
+    (hr : TournamentIntervalMemo.lookup? (a+k) (m-k) table=some r) :
+    let d := load A table a k
+    let c := join hk l r
+    StateTransition.EvalsToInTime machine.step (cfg (Label.split (.left .copy)) (bank d (ready A old)))
+      (some (cfg Label.done (bank d (ready A (winner (cost A) old c)))))
+      (budget m (TournamentUnaryRecordStorage.tableWord table).length) := by
+  let d := load A table a k
+  let c := join hk l r
+  let s := fetched hk A old l r
+  have f := fetchRun A hk table old l r hl hr
+  have drop := dropChildren d s
+  have sc := score_keep_in_time A table a k old c
+  apply bounded (followed (followed f drop) sc)
+  change _ + ((word l).length+(word r).length+2) + scoreBudget m ≤ _
+  have sz := childSize hk l r
+  unfold budget scoreBudget
+  omega
+
+def built_in_time {n m k a : ℕ} (A : Adjacency n) (oracle : TournamentIntervalMemo.Oracle n)
+    (ha : a+m ≤ n) (hk : k ≤ m) (layers : ℕ) (hs : layers ≤ n+1) (hl : k<layers) (hr : m-k<layers)
+    (old : Rank m) :
+    let localA := TournamentIntervalDP.slice A a m ha
+    let table := TournamentIntervalMemo.build A oracle layers hs
+    let l := TournamentIntervalDP.solve A oracle a k (by omega)
+    let r := TournamentIntervalDP.solve A oracle (a+k) (m-k) (by omega)
+    let d := load localA table a k
+    StateTransition.EvalsToInTime machine.step (cfg (Label.split (.left .copy)) (bank d (ready localA old)))
+      (some (cfg Label.done (bank d (ready localA (winner (cost localA) old (join hk l r))))))
+      (budget m ((n+2)^4)) := by
+  dsimp only
+  have h := candidate_in_time (TournamentIntervalDP.slice A a m ha) hk (TournamentIntervalMemo.build A oracle layers hs) old
+    (TournamentIntervalDP.solve A oracle a k (by omega)) (TournamentIntervalDP.solve A oracle (a+k) (m-k) (by omega))
+    (TournamentIntervalMemo.lookup_build A oracle layers hs a k (by omega) hl)
+    (TournamentIntervalMemo.lookup_build A oracle layers hs (a+k) (m-k) (by omega) hr)
+  exact bounded h (by unfold budget; have lim := TournamentTM2MemoSplit.built_storage A oracle layers hs; omega)
+
+/-- Appending this split to the processed prefix preserves the exact first-minimum
+tie ordering used by IntervalDP.cell. -/
+def prefix_in_time {m k a : ℕ} (A : Adjacency m) (hk : k ≤ m) (table : TournamentIntervalMemo.Table)
+    (dense : Rank m) (seen : List (Rank m)) (l : Rank k) (r : Rank (m-k)) (hl : TournamentIntervalMemo.lookup? a k table=some l)
+    (hr : TournamentIntervalMemo.lookup? (a+k) (m-k) table=some r) :
+    let d := load A table a k
+    let best := TournamentCandidateSearch.best (cost A) dense
+    StateTransition.EvalsToInTime machine.step (cfg (Label.split (.left .copy)) (bank d (ready A (best seen))))
+      (some (cfg Label.done (bank d (ready A (best (seen++[join hk l r]))))))
+      (budget m (TournamentUnaryRecordStorage.tableWord table).length) := by
+  dsimp only
+  rw [TournamentTM2KeepBestRecord.best_append]
+  exact candidate_in_time A hk table _ l r hl hr
+
+def caller_in_time {E L : Type} [DecidableEq E] (M : L → Command (Stack ⊕ E) L) (pc : Label → L)
+    (ok : ∀ j,j≠.done → M (pc j)=liftStmt pc (program j))
+    {m k a : ℕ} (A : Adjacency m) (hk : k ≤ m) (table : TournamentIntervalMemo.Table)
+    (old : Rank m) (l : Rank k) (r : Rank (m-k)) (hl : TournamentIntervalMemo.lookup? a k table=some l)
+    (hr : TournamentIntervalMemo.lookup? (a+k) (m-k) table=some r) (extra : E → List Symbol) :
+    let d := load A table a k
+    let b := fun p => frame (bank d (ready A p)) extra
+    StateTransition.EvalsToInTime (TM2.step M) (cfg (pc (.split (.left .copy))) (b old))
+      (some (cfg (pc .done) (b (winner (cost A) old (join hk l r)))))
+      (budget m (TournamentUnaryRecordStorage.tableWord table).length) :=
+  TournamentTM2Embedding.terminal_run_lift pc extra program M .done rfl ok _ _ rfl
+    (candidate_in_time A hk table old l r hl hr)
+
+/-- Candidate order of the reference cell, including its identity at index zero. -/
+def cellEntry {m : ℕ} (children : TournamentIntervalDP.Children m) (i : Fin m) : Rank m :=
+  if hp : 0 < i.val then
+    let parts := children i.val hp i.isLt
+    join i.isLt.le parts.1 parts.2
+  else Equiv.refl _
+
+def cellPrefix {m : ℕ} (children : TournamentIntervalDP.Children m) (count : ℕ) :=
+  ((List.finRange m).map (cellEntry children)).take count
+
+theorem full_prefix {m : ℕ} (A : Adjacency m) (dense : Rank m) (children : TournamentIntervalDP.Children m) :
+    TournamentCandidateSearch.best (cost A) dense (cellPrefix children m) = TournamentIntervalDP.cell A dense children := by
+  unfold cellPrefix
+  rw [List.take_of_length_le (by simp)]
+  rfl
+
+private theorem proper_prefix {m k : ℕ} (children : TournamentIntervalDP.Children m) (hp : 0 < k) (hk : k < m) :
+    cellPrefix children (k+1) = cellPrefix children k ++
+      [join hk.le (children k hp hk).1 (children k hp hk).2] := by
+  unfold cellPrefix
+  have h : k < ((List.finRange m).map (cellEntry children)).length := by simpa using hk
+  have ik : (List.finRange m)[k]'(by simpa using hk) = ⟨k,hk⟩ := by
+    apply Fin.ext
+    simp only [List.getElem_finRange,Fin.val_cast]
+  rw [← List.take_append_getElem h,List.getElem_map,ik]
+  simp [cellEntry,hp]
+
+/-- At a proper split k this exact transition advances from the reference
+prefix of length k to the reference prefix of length k+1. -/
+def cell_prefix_in_time {m k a : ℕ} (A : Adjacency m) (hp : 0 < k) (hk : k < m)
+    (table : TournamentIntervalMemo.Table) (dense : Rank m) (children : TournamentIntervalDP.Children m)
+    (hl : TournamentIntervalMemo.lookup? a k table=some (children k hp hk).1)
+    (hr : TournamentIntervalMemo.lookup? (a+k) (m-k) table=some (children k hp hk).2) :
+    let best := TournamentCandidateSearch.best (cost A) dense
+    let d := load A table a k
+    StateTransition.EvalsToInTime machine.step
+      (cfg (Label.split (.left .copy)) (bank d (ready A (best (cellPrefix children k)))))
+      (some (cfg Label.done (bank d (ready A (best (cellPrefix children (k+1)))))))
+      (budget m (TournamentUnaryRecordStorage.tableWord table).length) := by
+  dsimp only
+  rw [proper_prefix children hp hk]
+  exact prefix_in_time A hk.le table dense (cellPrefix children k) _ _ hl hr
+
+
+end TournamentTM2SplitCandidate
+
+end
+
+-- Source module: TournamentTM2IdentityCandidate
+section
+
+namespace TournamentTM2IdentityCandidate
+
+open Turing Computability
+open TournamentTM2UnaryDouble (Command Symbol unary)
+open TournamentTM2Arithmetic (cfg)
+open TournamentTM2SplitCandidate (Stack bank load ready word scoreBudget)
+open TournamentIntervalDP (Adjacency Rank)
+open TournamentBucketCost (cost)
+open TournamentTM2KeepBestRecord (winner)
+
+abbrev Range := TournamentTM2RangeRecord.Label
+abbrev Score := TournamentTM2SplitCandidate.Label
+
+inductive Label where
+  | range (s : Range) | score (s : Score) | done
+  deriving DecidableEq, Fintype
+
+def rangePorts : TournamentTM2RangeRecord.Stack 0 ↪ Stack :=
+  ⟨fun s => match s with
+    | .inl .width => .inr 1 | .inl .counter => .inl 1
+    | .inl .tmp => .inl 5 | .inl .output => .inl 12
+    | .inr i => Fin.elim0 i, by decide⟩
+
+def rangePC : Range → Label | .done => .score (.score .start) | s => .range s
+def scorePC : Score → Label | .done => .done | s => .score s
+
+def program : Label → Command Stack Label
+  | .range s => TournamentTM2StackInjection.statement rangePorts rangePC (TournamentTM2RangeRecord.code 0 id s)
+  | .score s => TournamentTM2Relabel.statement (Equiv.refl Stack) scorePC (TournamentTM2SplitCandidate.program s)
+  | .done => .halt
+
+abbrev machine : FinTM2 where
+  K := Stack
+  k₀ := .inr 1
+  k₁ := .inr 2
+  Γ _ := Symbol
+  Λ := Label
+  main := .range .copyWidth
+  σ := Bool
+  initialState := false
+  m := program
+
+def budget (m : ℕ) := TournamentTM2RangeRecord.elapsed m + scoreBudget m
+
+private theorem putCandidate (d : TournamentTM2SplitCandidate.Data) (s : TournamentTM2SplitCandidate.Work)
+    (w : List Symbol) :
+    Function.update (bank d s) (.inl 12) w=bank d {s with candidate:=w} := by
+  unfold bank
+  rw [TournamentTM2Embedding.frame_update]
+  congr 1
+  change Function.update (_ : Fin 15 → List Symbol)
+    ((0 : Fin 3).succ.succ.succ.succ.succ.succ.succ.succ.succ.succ.succ.succ) w = _
+  simp only [TournamentTM2MemoSplit.bank,Matrix.vecCons,← Fin.cons_update,Fin.update_cons_zero]
+
+private def generate {m : ℕ} (A : Adjacency m) (table : TournamentIntervalMemo.Table) (a k : ℕ) (old : Rank m) :
+    let d := load A table a k
+    StateTransition.EvalsToInTime machine.step
+      (cfg (Label.range .copyWidth) (bank d (ready A old)))
+      (some (cfg (Label.score (.score .start)) (bank d {ready A old with candidate:=word (Equiv.refl (Fin m))})))
+      (TournamentTM2RangeRecord.elapsed m) := by
+  let d := load A table a k
+  let b := bank d (ready A old)
+  let c := bank d {ready A old with candidate:=word (Equiv.refl (Fin m))}
+  apply TournamentTM2StackInjection.run rangePorts rangePC (TournamentTM2RangeRecord.code 0 id) program
+    .copyWidth .done rfl
+    (by intro l h; cases l <;> first | contradiction | rfl)
+    false false (TournamentTM2RangeRecord.bank (unary m) [] [] [] Fin.elim0)
+    (TournamentTM2RangeRecord.bank (unary m) [] [] (word (Equiv.refl (Fin m))) Fin.elim0) b c
+  · intro i
+    rcases i with s | i
+    · cases s <;> rfl
+    · exact Fin.elim0 i
+  · intro i
+    rcases i with s | i
+    · cases s <;> rfl
+    · exact Fin.elim0 i
+  · intro q h
+    have hn : q≠.inl (12 : Fin 15) := fun eq => h (.inl .output) eq.symm
+    change bank d {ready A old with candidate:=word (Equiv.refl (Fin m))} q=bank d (ready A old) q
+    rw [← putCandidate]
+    exact Function.update_of_ne hn _ _
+  · have h := TournamentTM2RangeRecord.identity_in_time m [] Fin.elim0
+    simp only [List.append_nil] at h
+    exact h
+
+/-- The identity candidate is actually generated, scored on the local matrix,
+strictly compared, and cleaned in the same finite program. All memo keys, the
+table and the original local matrix are preserved. -/
+def identity_in_time {m : ℕ} (A : Adjacency m) (table : TournamentIntervalMemo.Table) (a k : ℕ) (old : Rank m) :
+    let d := load A table a k
+    StateTransition.EvalsToInTime machine.step
+      (cfg (Label.range .copyWidth) (bank d (ready A old)))
+      (some (cfg Label.done (bank d (ready A (winner (cost A) old (Equiv.refl (Fin m))))))) (budget m) := by
+  let d := load A table a k
+  have h := TournamentTM2Relabel.terminal_run (Equiv.refl Stack) scorePC
+    TournamentTM2SplitCandidate.program program .done rfl
+    (by intro l hl; cases l <;> first | contradiction | rfl) _ _ rfl
+    (TournamentTM2SplitCandidate.score_keep_in_time A table a k old (Equiv.refl (Fin m)))
+  exact TournamentTM2LocalCandidate.followed (generate A table a k old) h
+
+def caller_identity {K L : Type} [DecidableEq K] (ports : Stack ↪ K) (pc : Label → L)
+    (M : L → Command K L)
+    (code : ∀ q,q≠.done → M (pc q)=TournamentTM2StackInjection.statement ports pc (program q))
+    {m : ℕ} (A : Adjacency m) (table : TournamentIntervalMemo.Table) (a k : ℕ) (old : Rank m)
+    (b c : K → List Symbol) (hb : ∀ i,b (ports i)=bank (load A table a k) (ready A old) i)
+    (hc : ∀ i,c (ports i)=bank (load A table a k)
+      (ready A (winner (cost A) old (Equiv.refl (Fin m)))) i)
+    (outside : ∀ j,(∀ i,ports i≠j) → c j=b j) :
+    StateTransition.EvalsToInTime (TM2.step M)
+      (cfg (pc (.range .copyWidth)) b) (some (cfg (pc .done) c)) (budget m) :=
+  TournamentTM2StackInjection.run ports pc program M (.range .copyWidth) .done rfl code false false
+    _ _ b c hb hc outside (identity_in_time A table a k old)
+
+end TournamentTM2IdentityCandidate
+
+end
+
+-- Source module: TournamentTM2MemoRow
+section
+
+namespace TournamentTM2MemoRow
+
+open Turing Computability
+open TournamentTM2UnaryDouble (Symbol Command unary jump)
+open TournamentTM2Arithmetic (cfg AddPorts)
+open TournamentTM2UnaryRecordRead (record)
+open TournamentRankingEncoding (encode)
+open TournamentIntervalDP (Rank)
+open TournamentUnaryRecordStorage (cellWord rowWord tableWord)
+open TournamentTM2LocalCandidate (followed bounded)
+
+inductive Slot where | width | start | rank | price | row | table | tmp
+  deriving DecidableEq
+instance : Fintype Slot where
+  elems := {.width,.start,.rank,.price,.row,.table,.tmp}
+  complete := by intro x; cases x <;> simp
+
+abbrev Stack (E : Type) := Slot ⊕ E
+abbrev Write := TournamentTM2MemoWrite.Label
+
+inductive Label (Q : Type) where
+  | test | cell (q : Q) | write (q : Write) | clearRank | clearPrice
+  | copyRow | backRow | clearRow | done
+  deriving DecidableEq, Fintype
+
+def bank {E : Type} [DecidableEq E] (w a : ℕ) (rank : List Symbol) (price : ℕ)
+    (row table tmp : List Symbol) (extra : E → List Symbol) : Stack E → List Symbol
+  | .inl .width => unary w | .inl .start => unary a | .inl .rank => rank
+  | .inl .price => unary price | .inl .row => row | .inl .table => table
+  | .inl .tmp => tmp | .inr i => extra i
+
+def writePorts (E : Type) : TournamentTM2MemoWrite.Stack 0 ↪ Stack E :=
+  ⟨fun q => match q with
+    | .inl .ranks => .inl .rank | .inl .width => .inl .width | .inl .start => .inl .start
+    | .inl .tmp => .inl .tmp | .inl .output => .inl .row | .inr i => Fin.elim0 i,
+    by intro x y h; rcases x with x|x <;> rcases y with y|y
+       · cases x <;> cases y <;> simp_all
+       · exact Fin.elim0 y
+       · exact Fin.elim0 x
+       · exact Fin.elim0 x⟩
+
+def rowPorts (E : Type) : AddPorts (Stack E) :=
+  ⟨.inl .row,.inl .table,.inl .tmp,by simp,by simp,by simp⟩
+
+def writePC (pc : Label Q → L) : Write → L
+  | .done => pc .clearRank | q => pc (.write q)
+
+def bodyPC [DecidableEq Q] (pc : Label Q → L) (ret : Q) (q : Q) : L :=
+  if q=ret then pc (.write (.copy .ranks)) else pc (.cell q)
+
+def code {Q L : Type} [DecidableEq Q] (E : Type) [DecidableEq E] (body : Q → Command (Stack E) Q)
+    (entry ret : Q) (pc : Label Q → L) : Label Q → Command (Stack E) L
+  | .test => TournamentTM2CountedLoop.dispatch (.inl .start) (pc (.cell entry)) (pc .copyRow)
+  | .cell q => TournamentTM2Relabel.statement (Equiv.refl (Stack E)) (bodyPC pc ret) (body q)
+  | .write q => TournamentTM2StackInjection.statement (writePorts E) (writePC pc) (TournamentTM2MemoWrite.code 0 id q)
+  | .clearRank => TournamentTM2Cleanup.clearStatement (.inl .rank) (pc .clearRank) (pc .clearPrice)
+  | .clearPrice => TournamentTM2Cleanup.clearStatement (.inl .price) (pc .clearPrice) (pc .test)
+  | .copyRow => TournamentTM2RecordCopy.forwardStmt (rowPorts E) (pc .copyRow) (pc .backRow)
+  | .backRow => TournamentTM2RecordCopy.backStmt (rowPorts E) (pc .backRow) (pc .clearRow)
+  | .clearRow => TournamentTM2Cleanup.clearStatement (.inl .row) (pc .clearRow) (pc .done)
+  | .done => .halt
+
+def Implements {Q L : Type} [DecidableEq Q] {E : Type} [DecidableEq E] (body : Q → Command (Stack E) Q) (entry ret : Q)
+    (M : L → Command (Stack E) L) (pc : Label Q → L) :=
+  ∀ q,q≠.done → M (pc q)=code E body entry ret pc q
+
+abbrev machine {Q : Type} [DecidableEq Q] [Fintype Q] (E : Type) [DecidableEq E] [Fintype E]
+    (body : Q → Command (Stack E) Q) (entry ret : Q) : FinTM2 where
+  K := Stack E
+  k₀ := .inl .start
+  k₁ := .inl .table
+  Γ _ := Symbol
+  Λ := Label Q
+  main := .test
+  σ := Bool
+  initialState := false
+  m := code E body entry ret id
+
+@[simp] private theorem update_rank {E : Type} [DecidableEq E] (w a : ℕ) (r z : List Symbol) (p : ℕ) (row tab tmp : List Symbol) (extra : E → List Symbol) :
+    Function.update (bank w a r p row tab tmp extra) (.inl .rank) z=bank w a z p row tab tmp extra := by
+  funext q; rcases q with q|i
+  · cases q <;> rfl
+  · rfl
+
+@[simp] private theorem update_price {E : Type} [DecidableEq E] (w a : ℕ) (r : List Symbol) (p : ℕ) (row tab tmp : List Symbol) (extra : E → List Symbol) :
+    Function.update (bank w a r p row tab tmp extra) (.inl .price) []=bank w a r 0 row tab tmp extra := by
+  funext q; rcases q with q|i
+  · cases q <;> rfl
+  · rfl
+
+@[simp] private theorem update_start {E : Type} [DecidableEq E] (w a b : ℕ) (r : List Symbol) (p : ℕ) (row tab tmp : List Symbol) (extra : E → List Symbol) :
+    Function.update (bank w a r p row tab tmp extra) (.inl .start) (unary b)=bank w b r p row tab tmp extra := by
+  funext q; rcases q with q|i
+  · cases q <;> rfl
+  · rfl
+
+@[simp] private theorem update_row {E : Type} [DecidableEq E] (w a : ℕ) (r : List Symbol) (p : ℕ) (row out tab tmp : List Symbol) (extra : E → List Symbol) :
+    Function.update (bank w a r p row tab tmp extra) (.inl .row) out=bank w a r p out tab tmp extra := by
+  funext q; rcases q with q|i
+  · cases q <;> rfl
+  · rfl
+
+variable {Q L : Type} [DecidableEq Q] {E : Type} [DecidableEq E]
+  (body : Q → Command (Stack E) Q) (entry ret : Q)
+  (M : L → Command (Stack E) L) (pc : Label Q → L)
+  (ok : Implements body entry ret M pc)
+  (table : List Symbol) (extra : E → List Symbol)
+
+include ok in
+def write_in_time {n m : ℕ} (hm : m≤n) (a : ℕ) (ha : a≤n) (π : Rank m) (price : ℕ) (out : List Symbol) :
+    StateTransition.EvalsToInTime (TM2.step M)
+      (cfg (pc (.write (.copy .ranks))) (bank m a (record (encode π)) price out table [] extra))
+      (some (cfg (pc .clearRank) (bank m a (record (encode π)) price (cellWord a π++out) table [] extra)))
+      (2*n^2+4*n+8) := by
+  apply TournamentTM2StackInjection.run (writePorts E) (writePC pc) (TournamentTM2MemoWrite.code 0 id) M
+    (.copy .ranks) .done rfl
+    (by intro q h; cases q <;> first | contradiction | exact ok _ (by simp))
+    false false
+    (TournamentTM2MemoWrite.bank (record (encode π)) (unary m) (unary a) [] out Fin.elim0)
+    (TournamentTM2MemoWrite.bank (record (encode π)) (unary m) (unary a) [] (cellWord a π++out) Fin.elim0) _ _
+  · intro q; rcases q with q|q
+    · cases q <;> rfl
+    · exact Fin.elim0 q
+  · intro q; rcases q with q|q
+    · cases q <;> rfl
+    · exact Fin.elim0 q
+  · intro q h; rcases q with q|q
+    · cases q <;> first | exact False.elim (h (.inl .output) rfl) | rfl
+    · rfl
+  · exact TournamentTM2MemoWrite.ranking_in_time π a hm ha out Fin.elim0
+
+include ok in
+def clear_in_time (m a : ℕ) (r : List Symbol) (price : ℕ) (out : List Symbol) :
+    StateTransition.EvalsToInTime (TM2.step M)
+      (cfg (pc .clearRank) (bank m a r price out table [] extra))
+      (some (cfg (pc .test) (bank m a [] 0 out table [] extra))) (r.length+price+2) := by
+  have h := TournamentTM2Cleanup.clear_bank_exact M (.inl .rank) (pc .clearRank) (pc .clearPrice)
+    (ok _ (by simp)) (bank m a r price out table [] extra)
+  have j := TournamentTM2Cleanup.clear_bank_exact M (.inl .price) (pc .clearPrice) (pc .test)
+    (ok _ (by simp)) (bank m a [] price out table [] extra)
+  rw [update_rank] at h
+  rw [update_price] at j
+  have hr : (bank m a r price out table [] extra (.inl .rank)).length=r.length := rfl
+  have hp : (bank m a [] price out table [] extra (.inl .price)).length=price := by simp [bank,unary]
+  rw [hr] at h
+  rw [hp] at j
+  have run := followed (⟨⟨_,h⟩,le_rfl⟩ : StateTransition.EvalsToInTime (TM2.step M) _ _ (r.length+1))
+    (⟨⟨_,j⟩,le_rfl⟩ : StateTransition.EvalsToInTime (TM2.step M) _ _ (price+1))
+  exact bounded run (by omega)
+
+include ok in
+def test_succ (m a : ℕ) (out : List Symbol) :
+    StateTransition.EvalsToInTime (TM2.step M)
+      (cfg (pc .test) (bank m (a+1) [] 0 out table [] extra))
+      (some (cfg (pc (.cell entry)) (bank m a [] 0 out table [] extra))) 1 := by
+  refine ⟨⟨1,?_⟩,le_rfl⟩
+  change TM2.step M (cfg (pc .test) (bank m (a+1) [] 0 out table [] extra)) = _
+  simp [cfg,TM2.step,ok .test (by simp),code,
+    TournamentTM2CountedLoop.dispatch,TM2.stepAux,jump,unary,List.replicate_succ,bank]
+  exact update_start m (a+1) a [] 0 out table [] extra
+
+include ok in
+def test_zero (m : ℕ) (out : List Symbol) :
+    StateTransition.EvalsToInTime (TM2.step M)
+      (cfg (pc .test) (bank m 0 [] 0 out table [] extra))
+      (some (cfg (pc .copyRow) (bank m 0 [] 0 out table [] extra))) 1 := by
+  refine ⟨⟨1,?_⟩,le_rfl⟩
+  change TM2.step M (cfg (pc .test) (bank m 0 [] 0 out table [] extra)) = _
+  simp [cfg,TM2.step,ok .test (by simp),code,
+    TournamentTM2CountedLoop.dispatch,TM2.stepAux,jump,unary,bank]
+
+def rowPrefix {m : ℕ} (ranks : ℕ → Rank m) : ℕ → List Symbol
+  | 0 => []
+  | count+1 => rowPrefix ranks count ++ cellWord count (ranks count)
+
+def perCell (n T : ℕ) := T+4*n^2+4*n+11
+
+include ok in
+/-- The countdown is the actual starting position. Each completed cell is
+prepended to a separate row, while the previous table remains read-only. -/
+def loop_in_time {n m total : ℕ} (hm : m≤n) (ht : total≤n+1)
+    (ranks : ℕ → Rank m) (prices : ℕ → ℕ) (costBound : ∀ a<total,prices a≤n^2) (T : ℕ)
+    (cells : ∀ a<total,∀ out,StateTransition.EvalsToInTime (TM2.step M)
+      (cfg (pc (.cell entry)) (bank m a [] 0 out table [] extra))
+      (some (cfg (pc (.write (.copy .ranks))) (bank m a (record (encode (ranks a))) (prices a) out table [] extra))) T)
+    (count : ℕ) (hc : count≤total) (out : List Symbol) :
+    StateTransition.EvalsToInTime (TM2.step M)
+      (cfg (pc .test) (bank m count [] 0 out table [] extra))
+      (some (cfg (pc .copyRow) (bank m 0 [] 0 (rowPrefix ranks count++out) table [] extra)))
+      (count*perCell n T+1) := by
+  induction count generalizing out with
+  | zero => simpa only [rowPrefix,List.nil_append,Nat.zero_mul,Nat.zero_add] using test_zero body entry ret M pc ok table extra m out
+  | succ count ih =>
+    have hb : count<total := by omega
+    have ha : count≤n := by omega
+    have s := test_succ body entry ret M pc ok table extra m count out
+    have c := cells count hb out
+    have w := write_in_time body entry ret M pc ok table extra hm count ha (ranks count) (prices count) out
+    have z := clear_in_time body entry ret M pc ok table extra m count (record (encode (ranks count))) (prices count)
+      (cellWord count (ranks count)++out)
+    have first := followed (followed (followed s c) w) z
+    have size := TournamentUnaryRecordStorage.rank_length (ranks count)
+    have price := costBound count hb
+    have firstBound : StateTransition.EvalsToInTime (TM2.step M) _ _ (perCell n T) := bounded first (by unfold perCell; nlinarith)
+    have tail := ih (by omega) (cellWord count (ranks count)++out)
+    have full := followed firstBound tail
+    simp only [rowPrefix,List.append_assoc] at full ⊢
+    exact bounded full (by rw [Nat.succ_mul]; omega)
+
+include ok in
+def commit_in_time (m : ℕ) (row : List Symbol) :
+    StateTransition.EvalsToInTime (TM2.step M)
+      (cfg (pc .copyRow) (bank m 0 [] 0 row table [] extra))
+      (some (cfg (pc .done) (bank m 0 [] 0 [] (row++table) [] extra))) (3*row.length+3) := by
+  have frames (src dst : List Symbol) :
+      (rowPorts E).frame (bank m 0 [] 0 row table [] extra) src dst []=bank m 0 [] 0 src dst [] extra := by
+    funext q; rcases q with q|q
+    · cases q <;> rfl
+    · rfl
+  have c := TournamentTM2RecordCopy.word_exact M (rowPorts E) (pc .copyRow) (pc .backRow) (pc .clearRow)
+    (ok _ (by simp)) (ok _ (by simp)) (bank m 0 [] 0 row table [] extra) row table
+  simp only [frames] at c
+  have z := TournamentTM2Cleanup.clear_bank_exact M (.inl .row) (pc .clearRow) (pc .done)
+    (ok _ (by simp)) (bank m 0 [] 0 row (row++table) [] extra)
+  rw [update_row] at z
+  have hz : (bank m 0 [] 0 row (row++table) [] extra (.inl .row)).length=row.length := rfl
+  rw [hz] at z
+  have h := followed (⟨⟨_,c⟩,le_rfl⟩ : StateTransition.EvalsToInTime (TM2.step M) _ _ (2*row.length+2))
+    (⟨⟨_,z⟩,le_rfl⟩ : StateTransition.EvalsToInTime (TM2.step M) _ _ (row.length+1))
+  exact bounded h (by omega)
+
+theorem rowPrefix_flatMap {m : ℕ} (ranks : ℕ → Rank m) (count : ℕ) :
+    rowPrefix ranks count=(List.range count).flatMap (fun a => cellWord a (ranks a)) := by
+  induction count with
+  | zero => rfl
+  | succ c ih => simp [rowPrefix,List.range_succ,ih]
+
+theorem rowPrefix_rowWord {m : ℕ} (ranks : ℕ → Rank m) (count : ℕ) :
+    rowPrefix ranks count=rowWord ⟨m,List.ofFn (fun a : Fin count => ranks a.val)⟩ := by
+  rw [rowPrefix_flatMap]
+  have flat (xs : List ℕ) : xs.flatMap (fun a => cellWord a (ranks a))=
+      (xs.map (fun a => cellWord a (ranks a))).flatten := by
+    induction xs with
+    | nil => rfl
+    | cons a xs ih => simp [ih]
+  rw [flat]
+  unfold rowWord
+  congr 1
+  apply List.ext_getElem (by simp)
+  simp
+
+theorem rowPrefix_length {n m total : ℕ} (hm : m≤n) (ht : total≤n+1) (ranks : ℕ → Rank m) :
+    (rowPrefix ranks total).length≤total*(n+2)^2 := by
+  rw [rowPrefix_rowWord]
+  have h := TournamentUnaryRecordStorage.row_length_le n ⟨m,List.ofFn (fun a : Fin total => ranks a.val)⟩ hm
+    (by simpa using ht)
+  simpa only [List.length_ofFn] using h
+
+def rowBudget (n total T : ℕ) := total*(perCell n T+3*(n+2)^2)+4
+
+include ok in
+/-- A complete row is committed only after all its cells have finished, so
+every cell reads exactly the previous table. The row and all local scratch are
+empty on the live return, and the new table has the reference ascending order. -/
+def row_in_time {n m total : ℕ} (hm : m≤n) (ht : total≤n+1)
+    (ranks : ℕ → Rank m) (prices : ℕ → ℕ) (costBound : ∀ a<total,prices a≤n^2) (T : ℕ)
+    (cells : ∀ a<total,∀ out,StateTransition.EvalsToInTime (TM2.step M)
+      (cfg (pc (.cell entry)) (bank m a [] 0 out table [] extra))
+      (some (cfg (pc (.write (.copy .ranks))) (bank m a (record (encode (ranks a))) (prices a) out table [] extra))) T) :
+    StateTransition.EvalsToInTime (TM2.step M)
+      (cfg (pc .test) (bank m total [] 0 [] table [] extra))
+      (some (cfg (pc .done) (bank m 0 [] 0 []
+        (rowWord ⟨m,List.ofFn (fun a : Fin total => ranks a.val)⟩++table) [] extra))) (rowBudget n total T) := by
+  have l := loop_in_time body entry ret M pc ok table extra hm ht ranks prices costBound T cells total le_rfl []
+  simp only [List.append_nil] at l
+  have c := commit_in_time body entry ret M pc ok table extra m (rowPrefix ranks total)
+  have h := followed l c
+  rw [rowPrefix_rowWord] at h
+  apply bounded h
+  have len := rowPrefix_length hm ht ranks
+  rw [rowPrefix_rowWord] at len
+  unfold rowBudget
+  nlinarith
+
+end TournamentTM2MemoRow
+
+end
+
+
+-- Source module: TournamentTM2MemoTable
+section
+
+namespace TournamentTM2MemoTable
+
+open Computability Turing
+open TournamentTM2UnaryDouble (Symbol Command unary token jump)
+open TournamentTM2Arithmetic (cfg AddPorts)
+open TournamentTM2RecordCopy (forwardStmt backStmt word_exact)
+open TournamentTM2Embedding (frame liftStmt)
+open TournamentTM2LocalCandidate (followed bounded)
+open TournamentTM2MemoRow (Slot)
+open TournamentIntervalDP (Rank Adjacency solve slice)
+open TournamentIntervalMemo (Oracle build makeRow)
+open TournamentUnaryRecordStorage (rowWord tableWord)
+open TournamentBucketCost (cost)
+
+abbrev RowStack (E : Type) := TournamentTM2MemoRow.Stack E
+abbrev Stack (E : Type) := RowStack E ⊕ Unit
+abbrev rowPort {E : Type} (s : Slot) : Stack E := .inl (.inl s)
+abbrev global {E : Type} (s : E) : Stack E := .inl (.inr s)
+abbrev remaining {E : Type} : Stack E := .inr ()
+abbrev RowPC (Q : Type) := TournamentTM2MemoRow.Label Q
+
+inductive Label (Q : Type) where
+  | copyN | backN | pushOne | test | copyRemaining | backRemaining | row (q : RowPC Q)
+  | bump | clearWidth | done deriving DecidableEq,Fintype
+
+variable {E Q : Type} [DecidableEq E] [DecidableEq Q]
+def initialPorts (size : E) : AddPorts (Stack E) :=
+  ⟨global size,remaining,rowPort .tmp,by simp,by simp,by simp⟩
+def remainingPorts (E : Type) : AddPorts (Stack E) :=
+  ⟨remaining,rowPort .start,rowPort .tmp,by simp,by simp,by simp⟩
+def rowPC : RowPC Q → Label Q | .done => .bump | q => .row q
+abbrev rowProgram (body : Q → Command (RowStack E) Q) (entry ret : Q) :=
+  TournamentTM2MemoRow.code E body entry ret id
+
+def program (size : E) (body : Q → Command (RowStack E) Q) (entry ret : Q) : Label Q → Command (Stack E) (Label Q)
+  | .copyN => forwardStmt (initialPorts size) .copyN .backN
+  | .backN => backStmt (initialPorts size) .backN .pushOne
+  | .pushOne => .push remaining (fun _ => token) (jump .test)
+  | .test => .peek remaining (fun _ x => x.isSome) (.branch id (jump .copyRemaining) (jump .clearWidth))
+  | .copyRemaining => forwardStmt (remainingPorts E) .copyRemaining .backRemaining
+  | .backRemaining => backStmt (remainingPorts E) .backRemaining (.row .test)
+  | .row q => liftStmt rowPC (rowProgram body entry ret q)
+  | .bump => .pop remaining (fun _ _ => false) (.push (rowPort .width) (fun _ => token) (jump .test))
+  | .clearWidth => TournamentTM2Cleanup.clearStatement (rowPort .width) .clearWidth .done
+  | .done => .halt
+
+def machine [Fintype E] [Fintype Q] (size : E) (body : Q → Command (RowStack E) Q) (entry ret : Q) : FinTM2 where
+  K := Stack E
+  k₀ := global size
+  k₁ := rowPort .table
+  Γ _ := Symbol
+  Λ := Label Q
+  main := .copyN
+  σ := Bool
+  initialState := false
+  m := program size body entry ret
+
+def bank (extra : E → List Symbol) (m r a : ℕ) (table : List Symbol) : Stack E → List Symbol :=
+  frame (TournamentTM2MemoRow.bank m a [] 0 [] table [] extra) (fun _ => unary r)
+
+variable (size : E) (body : Q → Command (RowStack E) Q) (entry ret : Q) (extra : E → List Symbol)
+
+abbrev Run (pc : Label Q) (m r a : ℕ) (tab : List Symbol) (endPC : Label Q) (m' r' a' : ℕ) (tab' : List Symbol) (T : ℕ) :=
+  StateTransition.EvalsToInTime (TM2.step (program size body entry ret)) (cfg pc (bank extra m r a tab))
+    (some (cfg endPC (bank extra m' r' a' tab'))) T
+
+local macro "table_ext" : tactic => `(tactic| (funext j; rcases j with (s|e)|u <;> first | cases s <;> rfl | cases u <;> rfl | rfl))
+
+def start {n : ℕ} (hs : extra size=unary n) :
+    Run size body entry ret extra .copyN 0 0 0 [] .test 0 (n+1) 0 [] (2*n+2+1) := by
+  let M := program size body entry ret
+  have fr (v : ℕ) : (initialPorts size).frame (bank extra 0 0 0 []) (unary n) (unary v) [] = bank extra 0 v 0 [] := by
+    funext j; rcases j with (s|e)|u
+    · cases s <;> rfl
+    · by_cases he : e=size
+      · subst e; simpa [initialPorts,AddPorts.frame,TournamentTimedTransfer.stackFrame,bank,frame,TournamentTM2MemoRow.bank] using hs.symm
+      · simp [initialPorts,AddPorts.frame,TournamentTimedTransfer.stackFrame,global,rowPort,remaining,
+          Function.update,he,bank,frame,TournamentTM2MemoRow.bank]
+    · cases u; rfl
+  have h := word_exact M (initialPorts size) Label.copyN Label.backN Label.pushOne rfl rfl (bank extra 0 0 0 []) (unary n) []
+  rw [List.append_nil,show (unary n).length=n by simp [unary],
+    show (initialPorts size).frame (bank extra 0 0 0 []) (unary n) [] [] =bank extra 0 0 0 [] from fr 0,fr n] at h
+  have add : Function.update (bank extra 0 n 0 []) remaining (token::unary n)=bank extra 0 (n+1) 0 [] := by
+    funext j; rcases j with j|j; rfl; cases j; rfl
+  exact followed (⟨⟨_,h⟩,le_rfl⟩ : Run size body entry ret extra .copyN 0 0 0 [] .pushOne 0 n 0 [] (2*n+2))
+    (⟨⟨1,congrArg (fun b => some (cfg (Label.test (Q:=Q)) b)) add⟩,le_rfl⟩ :
+      Run size body entry ret extra .pushOne 0 n 0 [] .test 0 (n+1) 0 [] 1)
+
+def guard_more (m r : ℕ) (tab : List Symbol) :
+    Run size body entry ret extra .test m (r+1) 0 tab .copyRemaining m (r+1) 0 tab 1 := ⟨⟨1,rfl⟩,le_rfl⟩
+def copy_rem (m r : ℕ) (tab : List Symbol) :
+    Run size body entry ret extra .copyRemaining m r 0 tab (.row .test) m r r tab (2*r+2) := by
+  have fr (v : ℕ) : (remainingPorts E).frame (bank extra m r 0 tab) (unary r) (unary v) []=bank extra m r v tab := by table_ext
+  have h := word_exact (program size body entry ret) (remainingPorts E) Label.copyRemaining Label.backRemaining (.row .test)
+    rfl rfl (bank extra m r 0 tab) (unary r) []
+  rw [List.append_nil,show (unary r).length=r by simp [unary],
+    show (remainingPorts E).frame (bank extra m r 0 tab) (unary r) [] []=bank extra m r 0 tab from fr 0,fr r] at h
+  exact ⟨⟨_,h⟩,le_rfl⟩
+
+def bump (m r : ℕ) (tab : List Symbol) :
+    Run size body entry ret extra .bump m (r+1) 0 tab .test (m+1) r 0 tab 1 := by
+  have eq : Function.update (Function.update (bank extra m (r+1) 0 tab) remaining (unary r))
+      (rowPort .width) (token::unary m) = bank extra (m+1) r 0 tab := by table_ext
+  exact ⟨⟨1,congrArg (fun b => some (cfg (Label.test (Q:=Q)) b)) eq⟩,le_rfl⟩
+
+def finish (m : ℕ) (tab : List Symbol) :
+    Run size body entry ret extra .test m 0 0 tab .done 0 0 0 tab (1+(m+1)) := by
+  have h := TournamentTM2Cleanup.clear_bank_exact (program size body entry ret) (rowPort .width) .clearWidth .done rfl (bank extra m 0 0 tab)
+  have eq : Function.update (bank extra m 0 0 tab) (rowPort .width) []=bank extra 0 0 0 tab := by table_ext
+  rw [eq,show (bank extra m 0 0 tab (rowPort .width)).length=m by simp [bank,frame,TournamentTM2MemoRow.bank,unary]] at h
+  exact followed (⟨⟨1,rfl⟩,le_rfl⟩ : Run size body entry ret extra .test m 0 0 tab .clearWidth m 0 0 tab 1)
+    (⟨⟨_,h⟩,le_rfl⟩ : Run size body entry ret extra .clearWidth m 0 0 tab .done 0 0 0 tab (m+1))
+
+def rankAt {n : ℕ} (A : Adjacency n) (f : Oracle n) (m a : ℕ) : Rank m :=
+  if ha : a+m≤n then solve A f a m ha else Equiv.refl _
+def priceAt {n : ℕ} (A : Adjacency n) (f : Oracle n) (m a : ℕ) :=
+  if ha : a+m≤n then cost (slice A a m ha) (rankAt A f m a) else 0
+
+theorem row_exact {n : ℕ} (A : Adjacency n) (f : Oracle n) (m : ℕ) (hm : m≤n) :
+    List.ofFn (fun a : Fin (n+1-m) => rankAt A f m a.val) = makeRow A f m hm (build A f m (by omega)) := by
+  apply List.ext_getElem
+  · simp [makeRow]
+  intro i hi hj
+  have ha : i+m≤n := by simp only [List.length_ofFn] at hi; omega
+  have hit := TournamentIntervalMemo.lookup_build A f (m+1) (by omega) i m ha (by omega)
+  simpa only [List.getElem_ofFn,rankAt,dif_pos ha] using
+    (show solve A f i m ha=(makeRow A f m hm (build A f m (by omega)))[i] from by
+      simpa only [build,TournamentIntervalMemo.lookup?,dif_pos rfl,dif_pos True.intro,List.getElem?_eq_getElem hj,Option.some.injEq] using hit.symm)
+
+abbrev Cells {n : ℕ} (A : Adjacency n) (f : Oracle n) (T : ℕ) :=
+  ∀ (m a : ℕ) (ha : a+m≤n) (row : List Symbol),
+    let tab := tableWord (build A f m (by omega))
+    StateTransition.EvalsToInTime (TM2.step body) (cfg entry (TournamentTM2MemoRow.bank m a [] 0 row tab [] extra))
+      (some (cfg ret (TournamentTM2MemoRow.bank m a (TournamentTM2UnaryRecordRead.record (TournamentRankingEncoding.encode (solve A f a m ha)))
+        (cost (slice A a m ha) (solve A f a m ha)) row tab [] extra))) T
+
+variable (hne : entry≠ret) (hret : body ret=.halt)
+
+include hne hret in
+def row_run {n : ℕ} (A : Adjacency n) (f : Oracle n) (T : ℕ)
+    (cells : Cells body entry ret extra A f T) (m : ℕ) (hm : m≤n) :
+    let r := n+1-m
+    let tab := tableWord (build A f m (by omega))
+    let newTab := tableWord (build A f (m+1) (by omega))
+    Run size body entry ret extra (.row .test) m r r tab .bump m r 0 newTab (TournamentTM2MemoRow.rowBudget n r T) := by
+  let M := rowProgram body entry ret
+  let table := tableWord (build A f m (by omega))
+  have rowOK : TournamentTM2MemoRow.Implements body entry ret M id := fun _ _ => rfl
+  let link := TournamentTM2MemoRow.bodyPC (id : RowPC Q → RowPC Q) ret
+  have one (a : ℕ) (ha : a<n+1-m) (row : List Symbol) :
+      StateTransition.EvalsToInTime (TM2.step M)
+        (cfg (.cell entry) (TournamentTM2MemoRow.bank m a [] 0 row table [] extra))
+        (some (cfg (.write (.copy .ranks)) (TournamentTM2MemoRow.bank m a
+          (TournamentTM2UnaryRecordRead.record (TournamentRankingEncoding.encode (rankAt A f m a))) (priceAt A f m a) row table [] extra))) T := by
+    have good : a+m≤n := by omega
+    have h := TournamentTM2Relabel.terminal_run (Equiv.refl (RowStack E)) link body M ret hret
+      (by intro q hq; simp only [link,TournamentTM2MemoRow.bodyPC,if_neg hq,id_eq]; rfl)
+      _ _ rfl (cells m a good row)
+    simpa only [TournamentTM2Relabel.config,cfg,Option.map_some,link,TournamentTM2MemoRow.bodyPC,if_neg hne,if_pos rfl,
+      if_true,id_eq,Function.comp_id,Equiv.refl_symm,Equiv.coe_refl,rankAt,priceAt,dif_pos good] using h
+  have price (a : ℕ) (ha : a<n+1-m) : priceAt A f m a≤n^2 := by
+    have legal : a+m≤n := by omega
+    simp only [priceAt,dif_pos legal]
+    have h := TournamentLocal.cost_le_square (slice A a m legal) (rankAt A f m a)
+    change cost _ _ ≤ _ at h
+    calc _ ≤ m*m := h
+         _ ≤ n^2 := by rw [pow_two]; gcongr
+  have h := TournamentTM2MemoRow.row_in_time body entry ret M id rowOK table extra hm (show n+1-m ≤ n+1 by omega)
+    (rankAt A f m) (priceAt A f m) price T one
+  have run := TournamentTM2Embedding.terminal_run_lift rowPC (fun _ : Unit => unary (n+1-m)) M (program size body entry ret)
+    (.done : RowPC Q) rfl (by intro q hn; cases q <;> first | rfl | contradiction) _ _ rfl h
+  rw [row_exact A f m hm] at run
+  exact run
+
+def roundBudget (n T : ℕ) := 1+(2*(n+1)+2)+TournamentTM2MemoRow.rowBudget n (n+1) T+1
+def totalBudget (n T : ℕ) := (2*n+2+1)+(n+1)*roundBudget n T+(1+(n+1+1))
+
+include hne hret in
+def prefix_run {n : ℕ} (A : Adjacency n) (f : Oracle n) (T : ℕ) (cells : Cells body entry ret extra A f T)
+    (m : ℕ) (hm : m≤n+1) :
+    Run size body entry ret extra .test 0 (n+1) 0 [] .test m (n+1-m) 0 (tableWord (build A f m hm)) (m*roundBudget n T) := by
+  induction m with
+  | zero =>
+    exact ⟨⟨0,rfl⟩,Nat.zero_le _⟩
+  | succ m ih =>
+    have hmn : m≤n := by omega
+    have small := ih (by omega)
+    let tab := tableWord (build A f m (by omega))
+    let nextTab := tableWord (build A f (m+1) (by omega))
+    have rem : n+1-m=(n-m)+1 := by omega
+    have check := guard_more size body entry ret extra m (n-m) tab
+    rw [←rem] at check
+    have cp := copy_rem size body entry ret extra m (n+1-m) tab
+    have row := row_run size body entry ret extra (hne:=hne) (hret:=hret) A f T cells m hmn
+    have step := bump size body entry ret extra m (n-m) nextTab
+    rw [←rem] at step
+    have four := followed (followed (followed check cp) row) step
+    have rr : TournamentTM2MemoRow.rowBudget n (n+1-m) T ≤ TournamentTM2MemoRow.rowBudget n (n+1) T := by
+      unfold TournamentTM2MemoRow.rowBudget; gcongr; omega
+    have stepBound : StateTransition.EvalsToInTime _ _ _ (roundBudget n T) := bounded four (by unfold roundBudget; omega)
+    have all := followed small stepBound
+    have rem' : n+1-(m+1)=n-m := by omega
+    rw [rem',Nat.succ_mul]
+    exact all
+
+include hne hret in
+def table_in_time {n : ℕ} (A : Adjacency n) (f : Oracle n) (T : ℕ) (cells : Cells body entry ret extra A f T)
+    (hs : extra size=unary n) :
+    Run size body entry ret extra .copyN 0 0 0 [] .done 0 0 0 (tableWord (build A f (n+1) le_rfl)) (totalBudget n T) := by
+  have first := start size body entry ret extra hs
+  have loop := prefix_run size body entry ret extra (hne:=hne) (hret:=hret) A f T cells (n+1) le_rfl
+  rw [Nat.sub_self] at loop
+  exact followed (followed first loop) (finish size body entry ret extra (n+1) _)
+
+end TournamentTM2MemoTable
+
+end
+
+
+-- Source module: TournamentTM2DenseCandidateMachine
+section
+
+namespace TournamentTM2DenseCandidateMachine
+
+open Computability Turing
+open TournamentTM2UnaryDouble (Symbol Command unary token jump)
+open TournamentTM2Arithmetic (cfg)
+open TournamentTM2UnaryRecordRead (record)
+open TournamentRankingEncoding (encode)
+open TournamentTM2BlockEmit (ids labels)
+open TournamentTM2BranchMachine (Data)
+open TournamentTM2RadixEnumeration (Schedule pack emit)
+open TournamentTM2RadixCounter (word)
+open OMA.S_opg_ptas_for_feedback_arc_set_in_tournaments (cost)
+
+abbrev Stack := TournamentTM2BranchMachine.Stack ⊕ Fin 5
+instance : DecidableEq Stack := inferInstanceAs (DecidableEq (TournamentTM2BranchMachine.Stack ⊕ Fin 5))
+instance : Fintype Stack := inferInstanceAs (Fintype (TournamentTM2BranchMachine.Stack ⊕ Fin 5))
+abbrev p (s : TournamentTM2BranchMachine.Slot) : Stack := .inl (.inl s)
+abbrev candidate : Stack := .inr 0
+abbrev price : Stack := .inr 1
+abbrev incumbent : Stack := .inr 2
+abbrev retainedPrice : Stack := .inr 3
+abbrev marker : Stack := .inr 4
+abbrev Assign := TournamentTM2BranchMachine.Stage
+abbrev RankPC := TournamentTM2BordaRankRecord.Label
+abbrev CostPC := TournamentTM2RankingCost.Label
+abbrev Keep := TournamentTM2KeepBestRecord.Stage
+
+def matrixPort : TournamentTM2MatrixAddress.Slot → Stack
+  | .address => p .tmp | .matrix => p .matrix | .scratch => p .scratchA | .output => p .out
+  | .width => p .width | .row => p .scratchB | .column => p .scratchC | .savedRow => p .scratchD
+def rankPort : TournamentTM2BordaRankRecord.Stack 0 → Stack
+  | .inl q => matrixPort q | .inr i => ![p .scratchE,p .oldL,candidate,p .fuel,p .index] i
+def costPort : TournamentTM2PairCost.Stack 0 → Stack
+  | .inl q => matrixPort q | .inr i => ![candidate,p .fuel,p .index,price] i
+def rankPorts : TournamentTM2BordaRankRecord.Stack 0 ↪ Stack := ⟨rankPort,by decide⟩
+def costPorts : TournamentTM2PairCost.Stack 0 ↪ Stack := ⟨costPort,by decide⟩
+def keepPorts : TournamentTM2KeepBestRecord.Ports Stack := ⟨![candidate,price,incumbent,retainedPrice,p .tmp],by decide⟩
+
+inductive Stage where
+  | assignment (q : Assign) | rank (q : RankPC) | count (q : CostPC) | inspect | keep (q : Keep)
+  | clearIDs | clearLabels | clearCandidate | clearCost | done deriving DecidableEq,Fintype
+
+def assignPC : Assign → Stage | .done => .rank (.pass .start) | q => .assignment q
+def rankPC : RankPC → Stage | .pass .done => .count .start | q => .rank q
+def costPC : CostPC → Stage | .done => .inspect | q => .count q
+def keepPC : Keep → Stage | .done => .clearIDs | q => .keep q
+abbrev entry := Stage.assignment (.budget true .count)
+
+def program : Stage → Command Stack Stage
+  | .assignment q => TournamentTM2StackInjection.statement Function.Embedding.inl assignPC (TournamentTM2BranchMachine.program q)
+  | .rank q => TournamentTM2StackInjection.statement rankPorts rankPC (TournamentTM2BordaRankRecord.program 0 q)
+  | .count q => TournamentTM2StackInjection.statement costPorts costPC (TournamentTM2RankingCost.program 0 q)
+  | .inspect => .peek marker (fun _ x => x.isSome) (.branch id (jump (.keep .compare))
+      (.push marker (fun _ => token) (jump (.keep .install))))
+  | .keep q => TournamentTM2KeepBestRecord.code keepPorts keepPC q
+  | .clearIDs => TournamentTM2Cleanup.clearStatement (p .oldI) .clearIDs .clearLabels
+  | .clearLabels => TournamentTM2Cleanup.clearStatement (p .oldL) .clearLabels .clearCandidate
+  | .clearCandidate => TournamentTM2Cleanup.clearStatement candidate .clearCandidate .clearCost
+  | .clearCost => TournamentTM2Cleanup.clearStatement price .clearCost .done
+  | .done => .halt
+
+def machine : FinTM2 where
+  K := Stack
+  k₀ := p .counter
+  k₁ := incumbent
+  Γ _ := Symbol
+  Λ := Stage
+  main := entry
+  σ := Bool
+  initialState := false
+  m := program
+
+theorem agreeAssign (q : Assign) (h : q≠.done) : program (assignPC q)=
+    TournamentTM2StackInjection.statement Function.Embedding.inl assignPC (TournamentTM2BranchMachine.program q) := by
+  cases q <;> first | rfl | contradiction
+theorem agreeRank (q : RankPC) (h : q≠.pass .done) : program (rankPC q)=
+    TournamentTM2StackInjection.statement rankPorts rankPC (TournamentTM2BordaRankRecord.program 0 q) := by
+  cases q with
+  | pass q => cases q <;> first | rfl | contradiction
+  | _ => rfl
+theorem agreeCost (q : CostPC) (h : q≠.done) : program (costPC q)=
+    TournamentTM2StackInjection.statement costPorts costPC (TournamentTM2RankingCost.program 0 q) := by
+  cases q <;> first | rfl | contradiction
+theorem agreeKeep : TournamentTM2KeepBestRecord.Implements program keepPorts keepPC := by
+  intro q h; cases q <;> first | rfl | contradiction
+
+structure Retained where
+  word : List Symbol := []
+  price : ℕ := 0
+  seen : Bool := false
+structure Work where
+  ids : List Symbol := []
+  labels : List Symbol := []
+  rank : List Symbol := []
+  price : ℕ := 0
+
+abbrev rankWord {n : ℕ} (r : Equiv.Perm (Fin n)) := record (encode r)
+def remember {n : ℕ} (π : Equiv.Perm (Fin n)) (v : ℕ) : Retained := ⟨rankWord π,v,true⟩
+def update (a : Retained) (w : List Symbol) (v : ℕ) : Retained :=
+  if a.seen ∧ a.price ≤ v then a else ⟨w,v,true⟩
+
+variable {n k : ℕ} (d : Data n k)
+def bank (a : Retained) (w : Work) : Stack → List Symbol
+  | .inl q => TournamentTM2BranchMachine.bank d {oldI:=w.ids,oldL:=w.labels} q
+  | .inr i => ![w.rank,unary w.price,a.word,unary a.price,if a.seen then [token] else []] i
+
+abbrev Run (pc : Stage) (a : Retained) (x : Work) (dest : Stage) (b : Retained) (y : Work) (T : ℕ) :=
+  StateTransition.EvalsToInTime machine.step (cfg pc (bank d a x)) (some (cfg dest (bank d b y))) T
+
+def chain {A B C : Stage} {a b c : Retained} {x y z : Work} {s t : ℕ} (h : Run d A a x B b y s) (j : Run d B b y C c z t) :
+    Run d A a x C c z (s+t) := by rw [Nat.add_comm]; exact StateTransition.EvalsToInTime.trans machine.step s t _ _ _ h j
+def weaken {A B : Stage} {a b : Retained} {x y : Work} {u v : ℕ} (h : Run d A a x B b y u) (le : u≤v) :
+    Run d A a x B b y v := {h with steps_le_m:=h.steps_le_m.trans le}
+
+def assignment [NeZero k] (a : Retained) (s : Schedule k d.t (TournamentBalancedBlocks.blocks n (Nat.pos_of_ne_zero (NeZero.ne k))))
+    (hw : d.counter=word (pack k d.t _ s)) :
+    let out := emit (TournamentNaturalScoring.greedyNat d.adj d.t) d.t [] _ s
+    Run d entry a {} (.rank (.pass .start)) a {ids:=ids out,labels:=labels out} (TournamentTM2BranchAssignment.totalBudget n k d.t) :=
+  TournamentTM2BranchAssignment.caller_assignment d Function.Embedding.inl assignPC program agreeAssign s hw _ _
+    (fun _=>rfl) (fun _=>rfl) (by intro q off; cases q with | inl j => exact False.elim (off j rfl) | inr i => rfl)
+
+def score (a : Retained) (i l : List Symbol) (π : Equiv.Perm (Fin n)) :
+    let x : Work := ⟨i,l,rankWord π,0⟩
+    Run d (.count .start) a x .inspect a {x with price:=cost d.adj π} (TournamentTM2RankingCost.timeBound n) := by
+  have h := TournamentTM2RankingCost.cost_in_time (m:=0) d.adj π d.out (fun _ => []) 0
+  rw [Nat.zero_add (cost d.adj π)] at h
+  apply TournamentTM2StackInjection.run costPorts costPC (TournamentTM2RankingCost.program 0) program .start .done rfl agreeCost
+    false false _ _ _ _ ?_ ?_ ?_ h
+  · intro j; rcases j with q|q
+    · cases q <;> rfl
+    · fin_cases q <;> rfl
+  · intro j; rcases j with q|q
+    · cases q <;> rfl
+    · fin_cases q <;> rfl
+  · intro j off; rcases j with q|q
+    · rfl
+    · fin_cases q <;> first | rfl | exact False.elim (off (.inr 3) rfl)
+
+def inspect (a : Retained) (w : Work) : Run d .inspect a w (.keep (if a.seen then .compare else .install)) {a with seen:=true} w 1 := by
+  rcases a with ⟨r,v,seen⟩
+  cases seen with
+  | false =>
+    have he : Function.update (bank d ⟨r,v,false⟩ w) marker [token]=bank d ⟨r,v,true⟩ w := by
+      funext j; rcases j with j|j; rfl; fin_cases j <;> rfl
+    exact ⟨⟨1,congrArg (fun b => some (cfg (Stage.keep .install) b)) he⟩,le_rfl⟩
+  | true => exact ⟨⟨1,rfl⟩,le_rfl⟩
+
+def merge (a : Retained) (w : Work) (wordBound : a.word.length≤n^2) (oldBound : a.price≤n^2)
+    (rankBound : w.rank.length≤n^2) (priceBound : w.price≤n^2) :
+    Run d .inspect a w .clearIDs (update a w.rank w.price) w (1+(8*n^2+8)) := by
+  let marked := {a with seen:=true}
+  have installed : TournamentTM2KeepBestRecord.installed keepPorts (bank d marked w) = bank d ⟨w.rank,w.price,true⟩ w := by
+    funext j; rcases j with j|j; rfl; fin_cases j <;> rfl
+  have chooseBound : TournamentTM2KeepBestRecord.chooseTime w.rank a.word w.price a.price≤8*n^2+8 := by
+    have := Nat.min_le_left w.price a.price
+    unfold TournamentTM2KeepBestRecord.chooseTime TournamentTM2KeepBestRecord.installTime; split <;> omega
+  apply chain d (inspect d a w)
+  cases hs : a.seen with
+  | false =>
+    simp only [hs,Bool.false_eq_true,false_and,if_false,update]
+    have h := TournamentTM2KeepBestRecord.caller_install_in_time program keepPorts keepPC agreeKeep (bank d marked w)
+      w.price a.price rfl rfl rfl
+    rw [installed] at h
+    refine {h with steps_le_m:= h.steps_le_m.trans ?_}
+    change TournamentTM2KeepBestRecord.installTime w.rank a.word w.price a.price≤8*n^2+8
+    unfold TournamentTM2KeepBestRecord.installTime; omega
+  | true =>
+    simp only [if_true]
+    have h := TournamentTM2KeepBestRecord.caller_choose_in_time program keepPorts keepPC agreeKeep (bank d marked w)
+      w.price a.price rfl rfl rfl
+    have finalEq : TournamentTM2KeepBestRecord.result keepPorts (bank d marked w) w.price a.price =
+        bank d (update a w.rank w.price) w := by
+      by_cases cmp : w.price<a.price
+      · simpa [TournamentTM2KeepBestRecord.result,update,hs,cmp,Nat.not_le.mpr cmp] using installed
+      · have rep : marked=a := by cases a; simp_all [marked]
+        simp [TournamentTM2KeepBestRecord.result,update,hs,cmp,Nat.le_of_not_gt cmp,rep]
+    rw [finalEq] at h
+    exact {h with steps_le_m:=h.steps_le_m.trans chooseBound}
+
+def cleanupPlan : List (Stack × Stage) := [(p .oldI,.clearIDs),(p .oldL,.clearLabels),(candidate,.clearCandidate),(price,.clearCost)]
+theorem cleanupCode : TournamentTM2Cleanup.Plan program Stage.done cleanupPlan := by repeat' constructor
+def cleanup (a : Retained) (w : Work) : Run d .clearIDs a w .done a {} (w.ids.length+w.labels.length+w.rank.length+w.price+4) := by
+  have h := TournamentTM2Cleanup.plan_exact program .done cleanupPlan cleanupCode (bank d a w)
+  have he : TournamentTM2Cleanup.cleaned cleanupPlan (bank d a w) = bank d a {} := by
+    funext j; rw [TournamentTM2Cleanup.cleaned_eq]
+    rcases j with (q|q)|q
+    · cases q <;> rfl
+    · rfl
+    · fin_cases q <;> rfl
+  rw [he] at h
+  refine ⟨⟨_,h⟩,(TournamentTM2Cleanup.elapsed_le_budget _ _).trans ?_⟩
+  change (w.ids.length+1)+(w.labels.length+1+((w.rank.length+1)+((unary w.price).length+1+0))) ≤ _
+  simp only [unary,List.length_replicate]; omega
+
+end TournamentTM2DenseCandidateMachine
+
+end
+
+
+-- Source module: TournamentTM2DenseSearchMachine
+section
+
+namespace TournamentTM2DenseSearchMachine
+
+open Turing Computability
+open TournamentTM2UnaryDouble (Command Symbol unary token)
+open TournamentTM2Arithmetic (AddPorts cfg)
+open TournamentTM2DenseCandidateMachine (Stack p Retained)
+open TournamentTM2BranchMachine (Data)
+open TournamentTimedTransfer (next)
+
+abbrev Init := TournamentTM2DenseInit.Label
+abbrev Body := TournamentTM2DenseCandidateMachine.Stage
+abbrev DigitPC := TournamentTM2RadixCounter.Stage
+
+def initKey : TournamentTM2DenseInit.Slot → Stack
+  | .width => p .width | .buckets => p .buckets | .scale => p .scale | .output => p .counter
+  | .fuel => p .fuel | .index => p .index | .vertex => p .scratchA | .product => p .scratchB | .quotient => p .scratchC
+  | .tmp => p .scratchD | .saved => p .scratchE | .blockWord => p .block | .futureWord => p .future
+  | .blockSize => p .bc | .futureSize => p .fc
+def initPorts : TournamentTM2DenseInit.Slot ↪ Stack := ⟨initKey,by decide⟩
+
+def digitPorts : AddPorts Stack := ⟨p .counter,p .scratchA,p .scratchB,by decide,by decide,by decide⟩
+
+inductive Stage where
+  | init (pc : Init) | body (pc : Body) | digit (pc : DigitPC) | clearCounter | clearMarker | done
+  deriving DecidableEq,Fintype
+
+def initPC : Init → Stage | .done => .body TournamentTM2DenseCandidateMachine.entry | q => .init q
+def bodyPC : Body → Stage | .done => .digit .scan | q => .body q
+def digitPC : DigitPC → Stage
+  | .done false => .body TournamentTM2DenseCandidateMachine.entry
+  | .done true => .clearCounter
+  | q => .digit q
+
+def program : Stage → Command Stack Stage
+  | .init q => TournamentTM2StackInjection.statement initPorts initPC (TournamentTM2DenseInit.program q)
+  | .body q => TournamentTM2Relabel.statement (Equiv.refl _) bodyPC (TournamentTM2DenseCandidateMachine.program q)
+  | .digit q => TournamentTM2RadixCounter.code digitPorts digitPC q
+  | .clearCounter => TournamentTM2Cleanup.clearStatement (p .counter) .clearCounter .clearMarker
+  | .clearMarker => TournamentTM2Cleanup.clearStatement TournamentTM2DenseCandidateMachine.marker .clearMarker .done
+  | .done => .halt
+
+def machine : FinTM2 where
+  K := Stack
+  k₀ := p .width
+  k₁ := TournamentTM2DenseCandidateMachine.incumbent
+  Γ _ := Symbol
+  Λ := Stage
+  main := .init .start
+  σ := Bool
+  initialState := false
+  m := program
+
+theorem agreeInit (q : Init) (h : q≠.done) : program (initPC q) =
+    TournamentTM2StackInjection.statement initPorts initPC (TournamentTM2DenseInit.program q) := by
+  cases q <;> first | rfl | contradiction
+theorem agreeBody (q : Body) (h : q≠.done) : program (bodyPC q) =
+    TournamentTM2Relabel.statement (Equiv.refl _) bodyPC (TournamentTM2DenseCandidateMachine.program q) := by
+  cases q <;> first | rfl | contradiction
+
+theorem agreeDigits : TournamentTM2RadixCounter.Implements program digitPorts digitPC := by
+  intro q h
+  cases q <;> first | rfl | exact (h _ rfl).elim
+
+variable {n k : ℕ} (d : Data n k)
+
+def bank (a : Retained) (w : List Symbol) := TournamentTM2DenseCandidateMachine.bank (k:=k) {d with counter:=w} a {}
+
+theorem frame_digits (a : Retained) (w : List Symbol) : digitPorts.frame (bank d a []) w [] [] = bank d a w := by
+  funext i
+  rcases i with (q|i)|i
+  · cases q <;> rfl
+  · rfl
+  · rfl
+
+def initInTime (hk : 0<k) :
+    let bs := TournamentBalancedBlocks.blocks n hk
+    let ds := TournamentTM2RadixEnumeration.pack k d.t bs (TournamentTM2DenseInit.firstSchedule hk d.t bs)
+    StateTransition.EvalsToInTime machine.step (cfg (.init .start) (bank d {} []))
+      (some (cfg (digitPC (.done false)) (bank d {} (TournamentTM2RadixCounter.word ds))))
+      (TournamentTM2DenseInit.budget n k d.t) := by
+  let a : TournamentTM2DenseInit.Params := ⟨n,k,d.t⟩
+  let bs := TournamentBalancedBlocks.blocks n hk
+  let ds := TournamentTM2RadixEnumeration.pack k d.t bs (TournamentTM2DenseInit.firstSchedule hk d.t bs)
+  let w := TournamentTM2RadixCounter.word ds
+  have h := TournamentTM2DenseInit.first_exact a hk []
+  simp only [List.append_nil] at h
+  have port (v : List Symbol) (q : TournamentTM2DenseInit.Slot) :
+      bank d {} v (initPorts q)=TournamentTM2DenseInit.bank a 0 0 v {} q := by cases q <;> rfl
+  have off (i : Stack) (avoid : ∀ j,initPorts j≠i) : bank d {} w i=bank d {} [] i := by
+    rcases i with (q|i)|i
+    · cases q <;> first | rfl | exact (avoid .output rfl).elim
+    · rfl
+    · rfl
+  exact TournamentTM2StackInjection.run initPorts initPC TournamentTM2DenseInit.program program .start .done rfl
+    agreeInit false false _ _ _ _ (port []) (port w) off ⟨⟨_,h⟩,TournamentTM2DenseInit.elapsed_le a hk⟩
+
+/-- After the counter wraps, erase its entire restored zero word and the one-token seen marker. -/
+theorem cleanup (a : Retained) (seen : a.seen=true) (w : List Symbol) :
+    (next machine.step)^[w.length+3] (some (cfg Stage.clearCounter (bank d a w))) =
+      some (cfg .done (bank d {a with seen:=false} [])) := by
+  have cnt := TournamentTM2Cleanup.clear_bank_exact program (p .counter) .clearCounter .clearMarker rfl (bank d a w)
+  have flag := TournamentTM2Cleanup.clear_bank_exact program TournamentTM2DenseCandidateMachine.marker .clearMarker .done rfl (bank d a [])
+  have wc : Function.update (bank d a w) (p .counter) [] = bank d a [] := by
+    funext i; rcases i with (q|i)|i
+    · cases q <;> rfl
+    · rfl
+    · rfl
+  have fc : Function.update (bank d a []) TournamentTM2DenseCandidateMachine.marker [] = bank d {a with seen:=false} [] := by
+    funext i; rcases i with i|i
+    · rfl
+    · fin_cases i <;> rfl
+  have fl : (bank d a [] TournamentTM2DenseCandidateMachine.marker).length=1 := by
+    change (if a.seen then [token] else []).length=1
+    simp [seen]
+  rw [wc] at cnt
+  rw [fc,fl] at flag
+  have seq {X : Type} {f : X → X} {b c z : X} {s t : ℕ} (g : f^[s] b=c) (h : f^[t] c=z) :
+      f^[s+t] b=z := by rw [Nat.add_comm s t,Function.iterate_add_apply,g,h]
+  have done := seq cnt flag
+  rw [show (bank d a w (p .counter)).length=w.length by rfl,
+    show w.length+1+(1+1)=w.length+3 by omega] at done
+  exact done
+
+end TournamentTM2DenseSearchMachine
+
+end
+
+
+-- Source module: TournamentTM2DenseFold
+section
+
+namespace TournamentTM2DenseFold
+
+open TournamentTM2DenseCandidateMachine (Retained update)
+open TournamentTM2RadixCounter (Digit capacity advance value)
+open TournamentTM2RadixLoop (result visits)
+open TournamentTM2UnaryDouble (Symbol)
+
+variable {A B : Type}
+
+/-- The physical mixed-radix traversal, including the one visit of the
+empty digit word, reads the full reference list from left to right. -/
+theorem visits_lookup (xs : List A) (fallback : A) (ds : List Digit) (hz : value ds=0)
+    (cap : capacity ds=xs.length) :
+    (visits (capacity ds) ds).map (fun zs => xs[value zs]?.getD fallback) = xs := by
+  have ord := TournamentTM2RadixLoop.visit_values (capacity ds) ds (by omega)
+  rw [hz,← List.range_eq_range'] at ord
+  let read := fun i : ℕ => xs[i]?.getD fallback
+  change (visits (capacity ds) ds).map (read ∘ value)=xs
+  rw [←List.map_map,ord,cap]
+  apply List.ext_getElem (by simp)
+  intro i h₁ h₂
+  simp [read,h₂]
+
+theorem result_fold (step : B → A → B) (read : List Digit → A) (ds : List Digit) (x : B) (q : ℕ) :
+    result (fun zs b => step b (read zs)) q ds x = ((visits q ds).map read).foldl step x := by
+  induction q generalizing ds x with
+  | zero => rfl
+  | succ q ih => simpa only [result,visits,List.map_cons,List.foldl_cons] using ih (advance ds) (step x (read ds))
+
+def store (w : A → List Symbol) (c : A → ℕ) (x : A) : Retained := ⟨w x,c x,true⟩
+
+theorem fold_first_min (xs : List A) (w : A → List Symbol) (c : A → ℕ) :
+    xs.foldl (fun b x => update b (w x) (c x)) {} = ((xs.argmin c).map (store w c)).getD {} := by
+  induction xs using List.reverseRecOn with
+  | nil => rfl
+  | append_singleton ys y ih =>
+    rw [List.foldl_append,List.foldl_cons,List.foldl_nil,ih,List.argmin_concat]
+    cases h : ys.argmin c with
+    | none => rfl
+    | some z =>
+      by_cases less : c y<c z
+      · simp [less,store,update,Nat.not_le.mpr less]
+      · simp [less,store,update,Nat.le_of_not_gt less]
+
+theorem full_fold (xs : List A) (fallback : A) (ds : List Digit) (hz : value ds=0) (cap : capacity ds=xs.length)
+    (w : A → List Symbol) (c : A → ℕ) :
+    result (fun zs b => let x:=xs[value zs]?.getD fallback; update b (w x) (c x)) (capacity ds) ds {} =
+      ((xs.argmin c).map (store w c)).getD {} := by
+  let read := fun zs : List Digit => xs[value zs]?.getD fallback
+  let step := fun b (x : A) => update b (w x) (c x)
+  rw [result_fold step read,visits_lookup xs fallback ds hz cap]
+  exact fold_first_min xs w c
+
+end TournamentTM2DenseFold
+
+end
+
+
+-- Source module: TournamentTM2LabelRanking
+section
+
+namespace TournamentTM2LabelRanking
+
+open Computability Turing
+open TournamentTM2UnaryDouble (Symbol Command)
+open TournamentTM2Arithmetic (cfg)
+open TournamentTM2UnaryRecordRead (record)
+open TournamentTM2BordaRankRecord (Stack Label program machine bank exactTime)
+open TournamentRankingEncoding (encode rankAt)
+open TournamentOutputRanking (labelOf)
+open TournamentBucketRanking (ranking)
+open TournamentTimedTransfer (next)
+
+variable {n k : ℕ}
+
+def values (out : List (Fin n × Fin k)) : List ℕ := out.map (fun x => x.2.val)
+
+theorem values_length (out : List (Fin n × Fin k)) (asc : out.map Prod.fst=List.finRange n) :
+    (values out).length=n := by simpa only [values,List.length_map,List.length_finRange] using congrArg List.length asc
+
+theorem label_record (out : List (Fin n × Fin k)) : record (values out)=TournamentTM2BlockEmit.labels out := rfl
+
+theorem record_length_le (out : List (Fin n × Fin k)) (asc : out.map Prod.fst=List.finRange n) :
+    (record (values out)).length ≤ n*k := by
+  have valid (x) (hx : x∈values out) : x<k := by
+    obtain ⟨z,_,rfl⟩ := List.mem_map.mp hx
+    exact z.2.isLt
+  simpa only [values_length out asc] using TournamentUnaryRecordStorage.record_length_le (values out) k valid
+
+theorem values_lookup [NeZero k] (out : List (Fin n × Fin k)) (asc : out.map Prod.fst=List.finRange n) (v : Fin n) :
+    rankAt (values out) v.val = (labelOf out v).val := by
+  have tagged := TournamentOutputRanking.tagged_lookup out (asc ▸ List.nodup_finRange n)
+  rw [asc] at tagged
+  have vals := congrArg values tagged
+  simp only [values,List.map_map] at vals
+  rw [values,← vals]
+  simp [rankAt,v.isLt,TournamentSamplingStep.tag]
+
+/-- The fixed ID tie-break gives exactly the same permutation on finite
+bucket labels as on their underlying natural numbers. -/
+theorem rankBy_eq_ranking (labels : Fin n → Fin k) :
+    TournamentLocal.rankBy (fun v => (labels v).val) = ranking labels := by
+  let w := fun v : Fin n => (labels v).val
+  have same (u v : Fin n) : TournamentLocal.rankBy w u < TournamentLocal.rankBy w v ↔ ranking labels u < ranking labels v := by
+    let e := ((TournamentLocal.keySet w).orderIsoOfFin (TournamentLocal.card_keySet w)).symm
+    rw [TournamentBucketRanking.ranking_lt_iff]
+    change e (TournamentLocal.keyEquiv w u) < e (TournamentLocal.keyEquiv w v) ↔ _
+    rw [e.lt_iff_lt]
+    change toLex (w u,u) < toLex (w v,v) ↔ _
+    simp only [Prod.Lex.toLex_lt_toLex,w,Fin.lt_def,Fin.val_inj]
+  apply Equiv.ext
+  intro v
+  apply Fin.ext
+  rw [OMA.R_opg_ptas_for_feedback_arc_set_in_tournaments_R1.rank_eq_card_lt,
+    OMA.R_opg_ptas_for_feedback_arc_set_in_tournaments_R1.rank_eq_card_lt]
+  apply congrArg Finset.card
+  ext u
+  simp only [Finset.mem_filter,Finset.mem_univ,true_and]
+  exact same u v
+
+theorem weightRanks_labels [NeZero k] (out : List (Fin n × Fin k)) (asc : out.map Prod.fst=List.finRange n) :
+    TournamentListLocalSearch.weightRanks (values out).length (rankAt (values out)) = encode (ranking (labelOf out)) := by
+  rw [values_length out asc,TournamentListLocalSearch.weightRanks_encode]
+  have read : (fun v : Fin n => rankAt (values out) v.val) = fun v => (labelOf out v).val :=
+    funext (values_lookup out asc)
+  rw [read,rankBy_eq_ranking]
+
+def bound (n k : ℕ) := (8*k+2)*n^3+7*n^2+8*n+3
+
+theorem elapsed_le (out : List (Fin n × Fin k)) (asc : out.map Prod.fst=List.finRange n) :
+    exactTime (values out) ≤ bound n k := by
+  have h := TournamentTM2BordaRankRecord.exactTime_le (values out)
+  rw [values_length out asc] at h
+  refine h.trans ?_
+  calc TournamentTM2BordaRankRecord.bound n (record (values out)).length ≤ TournamentTM2BordaRankRecord.bound n (n*k) := by
+          unfold TournamentTM2BordaRankRecord.bound
+          gcongr
+          exact record_length_le out asc
+       _ = bound n k := by unfold TournamentTM2BordaRankRecord.bound bound; ring
+
+theorem labels_exact [NeZero k] {m : ℕ} (out : List (Fin n × Fin k)) (asc : out.map Prod.fst=List.finRange n)
+    (base : Stack m → List Symbol) (suffix : List Symbol) :
+    (next (machine m).step)^[exactTime (values out)] (some (cfg (.pass .start) (bank (values out) base 0 0 0 suffix))) =
+      some (cfg (.pass .done) (bank (values out) base 0 0 0 (record (encode (ranking (labelOf out)))++suffix))) := by
+  rw [← weightRanks_labels out asc]
+  exact TournamentTM2BordaRankRecord.ranks_exact _ base suffix
+
+def labels_in_time [NeZero k] {m : ℕ} (out : List (Fin n × Fin k)) (asc : out.map Prod.fst=List.finRange n)
+    (base : Stack m → List Symbol) (suffix : List Symbol) :
+    StateTransition.EvalsToInTime (machine m).step (cfg (.pass .start) (bank (values out) base 0 0 0 suffix))
+      (some (cfg (.pass .done) (bank (values out) base 0 0 0 (record (encode (ranking (labelOf out)))++suffix)))) (bound n k) :=
+  ⟨⟨_,labels_exact out asc base suffix⟩,elapsed_le out asc⟩
+
+def caller_labels [NeZero k] {m : ℕ} {K L : Type} [DecidableEq K] (ports : Stack m ↪ K) (pc : Label → L)
+    (M : L → Command K L) (code : ∀ q,q ≠ .pass .done → M (pc q)=TournamentTM2StackInjection.statement ports pc (program m q))
+    (out : List (Fin n × Fin k)) (asc : out.map Prod.fst=List.finRange n)
+    (base : Stack m → List Symbol) (suffix : List Symbol) (x y : K → List Symbol)
+    (hx : ∀ i,x (ports i)=bank (values out) base 0 0 0 suffix i)
+    (hy : ∀ i,y (ports i)=bank (values out) base 0 0 0 (record (encode (ranking (labelOf out)))++suffix) i)
+    (keep : ∀ i,(∀ j,ports j ≠ i) → y i=x i) :
+    StateTransition.EvalsToInTime (TM2.step M) (cfg (pc (.pass .start)) x) (some (cfg (pc (.pass .done)) y)) (bound n k) :=
+  TournamentTM2StackInjection.run ports pc (program m) M (.pass .start) (.pass .done) rfl code false false _ _ x y hx hy keep
+    (labels_in_time out asc base suffix)
+
+/-- Direct entry for the two-record output of the fixed branch-assignment controller. -/
+def assignment_in_time [NeZero k] {m : ℕ} (d : TournamentTM2BranchMachine.Data n k)
+    (s : TournamentTM2RadixEnumeration.Schedule k d.t (TournamentBalancedBlocks.blocks n (Nat.pos_of_ne_zero (NeZero.ne k))))
+    (base : Stack m → List Symbol) (suffix : List Symbol) :
+    let out := TournamentTM2RadixEnumeration.emit (TournamentNaturalScoring.greedyNat d.adj d.t) d.t [] _ s
+    StateTransition.EvalsToInTime (machine m).step (cfg (.pass .start) (bank (values out) base 0 0 0 suffix))
+      (some (cfg (.pass .done) (bank (values out) base 0 0 0 (record (encode (ranking (labelOf out)))++suffix)))) (bound n k) :=
+  labels_in_time _ (TournamentTM2BranchAssignment.ascending_ids d s) base suffix
+
+end TournamentTM2LabelRanking
+
+end
+
+
+-- Source module: TournamentTM2DenseCandidate
+section
+
+namespace TournamentTM2DenseCandidate
+
+open Computability Turing
+open TournamentTM2DenseCandidateMachine
+open TournamentTM2UnaryDouble (Symbol unary Command)
+open TournamentTM2Arithmetic (cfg)
+open TournamentTM2UnaryRecordRead (record)
+open TournamentRankingEncoding (encode)
+open TournamentTM2BlockEmit (ids labels)
+open TournamentTM2RadixEnumeration (Schedule pack emit)
+open TournamentTM2RadixCounter (Digit radix value word)
+open TournamentTM2BranchMachine (Data)
+open TournamentBalancedBlocks (blocks)
+open TournamentNaturalScoring (greedyNat branchCost)
+open TournamentBucketRanking (ranking)
+open TournamentOutputRanking (labelOf)
+open OMA.S_opg_ptas_for_feedback_arc_set_in_tournaments (cost)
+
+variable {n k : ℕ} [NeZero k] (d : Data n k)
+abbrev rankOf (out : List (Fin n × Fin k)) := ranking (labelOf out)
+abbrev Blocks (n k : ℕ) [NeZero k] := blocks n (Nat.pos_of_ne_zero (NeZero.ne k))
+abbrev Choices := Schedule k d.t (Blocks n k)
+
+def output (s : Choices d) := emit (greedyNat d.adj d.t) d.t [] _ s
+
+omit [NeZero k] in
+private def rankBase : TournamentTM2BordaRankRecord.Stack 0 → List Symbol
+  | .inl .matrix => TournamentInputLength.matrixWord d.adj | .inl .output => d.out | _ => []
+
+def rankStage (a : Retained) (out : List (Fin n × Fin k)) (asc : out.map Prod.fst=List.finRange n) :
+    let w : Work := ⟨ids out,labels out,[],0⟩
+    Run d (.rank (.pass .start)) a w (.count .start) a {w with rank:=rankWord (rankOf out)} (TournamentTM2LabelRanking.bound n k) := by
+  have len := TournamentTM2LabelRanking.values_length out asc
+  apply TournamentTM2LabelRanking.caller_labels rankPorts rankPC program agreeRank out asc (rankBase d) [] _ _ ?_ ?_ ?_
+  · intro q; rcases q with q|i
+    · cases q <;> first | rfl | exact congrArg unary len.symm
+    · fin_cases i <;> rfl
+  · intro q; rcases q with q|i
+    · cases q <;> first | rfl | exact congrArg unary len.symm
+    · fin_cases i <;> first | rfl | exact (List.append_nil _).symm
+  · intro q off; rcases q with q|i
+    · rfl
+    · fin_cases i <;> first | rfl | exact False.elim (off (.inr 2) rfl)
+
+/-- The candidate's score is the exact objective used by the original
+left-to-right argmin over assignments. -/
+theorem price_eq_branchCost (out : List (Fin n × Fin k)) (asc : out.map Prod.fst=List.finRange n) :
+    cost d.adj (rankOf out)=branchCost d.adj out := by
+  have tag := TournamentOutputRanking.tagged_lookup out (asc ▸ List.nodup_finRange n)
+  rw [asc] at tag
+  have h := TournamentPairCostBridge.pairCost_finRange_eq_cost d.adj (labelOf out)
+  change TournamentSamplingStep.pairCost (TournamentSamplingStep.tournamentPair d.adj)
+    ((List.finRange n).map (TournamentSamplingStep.tag (labelOf out))) = _ at h
+  rw [tag,←TournamentNaturalScoring.branchCost_cast] at h
+  exact_mod_cast h.symm
+
+def Valid (n : ℕ) (a : Retained) : Prop := a.word.length≤n^2 ∧ a.price≤n^2
+theorem valid_empty (n : ℕ) : Valid n {} := ⟨Nat.zero_le _,Nat.zero_le _⟩
+omit [NeZero k] in
+theorem valid_remember (π : Equiv.Perm (Fin n)) : Valid n (remember π (cost d.adj π)) :=
+  ⟨TournamentUnaryRecordStorage.rank_length π,by rw [pow_two]; exact TournamentLocal.cost_le_square d.adj π⟩
+omit [NeZero k] in
+theorem update_valid (a : Retained) (ha : Valid n a) (π : Equiv.Perm (Fin n)) :
+    Valid n (update a (rankWord π) (cost d.adj π)) := by
+  unfold update; split
+  · exact ha
+  · exact valid_remember d π
+omit [NeZero k] in
+theorem later_winner (inc π : Equiv.Perm (Fin n)) :
+    let best := TournamentTM2KeepBestRecord.winner (cost d.adj) inc π
+    update (remember inc (cost d.adj inc)) (rankWord π) (cost d.adj π) = remember best (cost d.adj best) := by
+  by_cases h : cost d.adj π < cost d.adj inc
+  · simp [update,remember,TournamentTM2KeepBestRecord.winner,h,Nat.not_le.mpr h]
+  · simp [update,remember,TournamentTM2KeepBestRecord.winner,h,Nat.le_of_not_gt h]
+
+def clearBound (n k : ℕ) := n^2+n*k+n^2+n^2+4
+def bound (n k t : ℕ) := TournamentTM2BranchAssignment.totalBudget n k t+TournamentTM2LabelRanking.bound n k+
+    TournamentTM2RankingCost.timeBound n+(1+(8*n^2+8))+clearBound n k
+
+def body (s : Choices d) (hw : d.counter=word (pack k d.t _ s)) (a : Retained) (ha : Valid n a) :
+    let r := rankOf (output d s)
+    Run d entry a {} .done (update a (rankWord r) (cost d.adj r)) {} (bound n k d.t) := by
+  let out := output d s
+  let r := rankOf out
+  let w : Work := ⟨ids out,labels out,rankWord r,cost d.adj r⟩
+  have asc := TournamentTM2BranchAssignment.ascending_ids d s
+  have assign := TournamentTM2DenseCandidateMachine.assignment d a s hw
+  have ranked := rankStage d a out asc
+  have priced := score d a (ids out) (labels out) r
+  have hr := TournamentUnaryRecordStorage.rank_length r
+  have hp : cost d.adj r≤n^2 := by rw [pow_two]; exact TournamentLocal.cost_le_square d.adj r
+  have merged := merge d a w ha.1 ha.2 hr hp
+  have hl := TournamentTM2LabelRanking.record_length_le out asc
+  have hi : (ids out).length≤n^2 := by
+    have sz := TournamentTM2RadixGroup.record_vertices_le (out.map Prod.fst)
+    have l := congrArg List.length asc
+    change (out.map Prod.fst).length= _ at l
+    simp only [List.length_finRange] at l
+    simpa only [ids,List.map_map,Function.comp_def,l,pow_two] using sz
+  have finished := chain d (chain d (chain d (chain d assign ranked) priced) merged) (cleanup d _ w)
+  apply weaken d finished
+  have hLabel : (labels out).length≤n*k := hl
+  dsimp only [w,bound,clearBound]
+  gcongr
+
+def caller_body {K L : Type} [DecidableEq K] (ports : Stack ↪ K) (pc : Stage → L)
+    (M : L → Command K L) (ok : ∀ q,q≠.done → M (pc q)=TournamentTM2StackInjection.statement ports pc (program q))
+    (s : Choices d) (hw : d.counter=word (pack k d.t _ s)) (a : Retained) (ha : Valid n a)
+    (x y : K → List Symbol) (hx : ∀ i,x (ports i)=bank d a {} i)
+    (hy : ∀ i,y (ports i)=bank d (update a (rankWord (rankOf (output d s))) (cost d.adj (rankOf (output d s)))) {} i)
+    (hf : ∀ i,(∀ j,ports j≠i) → y i=x i) :
+    StateTransition.EvalsToInTime (TM2.step M) (cfg (pc entry) x) (some (cfg (pc .done) y)) (bound n k d.t) :=
+  TournamentTM2StackInjection.run ports pc program M entry .done rfl ok false false _ _ x y hx hy hf (body d s hw a ha)
+
+/-- Reference assignment and retained state indexed by the physical counter.
+These functions specify the result of the fixed program. -/
+def indexedOutput (ds : List Digit) : List (Fin n × Fin k) :=
+  ((TournamentBranchEnumeration.enumerate (greedyNat (k:=k) d.adj d.t) d.t [] (Blocks n k))[value ds]?).getD []
+def advance (ds : List Digit) (a : Retained) : Retained :=
+  let π := rankOf (indexedOutput d ds)
+  update a (rankWord π) (cost d.adj π)
+theorem advance_valid (ds : List Digit) (a : Retained) (ha : Valid n a) : Valid n (advance d ds a) :=
+  update_valid d a ha _
+
+theorem indexed (reference : Choices d) (ds : List Digit) (shape : ds.map radix=(pack k d.t _ reference).map radix)
+    (hw : d.counter=word ds) (a : Retained) (ha : Valid n a) :
+    Nonempty (Run d entry a {} .done (advance d ds a) {} (bound n k d.t)) := by
+  have cap : TournamentTM2RadixCounter.capacity ds=TournamentTM2RadixCounter.capacity (pack k d.t _ reference) := congrArg List.prod shape
+  have lt := (TournamentTM2RadixCounter.value_lt ds).trans_eq (cap.trans (TournamentTM2RadixEnumeration.capacity_pack k d.t _ reference))
+  obtain ⟨s,hv,hit⟩ := TournamentTM2RadixEnumeration.enumerate_coverage (greedyNat (k:=k) d.adj d.t)
+    d.t [] (Blocks n k) (value ds) lt
+  have he := TournamentTM2RadixEnumeration.digits_ext (shape.trans (TournamentTM2RadixEnumeration.pack_radices k d.t _ reference s)) hv.symm
+  have out : indexedOutput d ds=output d s := by simp only [indexedOutput,hit,Option.getD_some,output]
+  unfold advance; rw [out]
+  exact ⟨body d s (hw.trans (congrArg word he)) a ha⟩
+
+/-- Executable step count derived by following the actual fixed program up to
+the verified uniform budget. The enclosing counter uses the same witness for
+all representations of a schedule with the same physical digits. -/
+def meter : ℕ → machine.Cfg → ℕ
+  | 0,_ => 0
+  | fuel+1,c => if (show Option Stage from c.l)=some .done then 0 else match machine.step c with
+    | none => 0 | some c' => meter fuel c'+1
+
+private theorem none_loop (i : ℕ) : (TournamentTimedTransfer.next machine.step)^[i] none=none := by
+  induction i with
+  | zero => rfl
+  | succ i ih => rw [Function.iterate_succ_apply,show TournamentTimedTransfer.next machine.step none=none by rfl,ih]
+
+private theorem meter_eq (m spare : ℕ) (start finish : machine.Cfg) (last : finish.l=some .done)
+    (run : (TournamentTimedTransfer.next machine.step)^[m] (some start)=some finish) :
+    meter (m+spare) start=m := by
+  induction m generalizing start with
+  | zero =>
+    have eq : start=finish := Option.some.inj run
+    subst start
+    cases spare with
+    | zero => rfl
+    | succ i =>
+      rw [Nat.zero_add,meter]
+      split
+      · rfl
+      · rename_i h; exact False.elim (h last)
+  | succ m ih =>
+    have early := TournamentTM2Embedding.terminal_not_earlier program Stage.done rfl start finish (m+1) last run 0
+      (Nat.zero_lt_succ _) start rfl
+    rw [Nat.succ_add,meter,if_neg early]
+    rw [Function.iterate_succ_apply] at run
+    change (TournamentTimedTransfer.next machine.step)^[m] (machine.step start)=some finish at run
+    cases h : machine.step start with
+    | none => rw [h,none_loop] at run; contradiction
+    | some c =>
+      rw [h] at run
+      exact congrArg (·+1) (ih c run)
+
+def counterData (ds : List Digit) : Data n k := {d with counter:=word ds}
+def steps (ds : List Digit) (a : Retained) : ℕ :=
+  meter (bound n k d.t) (cfg entry (bank (counterData d ds) a {}))
+
+theorem indexed_exact (reference : Choices d) (ds : List Digit) (shape : ds.map radix=(pack k d.t _ reference).map radix)
+    (a : Retained) (ha : Valid n a) :
+    let g := counterData d ds
+    (TournamentTimedTransfer.next machine.step)^[steps d ds a] (some (cfg entry (bank g a {}))) =
+      some (cfg Stage.done (bank g (advance d ds a) {})) ∧ steps d ds a≤bound n k d.t := by
+  let g := counterData d ds
+  obtain ⟨h⟩ := indexed g reference ds shape rfl a ha
+  have lim := h.steps_le_m
+  have he := meter_eq h.steps (bound n k d.t-h.steps) _ _ rfl h.evals_in_steps
+  have align : h.steps+(bound n k d.t-h.steps)=bound n k d.t := by change h.steps≤bound n k d.t at lim; omega
+  rw [align] at he
+  change steps d ds a = h.steps at he
+  dsimp only
+  rw [he]
+  exact ⟨h.evals_in_steps,lim⟩
+
+/-- Any live-label caller can use exactly the same steps function in its loop
+invariant. All banks outside the injection preserve their full contents. -/
+theorem caller_indexed_exact {K L : Type} [DecidableEq K] (ports : Stack ↪ K) (pc : Stage → L)
+    (M : L → Command K L) (ok : ∀ q,q≠.done → M (pc q)=TournamentTM2StackInjection.statement ports pc (program q))
+    (reference : Choices d) (ds : List Digit) (shape : ds.map radix=(pack k d.t _ reference).map radix)
+    (a : Retained) (ha : Valid n a) (x y : K → List Symbol)
+    (hx : ∀ i,x (ports i)=bank (counterData d ds) a {} i)
+    (hy : ∀ i,y (ports i)=bank (counterData d ds) (advance d ds a) {} i)
+    (hf : ∀ i,(∀ j,ports j≠i) → y i=x i) :
+    (TournamentTimedTransfer.next (TM2.step M))^[steps d ds a] (some (cfg (pc entry) x))=some (cfg (pc .done) y) ∧
+      steps d ds a≤bound n k d.t := by
+  have h := indexed_exact d reference ds shape a ha
+  let cert : Run (counterData d ds) entry a {} .done (advance d ds a) {} (bound n k d.t) :=
+    ⟨⟨steps d ds a,h.1⟩,h.2⟩
+  let j := TournamentTM2StackInjection.run ports pc program M entry .done rfl ok false false _ _ x y hx hy hf cert
+  exact ⟨j.evals_in_steps,h.2⟩
+
+noncomputable def polynomial (k t : ℕ) : Polynomial ℕ :=
+  let x := Polynomial.X (R:=ℕ)
+  let K := Polynomial.C k
+  TournamentTM2BranchAssignment.polynomial k t + ((8*K+2)*x^3+7*x^2+8*x+3) +
+    (13*x^4+4*x^3+5*x^2+6*x+3) + (1+(8*x^2+8)) + (x^2+x*K+x^2+x^2+4)
+theorem eval_polynomial (n k t : ℕ) : (polynomial k t).eval n=bound n k t := by
+  simp [polynomial,bound,clearBound,TournamentTM2LabelRanking.bound,TournamentTM2RankingCost.timeBound,
+    TournamentTM2BranchAssignment.eval_polynomial]
+theorem input_bound (a b k t : ℕ) {n N : ℕ} (adj : Fin N → Fin N → Bool) (hn : n≤N) :
+    bound n k t≤(polynomial k t).eval (TournamentInputLength.word a b adj).length := by
+  rw [←eval_polynomial]
+  exact TournamentInputLength.eval_mono _ (hn.trans (TournamentInputLength.vertex_count_le_word a b adj))
+
+end TournamentTM2DenseCandidate
+
+end
+
+
+-- Source module: TournamentTM2DenseSearch
+section
+
+namespace TournamentTM2DenseSearch
+
+open Turing Computability
+open TournamentTM2UnaryDouble (Command Symbol)
+open TournamentTM2Arithmetic (cfg)
+open TournamentTM2DenseCandidateMachine (Retained remember rankWord)
+open TournamentTM2BranchMachine (Data)
+open TournamentTM2RadixCounter (Digit value word radix capacity)
+open TournamentTM2RadixEnumeration (pack)
+open TournamentTM2DenseCandidate (Valid Choices Blocks rankOf)
+open TournamentTM2DenseSearchMachine (Stage bank machine program digitPorts digitPC)
+open OMA.S_opg_ptas_for_feedback_arc_set_in_tournaments (cost)
+
+variable {n k : ℕ} [NeZero k] (d : Data n k)
+
+abbrev positive (k : ℕ) [NeZero k] := Nat.pos_of_ne_zero (NeZero.ne k)
+def first : Choices d := TournamentTM2DenseInit.firstSchedule (positive k) d.t (Blocks n k)
+def digits := pack k d.t (Blocks n k) (first d)
+def candidates := TournamentBranchEnumeration.enumerate (TournamentNaturalScoring.greedyNat (k:=k) d.adj d.t) d.t [] (Blocks n k)
+def answer := TournamentNaturalAdditiveAlgorithm.withParameters d.adj k d.t (positive k)
+def best := remember (answer d) (cost d.adj (answer d))
+
+theorem capacity_length : capacity (digits d)=(candidates d).length := by
+  rw [digits,TournamentTM2RadixEnumeration.capacity_pack,candidates,TournamentBranchEnumeration.length_enumerate]
+theorem zero_value : value (digits d)=0 := TournamentTM2DenseInit.first_value (positive k) d.t _
+
+theorem ascending {xs : List (Fin n × Fin k)} (hx : xs∈candidates d) : xs.map Prod.fst=List.finRange n :=
+  (TournamentBranchEnumeration.branch_vertices _ _ ((TournamentBranchEnumeration.mem_enumerate _ _ _ _ _).mp hx)).trans
+    (TournamentBalancedBlocks.flatten_eq_finRange n (positive k))
+
+private theorem argmin_on {A : Type} (xs : List A) (c g : A → ℕ) (h : ∀ x∈xs,c x=g x) :
+    xs.argmin c=xs.argmin g := by
+  induction xs using List.reverseRecOn with
+  | nil => rfl
+  | append_singleton ys y ih =>
+    rw [List.argmin_concat,List.argmin_concat,ih (by intro x hx; exact h x (by simp [hx]))]
+    cases old : ys.argmin g with
+    | none => rfl
+    | some z =>
+      have hz : z∈ys := List.argmin_mem (by rw [old]; rfl)
+      simp only [h y (by simp),h z (by simp [hz])]
+
+theorem final_result : TournamentTM2RadixLoop.result (TournamentTM2DenseCandidate.advance d)
+    (capacity (digits d)) (digits d) {} = best d := by
+  let xs := candidates d
+  let c := fun x : List (Fin n × Fin k) => cost d.adj (rankOf x)
+  let g := TournamentNaturalScoring.branchCost (L:=Fin k) d.adj
+  let w := fun x : List (Fin n × Fin k) => rankWord (rankOf x)
+  have fields : xs.argmin c=xs.argmin g := argmin_on xs c g (fun _ hx => TournamentTM2DenseCandidate.price_eq_branchCost d _ (ascending d hx))
+  have visit := TournamentTM2DenseFold.full_fold xs [] (digits d) (zero_value d) (capacity_length d) w c
+  change TournamentTM2RadixLoop.result (TournamentTM2DenseCandidate.advance d) (capacity (digits d)) (digits d) {} =
+    ((xs.argmin c).map (TournamentTM2DenseFold.store w c)).getD {} at visit
+  rw [visit,fields]
+  cases hit : xs.argmin g with
+  | none =>
+    have empty := List.argmin_eq_none.mp hit
+    have eq : capacity (digits d)=0 := (capacity_length d).trans (by change xs.length=0; rw [empty]; rfl)
+    have := TournamentTM2RadixCounter.value_lt (digits d)
+    omega
+  | some x =>
+    have opt : TournamentNaturalScoring.solveNat (k:=k) d.adj d.t [] (Blocks n k) = x := by
+      unfold TournamentNaturalScoring.solveNat
+      simpa only [List.nil_append,Option.getD_some,xs,g,candidates] using congrArg (fun o => o.getD []) hit
+    have ans : answer d=rankOf x := congrArg (fun out => rankOf out) opt
+    simp only [Option.map_some,Option.getD_some,best,ans]
+    rfl
+
+abbrev Acc (n : ℕ) := {a : Retained // Valid n a}
+
+def changeAcc (zs : List Digit) (x : Acc n) : Acc n :=
+  ⟨TournamentTM2DenseCandidate.advance d zs x.1,TournamentTM2DenseCandidate.advance_valid d zs x.1 x.2⟩
+
+theorem result_val (zs : List Digit) (x : Acc n) (l : ℕ) :
+    (TournamentTM2RadixLoop.result (changeAcc d) l zs x).val =
+      TournamentTM2RadixLoop.result (TournamentTM2DenseCandidate.advance d) l zs x.val := by
+  induction l generalizing zs x with
+  | zero => rfl
+  | succ l ih => exact ih (TournamentTM2RadixCounter.advance zs) (changeAcc d zs x)
+
+private def single (zs : List Digit) (x : Acc n) (shape : zs.map radix=(digits d).map radix) :
+    StateTransition.EvalsToInTime (TM2.step program)
+      (cfg (digitPC (.done false)) (digitPorts.frame (bank d x.1 []) (word zs) [] []))
+      (some (cfg (digitPC .scan) (digitPorts.frame (bank d (changeAcc d zs x).1 []) (word zs) [] [])))
+      (TournamentTM2DenseCandidate.bound n k d.t) := by
+  rw [TournamentTM2DenseSearchMachine.frame_digits,TournamentTM2DenseSearchMachine.frame_digits]
+  let q := TournamentTM2DenseCandidate.counterData d zs
+  have h := TournamentTM2DenseCandidate.indexed_exact d (first d) zs shape x.val x.property
+  let cert : TournamentTM2DenseCandidateMachine.Run q TournamentTM2DenseCandidateMachine.entry x.val {}
+      .done (TournamentTM2DenseCandidate.advance d zs x.val) {} (TournamentTM2DenseCandidate.bound n k d.t) := ⟨⟨_,h.1⟩,h.2⟩
+  exact TournamentTM2Relabel.terminal_run (Equiv.refl _) TournamentTM2DenseSearchMachine.bodyPC
+    TournamentTM2DenseCandidateMachine.program program .done rfl TournamentTM2DenseSearchMachine.agreeBody _ _ rfl cert
+
+def loopBudget :=
+  capacity (digits d)*(TournamentTM2DenseCandidate.bound n k d.t+3*(word (digits d)).length+2)
+
+def loop_in_time :
+    StateTransition.EvalsToInTime machine.step (cfg (digitPC (.done false)) (bank d {} (word (digits d))))
+      (some (cfg .clearCounter (bank d (best d) (word (digits d))))) (loopBudget d) := by
+  let a : Acc n := ⟨{},TournamentTM2DenseCandidate.valid_empty n⟩
+  have run := TournamentTM2RadixLoop.full_in_time program digitPorts digitPC TournamentTM2DenseSearchMachine.agreeDigits
+    (fun x : Acc n => bank d x.1 []) (changeAcc d) (TournamentTM2DenseCandidate.bound n k d.t)
+    (digits d) a (single d) (zero_value d)
+  rw [TournamentTM2DenseSearchMachine.frame_digits,TournamentTM2DenseSearchMachine.frame_digits,result_val] at run
+  change StateTransition.EvalsToInTime (TM2.step program) (cfg (digitPC (.done false)) (bank d {} (word (digits d))))
+    (some (cfg (digitPC (.done true)) (bank d (TournamentTM2RadixLoop.result (TournamentTM2DenseCandidate.advance d) (capacity (digits d)) (digits d) {}) (word (digits d))))) (loopBudget d) at run
+  rw [final_result] at run
+  exact run
+
+omit [NeZero k] in
+def wordBound (n k t : ℕ) := k*(t^2*(n*k))
+omit [NeZero k] in
+def countBound (n k t : ℕ) := (1+n*k)^(k*t^2)
+omit [NeZero k] in
+def budget (n k t : ℕ) := TournamentTM2DenseInit.budget n k t+
+  countBound n k t*(TournamentTM2DenseCandidate.bound n k t+3*wordBound n k t+2)+(wordBound n k t+3)
+
+theorem word_le : (word (digits d)).length ≤ wordBound n k d.t :=
+  TournamentTM2RadixGroup.pack_word_le n k d.t (Blocks n k) (first d)
+    (TournamentBalancedBlocks.flatten_length n (positive k)).le (TournamentBalancedBlocks.blocks_length n (positive k)).le
+
+theorem count_le : capacity (digits d) ≤ countBound n k d.t := by
+  rw [digits,TournamentTM2RadixEnumeration.capacity_pack]
+  have h := TournamentBranchEnumeration.count_bound k d.t n (Blocks n k) (TournamentBalancedBlocks.flatten_length n (positive k)).le
+  rw [show (Blocks n k).length=k from TournamentBalancedBlocks.blocks_length n (positive k)] at h
+  refine h.trans (Nat.pow_le_pow_left ?_ _)
+  omega
+
+/-- Clean return with the original dense oracle's exact ranking and actual cost.
+The width, precision and matrix are preserved. The counter, marker, candidate,
+temporary prices, label records and all other component work stacks are empty. -/
+def search_in_time :
+    let r := TournamentNaturalAdditiveAlgorithm.withParameters d.adj k d.t (positive k)
+    StateTransition.EvalsToInTime machine.step (cfg (.init .start) (bank d {} []))
+      (some (cfg .done (bank d ⟨rankWord r,cost d.adj r,false⟩ []))) (budget n k d.t) := by
+  have start := TournamentTM2DenseSearchMachine.initInTime d (positive k)
+  let w := word (digits d)
+  have finish : StateTransition.EvalsToInTime machine.step (cfg Stage.clearCounter (bank d (best d) w))
+      (some (cfg .done (bank d {(best d) with seen:=false} []))) (w.length+3) :=
+    ⟨⟨_,TournamentTM2DenseSearchMachine.cleanup d (best d) rfl w⟩,le_rfl⟩
+  let a := StateTransition.EvalsToInTime.trans machine.step _ _ _ _ _ start (loop_in_time d)
+  let b := StateTransition.EvalsToInTime.trans machine.step _ _ _ _ _ a finish
+  refine ⟨⟨_,b.evals_in_steps⟩,b.steps_le_m.trans ?_⟩
+  have wc := word_le d
+  have cc := count_le d
+  change w.length+3+(loopBudget d+TournamentTM2DenseInit.budget n k d.t) ≤ budget n k d.t
+  unfold loopBudget budget
+  have h := Nat.mul_le_mul cc (Nat.add_le_add_right (Nat.add_le_add_left (Nat.mul_le_mul_left 3 wc) (TournamentTM2DenseCandidate.bound n k d.t)) 2)
+  dsimp only [w]
+  omega
+
+noncomputable def polynomial (k t : ℕ) : Polynomial ℕ :=
+  let x := Polynomial.X (R:=ℕ)
+  let K := Polynomial.C k
+  let T := Polynomial.C t
+  let W := K*(T^2*(x*K))
+  TournamentTM2DenseInit.timePolynomial k t+
+    (1+x*K)^(k*t^2)*(TournamentTM2DenseCandidate.polynomial k t+3*W+2)+(W+3)
+
+theorem eval_polynomial (n k t : ℕ) : (polynomial k t).eval n=budget n k t := by
+  simp [polynomial,budget,wordBound,countBound,TournamentTM2DenseInit.eval_timePolynomial,
+    TournamentTM2DenseCandidate.eval_polynomial]
+
+theorem encoded_bound (a b k t : ℕ) {n N : ℕ} (adj : Fin N → Fin N → Bool) (hn : n≤N) :
+    budget n k t ≤ (polynomial k t).eval (TournamentInputLength.word a b adj).length := by
+  rw [←eval_polynomial]
+  exact TournamentInputLength.eval_mono _ (hn.trans (TournamentInputLength.vertex_count_le_word a b adj))
+
+def caller_search {K L : Type} [DecidableEq K] (ports : TournamentTM2DenseCandidateMachine.Stack ↪ K)
+    (pc : Stage → L) (M : L → Command K L)
+    (code : ∀ q,q≠.done → M (pc q)=TournamentTM2StackInjection.statement ports pc (program q))
+    (x y : K → List Symbol) (hx : ∀ i,x (ports i)=bank d {} [] i)
+    (hy : ∀ i,y (ports i)=bank d ⟨rankWord (answer d),cost d.adj (answer d),false⟩ [] i)
+    (keep : ∀ i,(∀ j,ports j≠i) → y i=x i) :
+    StateTransition.EvalsToInTime (TM2.step M) (cfg (pc (.init .start)) x) (some (cfg (pc .done) y)) (budget n k d.t) :=
+  TournamentTM2StackInjection.run ports pc program M (.init .start) .done rfl code false false _ _ x y hx hy keep (search_in_time d)
+
+end TournamentTM2DenseSearch
+
+end
+
+
+-- Source module: TournamentTM2CellTail
+section
+
+namespace TournamentTM2CellTail
+
+open Turing Computability
+open TournamentTM2UnaryDouble (Command Symbol unary token jump)
+open TournamentTM2Arithmetic (cfg AddPorts addStatement)
+open TournamentTM2Embedding (frame)
+open TournamentTM2BoolScan (moveStatement)
+open TournamentTM2Cleanup (clearStatement)
+open TournamentIntervalDP (Adjacency Rank Children)
+open TournamentTM2SplitCandidate (Stack ready word cellPrefix)
+open TournamentBucketCost (cost)
+open TournamentCandidateSearch (best)
+open TournamentTM2KeepBestRecord (winner)
+open TournamentTM2LocalCandidate (followed bounded)
+open TournamentTimedTransfer (next)
+
+abbrev Identity := TournamentTM2IdentityCandidate.Label
+abbrev Split := TournamentTM2SplitCandidate.Label
+inductive Label where
+  | start | width | widthBack | startKey | startBack | identity (s : Identity)
+  | advance | split (s : Split) | clearLeft | clearRight | done
+  deriving DecidableEq, Fintype
+
+def copyPorts (width : Bool) : AddPorts Stack :=
+  if width then ⟨.inr 1,.inl 10,.inl 1,by decide,by decide,by decide⟩
+  else ⟨.inl 4,.inl 11,.inl 1,by decide,by decide,by decide⟩
+
+def idPC : Identity → Label | .done => .advance | s => .identity s
+def splitPC : Split → Label | .done => .advance | s => .split s
+
+def program : Label → Command Stack Label
+  | .start => .peek (.inr 1) (fun _ x => x.isSome) (.branch id (jump .width) (jump .done))
+  | .width => addStatement (copyPorts true) .width .widthBack
+  | .widthBack => moveStatement (.inl 1) (.inr 1) .widthBack .startKey
+  | .startKey => addStatement (copyPorts false) .startKey .startBack
+  | .startBack => moveStatement (.inl 1) (.inl 4) .startBack (.identity (.range .copyWidth))
+  | .identity s => TournamentTM2Relabel.statement (Equiv.refl Stack) idPC (TournamentTM2IdentityCandidate.program s)
+  | .advance => .pop (.inl 10) (fun b _ => b)
+      (.push (.inl 3) (fun _ => token) (.push (.inl 11) (fun _ => token)
+        (.peek (.inl 10) (fun _ x => x.isSome)
+          (.branch id (jump (.split (.split (.left .copy)))) (jump .clearLeft)))))
+  | .split s => TournamentTM2Relabel.statement (Equiv.refl Stack) splitPC (TournamentTM2SplitCandidate.program s)
+  | .clearLeft => clearStatement (.inl 3) .clearLeft .clearRight
+  | .clearRight => clearStatement (.inl 11) .clearRight .done
+  | .done => .halt
+
+def machine : FinTM2 where
+  K := Stack
+  k₀ := .inr 1
+  k₁ := .inr 2
+  Γ _ := Symbol
+  Λ := Label
+  main := .start
+  σ := Bool
+  initialState := false
+  m := program
+
+structure Contents where
+  table : List Symbol
+  matrix : List Symbol
+  width : ℕ
+  start : ℕ
+  kept : List Symbol
+  price : ℕ
+
+def contents {m : ℕ} (A : Adjacency m) (table : TournamentIntervalMemo.Table) (a : ℕ) (r : Rank m) : Contents :=
+  ⟨TournamentUnaryRecordStorage.tableWord table,TournamentInputLength.matrixWord A,m,a,word r,cost A r⟩
+
+def raw (d : Contents) (u v w : List Symbol) : Stack → List Symbol :=
+  frame ![d.table,[],[],u,unary d.start,[],[],[],[],[],v,w,[],[],[]]
+    ![d.matrix,unary d.width,d.kept,unary d.price,[],[]]
+
+def keys (d : Contents) (k r t : ℕ) := raw d (unary k) (unary r) (unary t)
+def cellBank {m : ℕ} (A : Adjacency m) (table : TournamentIntervalMemo.Table) (a : ℕ) (r : Rank m) :=
+  keys (contents A table a r) 0 0 0
+
+abbrev Run (s : Label) (b : Stack → List Symbol) (t : Label) (c : Stack → List Symbol) (time : ℕ) :=
+  StateTransition.EvalsToInTime machine.step (cfg s b) (some (cfg t c)) time
+
+private theorem left_at (d : Contents) (u v w : List Symbol) : raw d u v w (.inl 3)=u := rfl
+private theorem rem_at (d : Contents) (u v w : List Symbol) : raw d u v w (.inl 10)=v := rfl
+private theorem right_at (d : Contents) (u v w : List Symbol) : raw d u v w (.inl 11)=w := rfl
+private theorem width_at (d : Contents) (u v w : List Symbol) : raw d u v w (.inr 1)=unary d.width := rfl
+
+private theorem set_left (d : Contents) (u v w z : List Symbol) :
+    Function.update (raw d u v w) (.inl 3) z = raw d z v w := by
+  unfold raw
+  rw [TournamentTM2Embedding.frame_update]
+  congr 1
+  change Function.update (_ : Fin 15 → List Symbol) ((0 : Fin 12).succ.succ.succ) z = _
+  simp only [Matrix.vecCons,← Fin.cons_update,Fin.update_cons_zero]
+
+private theorem set_rem (d : Contents) (u v w z : List Symbol) :
+    Function.update (raw d u v w) (.inl 10) z = raw d u z w := by
+  unfold raw
+  rw [TournamentTM2Embedding.frame_update]
+  congr 1
+  change Function.update (_ : Fin 15 → List Symbol) ((0 : Fin 5).succ.succ.succ.succ.succ.succ.succ.succ.succ.succ) z = _
+  simp only [Matrix.vecCons,← Fin.cons_update,Fin.update_cons_zero]
+
+private theorem set_right (d : Contents) (u v w z : List Symbol) :
+    Function.update (raw d u v w) (.inl 11) z = raw d u v z := by
+  unfold raw
+  rw [TournamentTM2Embedding.frame_update]
+  congr 1
+  change Function.update (_ : Fin 15 → List Symbol) ((0 : Fin 4).succ.succ.succ.succ.succ.succ.succ.succ.succ.succ.succ) z = _
+  simp only [Matrix.vecCons,← Fin.cons_update,Fin.update_cons_zero]
+
+private def copyRaw (p : AddPorts Stack) (pc back dest : Label)
+    (hpc : program pc=addStatement p pc back) (hb : program back=moveStatement p.tmp p.src back dest)
+    (b : Stack → List Symbol) (n : ℕ) (hsrc : b p.src=unary n) (hdst : b p.dst=[]) (htmp : b p.tmp=[]) :
+    Run pc b dest (Function.update b p.dst (unary n)) (2*n+2) := by
+  have orig : p.frame b (unary n) [] []=b := by
+    funext j
+    by_cases hs : j = p.src
+    · subst j; simp [hsrc]
+    by_cases hd : j = p.dst
+    · subst j; simp [hdst]
+    by_cases ht : j = p.tmp
+    · subst j; simp [htmp]
+    exact TournamentTM2Arithmetic.frame_outside p b _ _ _ hs hd ht
+  have out : p.frame b (unary n) (unary n) []=Function.update b p.dst (unary n) := by
+    conv_rhs => rw [←orig]
+    simp
+  have h := TournamentTM2Arithmetic.copy_exact program p pc back dest hpc hb b n
+  rw [orig,out] at h
+  exact ⟨⟨_,h⟩,le_rfl⟩
+
+private def copies (d : Contents) : Run .width (keys d 0 0 0) (.identity (.range .copyWidth))
+    (keys d 0 d.width d.start) ((2*d.width+2)+(2*d.start+2)) := by
+  have w := copyRaw (copyPorts true) .width .widthBack .startKey rfl rfl (keys d 0 0 0) d.width rfl rfl rfl
+  have a := copyRaw (copyPorts false) .startKey .startBack (.identity (.range .copyWidth)) rfl rfl
+    (keys d 0 d.width 0) d.start rfl rfl rfl
+  change Run _ _ _ (Function.update (raw d _ _ _) (.inl 10) _) _ at w
+  change Run _ _ _ (Function.update (raw d _ _ _) (.inl 11) _) _ at a
+  rw [set_rem] at w
+  rw [set_right] at a
+  exact followed w a
+
+private def firstStep (d : Contents) :
+    Run .start (keys d 0 0 0) (if d.width=0 then .done else .width) (keys d 0 0 0) 1 := by
+  refine ⟨⟨1,?_⟩,le_rfl⟩
+  change TM2.step program (cfg Label.start (raw d [] [] [])) = _
+  cases h : d.width <;> simp [cfg,TM2.step,program,TM2.stepAux,jump,width_at,h,unary,List.replicate_succ] <;> rfl
+
+private theorem advanceRaw (d : Contents) (u v w : List Symbol) :
+    TM2.step program (cfg Label.advance (raw d u (token::v) w)) =
+      some (cfg (if v.isEmpty then Label.clearLeft else .split (.split (.left .copy)))
+        (raw d (token::u) v (token::w))) := by
+  cases v <;> simp [cfg,TM2.step,program,TM2.stepAux,jump,rem_at,left_at,right_at,set_rem,set_left,set_right]
+
+private def advanceRun (d : Contents) (k r t : ℕ) :
+    Run .advance (keys d k (r+1) t)
+      (if r=0 then Label.clearLeft else .split (.split (.left .copy))) (keys d (k+1) r (t+1)) 1 := by
+  refine ⟨⟨1,?_⟩,le_rfl⟩
+  change TM2.step program (cfg Label.advance (keys d k (r+1) t)) = _
+  have h := advanceRaw d (unary k) (unary r) (unary t)
+  cases r <;> simp only [keys,unary,List.replicate_succ,List.replicate_zero,List.isEmpty_nil,
+    List.isEmpty_cons,if_true,if_false,Nat.succ_ne_zero,reduceCtorEq] at h ⊢ <;> exact h
+
+private def clearKeys (d : Contents) (k t : ℕ) : Run .clearLeft (keys d k 0 t) .done (keys d 0 0 0) (k+t+2) := by
+  have l := TournamentTM2Cleanup.clear_bank_exact program (.inl 3) .clearLeft .clearRight rfl (keys d k 0 t)
+  have r := TournamentTM2Cleanup.clear_bank_exact program (.inl 11) .clearRight .done rfl (keys d 0 0 t)
+  simp only [keys,left_at,right_at,set_left,set_right,unary,List.length_replicate] at l r
+  have h₁ : Run .clearLeft (keys d k 0 t) .clearRight (keys d 0 0 t) (k+1) := ⟨⟨_,l⟩,le_rfl⟩
+  have h₂ : Run .clearRight (keys d 0 0 t) .done (keys d 0 0 0) (t+1) := ⟨⟨_,r⟩,le_rfl⟩
+  exact bounded (followed h₁ h₂) (by omega)
+
+abbrev Hits {m : ℕ} (table : TournamentIntervalMemo.Table) (a : ℕ) (children : Children m) :=
+  ∀ (k : ℕ) (hp : 0 < k) (hk : k < m),
+    TournamentIntervalMemo.lookup? a k table=some (children k hp hk).1 ∧
+    TournamentIntervalMemo.lookup? (a+k) (m-k) table=some (children k hp hk).2
+
+def prefixBest {m : ℕ} (A : Adjacency m) (dense : Rank m) (children : Children m) (count : ℕ) :=
+  best (cost A) dense (cellPrefix children count)
+
+private theorem first_prefix {m : ℕ} (h : 0 < m) (children : Children m) :
+    cellPrefix children 1=[Equiv.refl (Fin m)] := by
+  unfold cellPrefix
+  have hn : 0 < ((List.finRange m).map (TournamentTM2SplitCandidate.cellEntry children)).length := by simpa using h
+  have ei : (List.finRange m)[0]'(by simpa using h)=⟨0,h⟩ := by
+    apply Fin.ext
+    simp only [List.getElem_finRange,Fin.val_cast]
+  rw [←List.take_append_getElem hn,List.getElem_map,ei]
+  simp [TournamentTM2SplitCandidate.cellEntry]
+
+private theorem best_one {m : ℕ} (h : 0 < m) (A : Adjacency m) (dense : Rank m) (children : Children m) :
+    prefixBest A dense children 1 = winner (cost A) dense (Equiv.refl (Fin m)) := by
+  unfold prefixBest
+  rw [first_prefix h]
+  have he := TournamentTM2KeepBestRecord.best_append (cost A) dense (Equiv.refl (Fin m)) []
+  simpa [TournamentCandidateSearch.best] using he
+
+private def identityRun {m : ℕ} (h : 0 < m) (A : Adjacency m) (table : TournamentIntervalMemo.Table)
+    (a : ℕ) (dense : Rank m) (children : Children m) :
+    Run (.identity (.range .copyWidth)) (keys (contents A table a dense) 0 m a) .advance
+      (keys (contents A table a (prefixBest A dense children 1)) 0 m a) (TournamentTM2IdentityCandidate.budget m) := by
+  rw [best_one h]
+  exact TournamentTM2Relabel.terminal_run (Equiv.refl Stack) idPC TournamentTM2IdentityCandidate.program program
+    .done rfl (by intro j hj; cases j <;> first | contradiction | rfl) _ _ rfl
+    (TournamentTM2IdentityCandidate.identity_in_time A table a 0 dense)
+
+private def splitRun {m k : ℕ} (hp : 0 < k) (hk : k < m) (A : Adjacency m)
+    (table : TournamentIntervalMemo.Table) (a : ℕ) (dense : Rank m) (children : Children m) (hits : Hits table a children) :
+    Run (.split (.split (.left .copy))) (keys (contents A table a (prefixBest A dense children k)) k (m-k) (a+k)) .advance
+      (keys (contents A table a (prefixBest A dense children (k+1))) k (m-k) (a+k))
+      (TournamentTM2SplitCandidate.budget m (TournamentUnaryRecordStorage.tableWord table).length) :=
+  TournamentTM2Relabel.terminal_run (Equiv.refl Stack) splitPC TournamentTM2SplitCandidate.program program
+    .done rfl (by intro j hj; cases j <;> first | contradiction | rfl) _ _ rfl
+    (TournamentTM2SplitCandidate.cell_prefix_in_time A hp hk table dense children (hits k hp hk).1 (hits k hp hk).2)
+
+def loopBudget (m a len rem : ℕ) := rem*(1+TournamentTM2SplitCandidate.budget m len)+(2*m+a+2)
+def budget (m a len : ℕ) := 1+((2*m+2)+(2*a+2))+TournamentTM2IdentityCandidate.budget m+loopBudget m a len m
+
+private def loopRun {m : ℕ} (A : Adjacency m) (table : TournamentIntervalMemo.Table) (a : ℕ) (dense : Rank m)
+    (children : Children m) (hits : Hits table a children) (rem k : ℕ) (sum : k+(rem+1)=m) :
+    let b := fun i => contents A table a (prefixBest A dense children i)
+    let len := (TournamentUnaryRecordStorage.tableWord table).length
+    Run .advance (keys (b (k+1)) k (rem+1) (a+k)) .done
+      (cellBank A table a (TournamentIntervalDP.cell A dense children)) (loopBudget m a len (rem+1)) := by
+  dsimp only
+  induction rem generalizing k with
+  | zero =>
+    have eq : k+1=m := by omega
+    have finish : prefixBest A dense children (k+1)=TournamentIntervalDP.cell A dense children := by
+      rw [eq]; exact TournamentTM2SplitCandidate.full_prefix A dense children
+    rw [finish]
+    let b := contents A table a (TournamentIntervalDP.cell A dense children)
+    have one := advanceRun b k 0 (a+k)
+    simp only [if_true] at one
+    have clear := clearKeys b (k+1) ((a+k)+1)
+    exact bounded (followed one clear) (by unfold loopBudget; omega)
+  | succ r ih =>
+    let b := fun i => contents A table a (prefixBest A dense children i)
+    let len := (TournamentUnaryRecordStorage.tableWord table).length
+    let B := TournamentTM2SplitCandidate.budget m len
+    have hm : k+1 < m := by omega
+    have remEq : m-(k+1)=r+1 := by omega
+    have addr : (a+k)+1=a+(k+1) := by omega
+    have one := advanceRun (b (k+1)) k (r+1) (a+k)
+    simp only [Nat.succ_ne_zero,if_false,addr] at one
+    have body := splitRun (k:=k+1) (by omega) hm A table a dense children hits
+    rw [remEq] at body
+    have tail := ih (k+1) (by omega)
+    apply bounded (followed (followed one body) tail)
+    change (1+B)+(loopBudget m a len (r+1)) ≤ loopBudget m a len (r+1+1)
+    unfold loopBudget
+    simp only [Nat.succ_mul]
+    dsimp only [B]
+    omega
+
+/-- The dense incumbent and its true cost are loaded. All three temporary
+query keys are generated and later erased by the program. -/
+def cell_in_time {m : ℕ} (A : Adjacency m) (table : TournamentIntervalMemo.Table) (a : ℕ)
+    (dense : Rank m) (children : Children m) (hits : Hits table a children) :
+    Run .start (cellBank A table a dense) .done (cellBank A table a (TournamentIntervalDP.cell A dense children))
+      (budget m a (TournamentUnaryRecordStorage.tableWord table).length) := by
+  cases m with
+  | zero =>
+    have same : TournamentIntervalDP.cell A dense children = dense := Subsingleton.elim _ _
+    rw [same]
+    have h := firstStep (contents A table a dense)
+    exact bounded h (by unfold budget; omega)
+  | succ n =>
+    let m := n+1
+    let b := contents A table a dense
+    have start := firstStep b
+    change Run .start (cellBank A table a dense) .width (keys b 0 0 0) 1 at start
+    have cp := copies b
+    have idn := identityRun (by omega) A table a dense children
+    have loop := loopRun A table a dense children hits n 0 (by omega)
+    exact followed (followed (followed start cp) idn) loop
+
+def caller_cell {K L : Type} [DecidableEq K] (ports : Stack ↪ K) (pc : Label → L) (M : L → Command K L)
+    (code : ∀ q,q≠.done → M (pc q)=TournamentTM2StackInjection.statement ports pc (program q))
+    {m : ℕ} (A : Adjacency m) (table : TournamentIntervalMemo.Table) (a : ℕ) (dense : Rank m) (children : Children m)
+    (hits : Hits table a children) (b c : K → List Symbol) (hb : ∀ i,b (ports i)=cellBank A table a dense i)
+    (hc : ∀ i,c (ports i)=cellBank A table a (TournamentIntervalDP.cell A dense children) i)
+    (outside : ∀ j,(∀ i,ports i≠j) → c j=b j) :
+    StateTransition.EvalsToInTime (TM2.step M) (cfg (pc .start) b) (some (cfg (pc .done) c))
+      (budget m a (TournamentUnaryRecordStorage.tableWord table).length) :=
+  TournamentTM2StackInjection.run ports pc program M .start .done rfl code false false _ _ b c hb hc outside
+    (cell_in_time A table a dense children hits)
+
+def built_in_time {n m a : ℕ} (A : Adjacency n) (oracle : TournamentIntervalMemo.Oracle n) (ha : a+m≤n)
+    (layers : ℕ) (hs : layers ≤ n+1) (hm : m ≤ layers) :
+    let localA := TournamentIntervalDP.slice A a m ha
+    let table := TournamentIntervalMemo.build A oracle layers hs
+    Run .start (cellBank localA table a (oracle a m ha)) .done
+      (cellBank localA table a (TournamentIntervalDP.solve A oracle a m ha)) (budget m a ((n+2)^4)) := by
+  dsimp only
+  let children : Children m := fun k hp hk =>
+    (TournamentIntervalDP.solve A oracle a k (by omega),TournamentIntervalDP.solve A oracle (a+k) (m-k) (by omega))
+  have hits : Hits (TournamentIntervalMemo.build A oracle layers hs) a children := by
+    intro k hp hk
+    exact ⟨TournamentIntervalMemo.lookup_build A oracle layers hs a k (by omega) (by omega),
+      TournamentIntervalMemo.lookup_build A oracle layers hs (a+k) (m-k) (by omega) (by omega)⟩
+  have h := cell_in_time (TournamentIntervalDP.slice A a m ha) (TournamentIntervalMemo.build A oracle layers hs) a
+    (oracle a m ha) children hits
+  rw [TournamentIntervalDP.solve]
+  apply bounded h
+  have lim := TournamentTM2MemoSplit.built_storage A oracle layers hs
+  unfold budget loopBudget TournamentTM2SplitCandidate.budget
+  gcongr
+
+theorem budget_polynomial {n m a : ℕ} (ha : a+m ≤ n) :
+    budget m a ((n+2)^4) ≤ 100*(n+2)^5 := by
+  have hm : m ≤ n := by omega
+  have hstart : a ≤ n := by omega
+  calc
+    budget m a ((n+2)^4) ≤ budget n n ((n+2)^4) := by
+      unfold budget loopBudget TournamentTM2IdentityCandidate.budget TournamentTM2RangeRecord.elapsed
+        TournamentTM2SplitCandidate.scoreBudget TournamentTM2SplitCandidate.budget TournamentTM2RankingCost.timeBound
+      gcongr
+    _ ≤ 100*(n+2)^5 := by
+      unfold budget loopBudget TournamentTM2IdentityCandidate.budget TournamentTM2RangeRecord.elapsed
+        TournamentTM2SplitCandidate.scoreBudget TournamentTM2SplitCandidate.budget TournamentTM2RankingCost.timeBound
+      ring_nf
+      omega
+
+
+end TournamentTM2CellTail
+
+end
+
+
+-- Source module: TournamentTM2CombinedCell
+section
+
+namespace TournamentTM2CombinedCell
+
+open Computability Turing
+open TournamentTM2UnaryDouble (Symbol Command unary)
+open TournamentTM2Arithmetic (cfg)
+open TournamentTM2SplitCandidate (word)
+open TournamentIntervalDP (Rank Adjacency slice)
+open TournamentBucketCost (cost)
+open TournamentInputLength (matrixWord)
+open TournamentTM2LocalCandidate (followed bounded)
+
+abbrev Row := TournamentTM2MemoRow.Slot
+abbrev DS := TournamentTM2DenseCandidateMachine.Stack
+abbrev TS := TournamentTM2SplitCandidate.Stack
+abbrev WS := TournamentTM2IntervalMatrix.Stack
+
+/-- Each program has private temporary tapes, and shares its live data through
+the named external ports. Their types and numbers are independent of graph size. -/
+inductive Extra where
+  | size | graph | buckets | scale | localGraph
+  | denseWork (s : DS) | tailWork (s : TS) | matrixWork (s : WS)
+  deriving DecidableEq, Fintype
+
+abbrev Stack := Row ⊕ Extra
+
+def matrixKey : WS → Stack
+  | .inl .matrix => .inr .graph
+  | .inl .width => .inr .size
+  | .inl .output => .inr .localGraph
+  | .inr i => if i=0 then .inl .start else if i=1 then .inl .width else .inr (.matrixWork (.inr i))
+  | s => .inr (.matrixWork s)
+
+private def matrixBack : Stack → WS
+  | .inr .graph => .inl .matrix | .inr .size => .inl .width | .inr .localGraph => .inl .output
+  | .inl .start => .inr 0 | .inl .width => .inr 1 | .inr (.matrixWork s) => s | _ => .inl .scratch
+
+def matrixPorts : WS ↪ Stack := ⟨matrixKey,Function.LeftInverse.injective (f:=matrixKey) (g:=matrixBack) (by
+  intro j; rcases j with j|j
+  · cases j <;> rfl
+  · fin_cases j <;> rfl)⟩
+
+def denseKey : DS → Stack
+  | .inl (.inl .matrix) => .inr .localGraph | .inl (.inl .width) => .inl .width
+  | .inl (.inl .buckets) => .inr .buckets | .inl (.inl .scale) => .inr .scale
+  | .inr i => if i=2 then .inl .rank else if i=3 then .inl .price else .inr (.denseWork (.inr i))
+  | s => .inr (.denseWork s)
+
+private def denseBack : Stack → DS
+  | .inr .localGraph => .inl (.inl .matrix) | .inl .width => .inl (.inl .width)
+  | .inr .buckets => .inl (.inl .buckets) | .inr .scale => .inl (.inl .scale)
+  | .inl .rank => .inr 2 | .inl .price => .inr 3 | .inr (.denseWork s) => s | _ => .inr 0
+
+def densePorts : DS ↪ Stack := ⟨denseKey,Function.LeftInverse.injective (f:=denseKey) (g:=denseBack) (by
+  intro j; rcases j with (j|j)|i
+  · cases j <;> rfl
+  · rfl
+  · fin_cases i <;> rfl)⟩
+
+def tailKey : TS → Stack
+  | .inl i => if i=0 then .inl .table else if i=4 then .inl .start else .inr (.tailWork (.inl i))
+  | .inr i => if i=0 then .inr .localGraph else if i=1 then .inl .width else
+    if i=2 then .inl .rank else if i=3 then .inl .price else .inr (.tailWork (.inr i))
+
+private def tailBack : Stack → TS
+  | .inl .table => .inl 0 | .inl .start => .inl 4 | .inr .localGraph => .inr 0
+  | .inl .width => .inr 1 | .inl .rank => .inr 2 | .inl .price => .inr 3
+  | .inr (.tailWork s) => s | _ => .inl 1
+
+def tailPorts : TS ↪ Stack := ⟨tailKey,Function.LeftInverse.injective (f:=tailKey) (g:=tailBack) (by
+  intro j; rcases j with i|i <;> fin_cases i <;> rfl)⟩
+
+abbrev WPC := TournamentTM2IntervalMatrix.Label
+abbrev DPC := TournamentTM2DenseSearchMachine.Stage
+abbrev TPC := TournamentTM2CellTail.Label
+
+inductive Label where
+  | matrix (s : WPC) | dense (s : DPC) | tail (s : TPC) | clearMatrix | done
+  deriving DecidableEq, Fintype
+
+def matrixPC : WPC → Label | .done => .dense (.init .start) | s => .matrix s
+def densePC : DPC → Label | .done => .tail .start | s => .dense s
+def tailPC : TPC → Label | .done => .clearMatrix | s => .tail s
+def program : Label → Command Stack Label
+  | .matrix s => TournamentTM2StackInjection.statement matrixPorts matrixPC (TournamentTM2IntervalMatrix.code id s)
+  | .dense s => TournamentTM2StackInjection.statement densePorts densePC (TournamentTM2DenseSearchMachine.program s)
+  | .tail s => TournamentTM2StackInjection.statement tailPorts tailPC (TournamentTM2CellTail.program s)
+  | .clearMatrix => TournamentTM2Cleanup.clearStatement (.inr .localGraph) .clearMatrix .done
+  | .done => .halt
+def machine : FinTM2 where
+  K := Stack
+  k₀ := .inr .graph
+  k₁ := .inl .rank
+  Γ _ := Symbol
+  Λ := Label
+  main := .matrix (.copy false)
+  σ := Bool
+  initialState := false
+  m := program
+
+structure Context where
+  size : ℕ
+  globalGraph : List Symbol
+  buckets : ℕ
+  scale : ℕ
+  width : ℕ
+  start : ℕ
+  table : List Symbol
+  row : List Symbol
+
+def context {n m k : ℕ} (A : Adjacency n) (a t : ℕ) (table : TournamentIntervalMemo.Table) (row : List Symbol) : Context :=
+  ⟨n,matrixWord A,k,t,m,a,TournamentUnaryRecordStorage.tableWord table,row⟩
+
+def extraBank (d : Context) (localWord : List Symbol) : Extra → List Symbol
+  | .size => unary d.size | .graph => d.globalGraph | .buckets => unary d.buckets | .scale => unary d.scale
+  | .localGraph => localWord | _ => []
+
+def bank (d : Context) (localWord rank : List Symbol) (price : ℕ) : Stack → List Symbol :=
+  TournamentTM2MemoRow.bank d.width d.start rank price d.row d.table [] (extraBank d localWord)
+
+abbrev Run (f : Label) (b : Stack → List Symbol) (g : Label) (c : Stack → List Symbol) (T : ℕ) :=
+  StateTransition.EvalsToInTime machine.step (cfg f b) (some (cfg g c)) T
+
+private theorem matrixPort (d : Context) (out : List Symbol) (i : WS) :
+    bank d out [] 0 (matrixPorts i) = TournamentTM2IntervalMatrix.bank d.size d.start d.width d.globalGraph 0 0 0 0 out i := by
+  rcases i with s|i
+  · cases s <;> rfl
+  · fin_cases i <;> rfl
+
+private theorem writeLocal (d : Context) (loc r : List Symbol) (c : ℕ) (v : List Symbol) :
+    Function.update (bank d loc r c) (.inr .localGraph) v = bank d v r c := by
+  funext j
+  rcases j with s|q
+  · cases s <;> rfl
+  · cases q <;> rfl
+
+private def extract {n k m : ℕ} (A : Adjacency n) (a t : ℕ) (ha : a+m≤n)
+    (table : TournamentIntervalMemo.Table) (row : List Symbol) :
+    let d := context (m:=m) (k:=k) A a t table row
+    Run (.matrix (.copy false)) (bank d [] [] 0) (.dense (.init .start)) (bank d (matrixWord (slice A a m ha)) [] 0)
+      (TournamentTM2IntervalMatrix.timeBound n m) := by
+  let d := context (m:=m) (k:=k) A a t table row
+  have h := TournamentTM2IntervalMatrix.machine_matrix A a m ha []
+  simp only [List.append_nil] at h
+  apply TournamentTM2StackInjection.run matrixPorts matrixPC (TournamentTM2IntervalMatrix.code id) program
+    (.copy false) .done rfl (by intro s hs; cases s <;> first | contradiction | rfl) false false
+    _ _ _ _ (matrixPort d []) (matrixPort d _) ?_ h
+  intro i away
+  rw [← writeLocal d [] [] 0 (matrixWord (slice A a m ha))]
+  exact Function.update_of_ne (away (.inl .output)).symm _ _
+
+private def data {m k : ℕ} (A : Adjacency m) (t : ℕ) : TournamentTM2BranchMachine.Data m k :=
+  ⟨A,t,[],[],[]⟩
+
+private theorem densePort {n m k : ℕ} (A : Adjacency n) (a t : ℕ) (ha : a+m≤n) (table : TournamentIntervalMemo.Table)
+    (row r : List Symbol) (c : ℕ) (i : DS) :
+    bank (context (m:=m) (k:=k) A a t table row) (matrixWord (slice A a m ha)) r c (densePorts i) =
+      TournamentTM2DenseSearchMachine.bank (data (k:=k) (slice A a m ha) t) ⟨r,c,false⟩ [] i := by
+  rcases i with (s|i)|j
+  · cases s <;> rfl
+  · rfl
+  · fin_cases j <;> rfl
+
+private theorem tailPort {n m k : ℕ} (A : Adjacency n) (a t : ℕ) (ha : a+m≤n) (table : TournamentIntervalMemo.Table)
+    (row : List Symbol) (r : Rank m) (i : TS) :
+    bank (context (m:=m) (k:=k) A a t table row) (matrixWord (slice A a m ha)) (word r) (cost (slice A a m ha) r) (tailPorts i)
+      = TournamentTM2CellTail.cellBank (slice A a m ha) table a r i := by
+  rcases i with i|i <;> fin_cases i <;> rfl
+
+private theorem keepOutside (d : Context) (loc r s : List Symbol) (c e : ℕ) (j : Stack)
+    (hr : j≠.inl .rank) (hc : j≠.inl .price) : bank d loc s e j=bank d loc r c j := by
+  rcases j with j|q
+  · cases j <;> first | contradiction | rfl
+  · rfl
+
+private def erase (d : Context) (loc r : List Symbol) (c : ℕ) :
+    Run .clearMatrix (bank d loc r c) .done (bank d [] r c) (loc.length+1) := by
+  have h := TournamentTM2Cleanup.clear_bank_exact program (.inr .localGraph) .clearMatrix .done rfl (bank d loc r c)
+  rw [writeLocal] at h
+  exact ⟨⟨_,h⟩,le_rfl⟩
+
+/-- Embed the dense controller on the row bank. Its incumbent record and cost
+are the row result ports, so its exit feeds the tail without copying. -/
+private def denseRun {n m k : ℕ} (A : Adjacency n) (a t : ℕ) (ha : a+m≤n) (table : TournamentIntervalMemo.Table)
+    (row : List Symbol) (r : Rank m) (T : ℕ)
+    (cert : StateTransition.EvalsToInTime TournamentTM2DenseSearchMachine.machine.step
+      (cfg (.init .start) (TournamentTM2DenseSearchMachine.bank (data (k:=k) (slice A a m ha) t) {} []))
+      (some (cfg .done (TournamentTM2DenseSearchMachine.bank (data (k:=k) (slice A a m ha) t)
+        ⟨word r,cost (slice A a m ha) r,false⟩ []))) T) :
+    let d := context (m:=m) (k:=k) A a t table row
+    let loc := matrixWord (slice A a m ha)
+    Run (.dense (.init .start)) (bank d loc [] 0) (.tail .start) (bank d loc (word r) (cost (slice A a m ha) r)) T := by
+  apply TournamentTM2StackInjection.run densePorts densePC TournamentTM2DenseSearchMachine.program program
+    (.init .start) .done rfl (by intro s hs; cases s <;> first | contradiction | rfl)
+    false false _ _ _ _ (densePort A a t ha table row [] 0) (densePort A a t ha table row _ _) ?_ cert
+  intro j away
+  exact keepOutside _ _ _ _ _ _ j (away (.inr 2)).symm (away (.inr 3)).symm
+
+private def tailRun {n m k : ℕ} (A : Adjacency n) (a t : ℕ) (ha : a+m≤n) (table : TournamentIntervalMemo.Table)
+    (row : List Symbol) (r s : Rank m) (T : ℕ)
+    (cert : TournamentTM2CellTail.Run .start (TournamentTM2CellTail.cellBank (slice A a m ha) table a r)
+      .done (TournamentTM2CellTail.cellBank (slice A a m ha) table a s) T) :
+    let d := context (m:=m) (k:=k) A a t table row
+    let G := slice A a m ha
+    Run (.tail .start) (bank d (matrixWord G) (word r) (cost G r)) .clearMatrix
+      (bank d (matrixWord G) (word s) (cost G s)) T := by
+  apply TournamentTM2StackInjection.run tailPorts tailPC TournamentTM2CellTail.program program .start .done rfl
+    (by intro j hj; cases j <;> first | contradiction | rfl) false false _ _ _ _
+    (tailPort A a t ha table row r) (tailPort A a t ha table row s) ?_ cert
+  intro j away
+  exact keepOutside _ _ _ _ _ _ j (away (.inr 2)).symm (away (.inr 3)).symm
+
+private def assemble {n m k : ℕ} (A : Adjacency n) (a t : ℕ) (ha : a+m≤n) (table : TournamentIntervalMemo.Table)
+    (row : List Symbol) (r s : Rank m) (D T : ℕ)
+    (search : StateTransition.EvalsToInTime TournamentTM2DenseSearchMachine.machine.step
+      (cfg (.init .start) (TournamentTM2DenseSearchMachine.bank (data (k:=k) (slice A a m ha) t) {} []))
+      (some (cfg .done (TournamentTM2DenseSearchMachine.bank (data (k:=k) (slice A a m ha) t)
+        ⟨word r,cost (slice A a m ha) r,false⟩ []))) D)
+    (tail : TournamentTM2CellTail.Run .start (TournamentTM2CellTail.cellBank (slice A a m ha) table a r)
+      .done (TournamentTM2CellTail.cellBank (slice A a m ha) table a s) T) :
+    let d := context (m:=m) (k:=k) A a t table row
+    Run (.matrix (.copy false)) (bank d [] [] 0) .done (bank d [] (word s) (cost (slice A a m ha) s))
+      (TournamentTM2IntervalMatrix.timeBound n m+D+T+(m^2+1)) := by
+  let G := slice A a m ha
+  let d := context (m:=m) (k:=k) A a t table row
+  have endRun := erase d (matrixWord G) (word s) (cost G s)
+  rw [TournamentInputLength.matrix_length] at endRun
+  exact followed (followed (followed (extract (k:=k) A a t ha table row) (denseRun A a t ha table row r D search))
+    (tailRun (k:=k) A a t ha table row r s T tail)) endRun
+
+def budget (n m a k t len : ℕ) := TournamentTM2IntervalMatrix.timeBound n m + TournamentTM2DenseSearch.budget m k t +
+  TournamentTM2CellTail.budget m a len + (m^2+1)
+
+def oracle {n : ℕ} (A : Adjacency n) (k t : ℕ) (hk : 0 < k) : TournamentIntervalMemo.Oracle n :=
+  fun a m ha => TournamentNaturalAdditiveAlgorithm.withParameters (slice A a m ha) k t hk
+
+/-- Real computation of one cell from the parent graph, the completed child
+entries and empty result ports. It preserves the current row prefix and table. -/
+def cell_in_time {n m k : ℕ} [NeZero k] (A : Adjacency n) (a t : ℕ) (ha : a+m≤n)
+    (table : TournamentIntervalMemo.Table) (row : List Symbol) (child : TournamentIntervalDP.Children m)
+    (hits : TournamentTM2CellTail.Hits table a child) :
+    let G := slice A a m ha
+    let r := oracle A k t (Nat.pos_of_ne_zero (NeZero.ne k)) a m ha
+    let s := TournamentIntervalDP.cell G r child
+    let d := context (m:=m) (k:=k) A a t table row
+    Run (.matrix (.copy false)) (bank d [] [] 0) .done (bank d [] (word s) (cost G s))
+      (budget n m a k t (TournamentUnaryRecordStorage.tableWord table).length) :=
+  assemble A a t ha table row _ _ _ _ (TournamentTM2DenseSearch.search_in_time (data (k:=k) (slice A a m ha) t))
+    (TournamentTM2CellTail.cell_in_time (slice A a m ha) table a _ child hits)
+
+def built_in_time {n m k : ℕ} [NeZero k] (A : Adjacency n) (a t : ℕ) (ha : a+m≤n)
+    (layers : ℕ) (hl : layers≤n+1) (hm : m≤layers) (row : List Symbol) :
+    let f := oracle A k t (Nat.pos_of_ne_zero (NeZero.ne k))
+    let table := TournamentIntervalMemo.build A f layers hl
+    let s := TournamentIntervalDP.solve A f a m ha
+    let d := context (m:=m) (k:=k) A a t table row
+    Run (.matrix (.copy false)) (bank d [] [] 0) .done (bank d [] (word s) (cost (slice A a m ha) s))
+      (budget n m a k t ((n+2)^4)) :=
+  assemble A a t ha _ row _ _ _ _ (TournamentTM2DenseSearch.search_in_time (data (k:=k) (slice A a m ha) t))
+    (TournamentTM2CellTail.built_in_time A (oracle A k t (Nat.pos_of_ne_zero (NeZero.ne k))) ha layers hl hm)
+
+noncomputable def polynomial (k t : ℕ) : Polynomial ℕ :=
+  let x := Polynomial.X (R:=ℕ)
+  37*(x^2+1)^2 + TournamentTM2DenseSearch.polynomial k t + 100*(x+2)^5 + (x^2+1)
+
+theorem budget_le {n m a : ℕ} (ha : a+m≤n) (k t : ℕ) :
+    budget n m a k t ((n+2)^4) ≤ (polynomial k t).eval n := by
+  have hm : m≤n := by omega
+  have x := TournamentTM2IntervalMatrix.bound_in_word (N:=n^2) hm le_rfl
+  have y := TournamentInputLength.eval_mono (TournamentTM2DenseSearch.polynomial k t) hm
+  rw [TournamentTM2DenseSearch.eval_polynomial] at y
+  have z := TournamentTM2CellTail.budget_polynomial ha
+  have q := Nat.pow_le_pow_left hm 2
+  simp only [budget,polynomial,Polynomial.eval_add,Polynomial.eval_mul,Polynomial.eval_pow,Polynomial.eval_X,
+    Polynomial.eval_one,Polynomial.eval_ofNat]
+  omega
+
+theorem encoded_bound (num den k t : ℕ) {n m a : ℕ} (A : Adjacency n) (ha : a+m≤n) :
+    budget n m a k t ((n+2)^4) ≤ (polynomial k t).eval (TournamentInputLength.word num den A).length :=
+  (budget_le ha k t).trans (TournamentInputLength.eval_mono _ (TournamentInputLength.vertex_count_le_word num den A))
+
+/-- Numeric-field specialization used by the original natural-input PTAS. -/
+theorem original_oracle {n : ℕ} (A : Adjacency n) (num den : ℕ) :
+    let p := TournamentNaturalAdditiveAlgorithm.denseNumerator num
+    let q := TournamentNaturalAdditiveAlgorithm.denseDenominator den
+    oracle A (TournamentAccuracyNatural.bucketCount p q) (TournamentAccuracyNatural.sampleScale p q)
+      (by simp [TournamentAccuracyNatural.bucketCount]) =
+      (fun a m ha => TournamentNaturalAdditiveAlgorithm.algorithm p q (slice A a m ha)) := rfl
+
+
+end TournamentTM2CombinedCell
+
+end
+
+
+-- Source module: TournamentTM2TableBuild
+section
+
+namespace TournamentTM2TableBuild
+
+open Computability Turing
+open TournamentTM2UnaryDouble (Symbol Command unary)
+open TournamentTM2Arithmetic (cfg)
+open TournamentIntervalDP (Adjacency solve)
+open TournamentIntervalMemo (build makeRow)
+open TournamentUnaryRecordStorage (tableWord)
+open TournamentTM2CombinedCell (Extra oracle)
+
+abbrev Stack := TournamentTM2MemoTable.Stack Extra
+abbrev Label := TournamentTM2MemoTable.Label TournamentTM2CombinedCell.Label
+abbrev sizePort : Stack := .inl (.inr .size)
+abbrev graphPort : Stack := .inl (.inr .graph)
+abbrev bucketPort : Stack := .inl (.inr .buckets)
+abbrev scalePort : Stack := .inl (.inr .scale)
+abbrev tablePort : Stack := .inl (.inl .table)
+abbrev cellEntry := TournamentTM2CombinedCell.Label.matrix (.copy false)
+abbrev program := TournamentTM2MemoTable.program Extra.size TournamentTM2CombinedCell.program cellEntry .done
+abbrev machine := TournamentTM2MemoTable.machine Extra.size TournamentTM2CombinedCell.program cellEntry .done
+
+def external {n : ℕ} (A : Adjacency n) (k t : ℕ) : Extra → List Symbol :=
+  TournamentTM2CombinedCell.extraBank ⟨n,TournamentInputLength.matrixWord A,k,t,0,0,[],[]⟩ []
+
+def bank {n : ℕ} (A : Adjacency n) (k t : ℕ) (tab : List Symbol) : Stack → List Symbol :=
+  TournamentTM2MemoTable.bank (external A k t) 0 0 0 tab
+
+theorem bank_ports {n : ℕ} (A : Adjacency n) (k t : ℕ) (tab : List Symbol) :
+    bank A k t tab sizePort = unary n ∧ bank A k t tab graphPort = TournamentInputLength.matrixWord A ∧
+    bank A k t tab bucketPort = unary k ∧ bank A k t tab scalePort = unary t ∧
+    bank A k t tab tablePort = tab := ⟨rfl,rfl,rfl,rfl,rfl⟩
+
+theorem bank_other {n : ℕ} (A : Adjacency n) (k t : ℕ) (tab : List Symbol) (j : Stack)
+    (h₁ : j≠sizePort) (h₂ : j≠graphPort) (h₃ : j≠bucketPort) (h₄ : j≠scalePort)
+    (h₅ : j≠tablePort) : bank A k t tab j=[] := by
+  rcases j with (s|e)|u
+  · cases s <;> first | contradiction | rfl
+  · cases e <;> first | contradiction | rfl
+  · rfl
+
+def cellBudget (n k t : ℕ) :=
+  37*(n^2+1)^2 + TournamentTM2DenseSearch.budget n k t + 100*(n+2)^5 + (n^2+1)
+
+theorem eval_cellBudget (n k t : ℕ) : (TournamentTM2CombinedCell.polynomial k t).eval n=cellBudget n k t := by
+  simp [TournamentTM2CombinedCell.polynomial,cellBudget,TournamentTM2DenseSearch.eval_polynomial]
+
+def budget (n k t : ℕ) := TournamentTM2MemoTable.totalBudget n (cellBudget n k t)
+
+def cells {n k : ℕ} [NeZero k] (A : Adjacency n) (t : ℕ) :
+    TournamentTM2MemoTable.Cells TournamentTM2CombinedCell.program cellEntry .done (external A k t)
+      A (oracle A k t (Nat.pos_of_ne_zero (NeZero.ne k))) (cellBudget n k t) := by
+  intro m a ha row
+  have cert := TournamentTM2CombinedCell.built_in_time (k:=k) A a t ha m (by omega) le_rfl row
+  have limit := TournamentTM2CombinedCell.budget_le ha k t
+  rw [eval_cellBudget] at limit
+  exact TournamentTM2LocalCandidate.bounded cert limit
+
+def table {n k : ℕ} [NeZero k] (A : Adjacency n) (t : ℕ) :=
+  build A (oracle A k t (Nat.pos_of_ne_zero (NeZero.ne k))) (n+1) le_rfl
+
+/-- Starting with the four read-only parameters and otherwise empty tapes, the
+fixed program commits all widths 0 through n and clears the loop counters. -/
+def table_in_time {n k : ℕ} [NeZero k] (A : Adjacency n) (t : ℕ) :
+    StateTransition.EvalsToInTime (TM2.step program) (cfg .copyN (bank A k t []))
+      (some (cfg .done (bank A k t (tableWord (table (k:=k) A t))))) (budget n k t) :=
+  TournamentTM2MemoTable.table_in_time Extra.size TournamentTM2CombinedCell.program cellEntry .done
+    (external A k t) (hne:=by decide) (hret:=rfl) A _ _ (cells A t) rfl
+
+def caller_table_in_time {K L : Type} [DecidableEq K] (ports : Stack ↪ K) (pc : Label → L)
+    (M : L → Command K L) (code : ∀ q,q≠.done → M (pc q)=TournamentTM2StackInjection.statement ports pc (program q))
+    {n k : ℕ} [NeZero k] (A : Adjacency n) (t : ℕ) (x y : K → List Symbol)
+    (hx : ∀ i,x (ports i)=bank A k t [] i) (hy : ∀ i,y (ports i)=bank A k t (tableWord (table (k:=k) A t)) i)
+    (keep : ∀ j,(∀ i,ports i≠j) → y j=x j) :
+    StateTransition.EvalsToInTime (TM2.step M) (cfg (pc .copyN) x) (some (cfg (pc .done) y)) (budget n k t) :=
+  TournamentTM2StackInjection.run ports pc program M .copyN .done rfl code false false _ _ x y hx hy keep (table_in_time A t)
+
+noncomputable def polynomial (k t : ℕ) : Polynomial ℕ :=
+  let x := Polynomial.X (R:=ℕ)
+  let per := TournamentTM2CombinedCell.polynomial k t+4*x^2+4*x+11
+  let row := (x+1)*(per+3*(x+2)^2)+4
+  let round := 1+(2*(x+1)+2)+row+1
+  (2*x+2+1)+(x+1)*round+(1+(x+1+1))
+
+theorem eval_polynomial (n k t : ℕ) : (polynomial k t).eval n=budget n k t := by
+  simp [polynomial,budget,TournamentTM2MemoTable.totalBudget,TournamentTM2MemoTable.roundBudget,
+    TournamentTM2MemoRow.rowBudget,TournamentTM2MemoRow.perCell,eval_cellBudget]
+
+theorem encoded_bound (num den k t : ℕ) {n : ℕ} (A : Adjacency n) :
+    budget n k t ≤ (polynomial k t).eval (TournamentInputLength.word num den A).length := by
+  rw [←eval_polynomial]
+  exact TournamentInputLength.eval_mono _ (TournamentInputLength.vertex_count_le_word num den A)
+
+theorem zero_row {n : ℕ} (A : Adjacency n) (f : TournamentIntervalMemo.Oracle n) :
+    makeRow A f 0 (Nat.zero_le n) [] = List.replicate (n+1) (Equiv.refl (Fin 0)) := by
+  apply List.ext_getElem
+  · simp [makeRow]
+  · intro i hi hj; exact Subsingleton.elim _ _
+
+theorem entries {n k : ℕ} [NeZero k] (A : Adjacency n) (t : ℕ) :
+    TournamentIntervalMemo.entries (table (k:=k) A t) = (n+2).choose 2 :=
+  TournamentIntervalMemo.full_table_entries .. 
+
+theorem root_entry {n k : ℕ} [NeZero k] (A : Adjacency n) (t : ℕ) :
+    TournamentIntervalMemo.lookup? 0 n (table (k:=k) A t) =
+      some (solve A (oracle A k t (Nat.pos_of_ne_zero (NeZero.ne k))) 0 n (by omega)) :=
+  TournamentIntervalMemo.lookup_build A _ (n+1) le_rfl 0 n (by omega) (by omega)
+
+end TournamentTM2TableBuild
+
+end
+
+
+-- Source module: TournamentTM2FinalMemoOutput
+section
+
+namespace TournamentTM2FinalMemoOutput
+
+open Turing Computability
+open TournamentTM2UnaryDouble (Symbol Command unary)
+open TournamentTM2Arithmetic (cfg)
+open TournamentTM2UnaryRecordRead (record)
+open TournamentRankingEncoding (encode)
+open TournamentIntervalDP (Rank Adjacency)
+open TournamentIntervalMemo (Table Oracle lookup? build root)
+open TournamentUnaryRecordStorage (tableWord)
+open OMA.S_opg_ptas_for_feedback_arc_set_in_tournaments (encodeNatural)
+open TournamentTimedTransfer (next)
+
+inductive Slot where
+  | table | size | initialRank | rootRank | composed | binary
+  | scan | width | start | tmp | buffer | queryStart
+  deriving DecidableEq
+instance : Fintype Slot where
+  elems := {.table,.size,.initialRank,.rootRank,.composed,.binary,.scan,.width,.start,.tmp,.buffer,.queryStart}
+  complete s := by cases s <;> simp
+
+abbrev Lookup := TournamentTM2MemoLookup.Label
+abbrev Compose := TournamentTM2RankCompose.Label
+abbrev Encode := TournamentTM2EncodeRanking.Label
+
+def lookupKey : TournamentTM2MemoLookup.Stack 0 → Slot
+  | .inl .table => .table | .inl .scan => .scan | .inl .output => .rootRank
+  | .inl .queryWidth => .size | .inl .queryStart => .queryStart | .inl .width => .width
+  | .inl .start => .start | .inl .tmp => .tmp | .inl .buffer => .buffer | .inr i => i.elim0
+def lookupPorts : TournamentTM2MemoLookup.Stack 0 ↪ Slot := ⟨lookupKey,by decide⟩
+
+def composeKey : TournamentTM2RankCompose.Stack 0 → Slot
+  | .inl .source => .initialRank | .inl .mapping => .rootRank | .inl .output => .composed
+  | .inl .rev => .scan | .inl .current => .width | .inl .result => .start | .inl .scratch => .tmp
+  | .inr i => i.elim0
+def composePorts : TournamentTM2RankCompose.Stack 0 ↪ Slot := ⟨composeKey,by decide⟩
+
+def encodeKey : TournamentTM2EncodeRanking.Stack 0 → Slot
+  | none => .width | some none => .start | some (some none) => .tmp | some (some (some none)) => .binary
+  | some (some (some (some i))) => ![.composed,.scan] i
+def encodePorts : TournamentTM2EncodeRanking.Stack 0 ↪ Slot := ⟨encodeKey,by decide⟩
+
+inductive Stage where
+  | lookup (q : Lookup) | compose (q : Compose) | emit (q : Encode)
+  | clearTable | clearSize | clearInitial | clearRoot | clearComposed | done
+  deriving DecidableEq,Fintype
+
+def lookupPC : Lookup → Stage | .hit => .compose .flip | q => .lookup q
+def composePC : Compose → Stage | .done => .emit .flip | q => .compose q
+def encodePC : Encode → Stage | .done => .clearTable | q => .emit q
+
+def program : Stage → Command Slot Stage
+  | .lookup q => TournamentTM2StackInjection.statement lookupPorts lookupPC (TournamentTM2MemoLookup.program 0 q)
+  | .compose q => TournamentTM2StackInjection.statement composePorts composePC (TournamentTM2RankCompose.code 0 id q)
+  | .emit q => TournamentTM2StackInjection.statement encodePorts encodePC (TournamentTM2EncodeRanking.code 0 id q)
+  | .clearTable => TournamentTM2Cleanup.clearStatement .table .clearTable .clearSize
+  | .clearSize => TournamentTM2Cleanup.clearStatement .size .clearSize .clearInitial
+  | .clearInitial => TournamentTM2Cleanup.clearStatement .initialRank .clearInitial .clearRoot
+  | .clearRoot => TournamentTM2Cleanup.clearStatement .rootRank .clearRoot .clearComposed
+  | .clearComposed => TournamentTM2Cleanup.clearStatement .composed .clearComposed .done
+  | .done => .halt
+
+def machine : FinTM2 where
+  K := Slot
+  k₀ := .table
+  k₁ := .binary
+  Γ _ := Symbol
+  Λ := Stage
+  main := .lookup .copy
+  σ := Bool
+  initialState := false
+  m := program
+
+def bank (n : ℕ) (table initial rootRank composed binary : List Symbol) : Slot → List Symbol
+  | .table => table | .size => unary n | .initialRank => initial | .rootRank => rootRank
+  | .composed => composed | .binary => binary | _ => []
+
+def binary {n : ℕ} (π : Rank n) := (encode π).flatMap encodeNatural
+abbrev rankWord {n : ℕ} (π : Rank n) := record (encode π)
+abbrev input {n : ℕ} (table : Table) (π : Rank n) := bank n (tableWord table) (rankWord π) [] [] []
+abbrev output (bytes : List Symbol) := bank 0 [] [] [] [] bytes
+
+abbrev Stack := Slot
+abbrev entry := Stage.lookup .copy
+abbrev doneLabel := Stage.done
+abbrev tablePort := Slot.table
+abbrev sizePort := Slot.size
+abbrev initialRankPort := Slot.initialRank
+abbrev binaryPort := Slot.binary
+abbrev inputBank (n : ℕ) (tab initial : List Symbol) := bank n tab initial [] [] []
+abbrev outputBank := output
+
+private def readRoot {n : ℕ} (table : Table) (π σ : Rank n) (found : lookup? 0 n table=some σ) :
+    StateTransition.EvalsToInTime machine.step (cfg (.lookup .copy) (input table π))
+      (some (cfg (.compose .flip) (bank n (tableWord table) (rankWord π) (rankWord σ) [] []))) (8*(tableWord table).length+4) := by
+  let i := TournamentTM2MemoLookup.tableInput n 0 table (m:=0) Fin.elim0
+  have h := TournamentTM2MemoLookup.table_hit_in_time (m:=0) table σ found Fin.elim0 []
+  simp only [List.append_nil] at h
+  have port (x : List Symbol) (j) : bank n (tableWord table) (rankWord π) x [] [] (lookupPorts j) =
+      TournamentTM2MemoLookup.bank i {output:=x} j := by
+    rcases j with s|z
+    · cases s <;> rfl
+    · exact z.elim0
+  apply TournamentTM2StackInjection.run lookupPorts lookupPC (TournamentTM2MemoLookup.program 0) program .copy .hit rfl
+    (by intro q avoid; cases q <;> first | rfl | contradiction) false false _ _ _ _ (port []) (port _) ?_ h
+  intro s avoid
+  cases s <;> first | rfl | exact (avoid (.inl .output) rfl).elim
+
+private def combine {n : ℕ} (π σ : Rank n) (tab : List Symbol) :
+    StateTransition.EvalsToInTime machine.step (cfg (.compose .flip) (bank n tab (rankWord π) (rankWord σ) [] []))
+      (some (cfg (.emit .flip) (bank n tab (rankWord π) (rankWord σ) (rankWord (π.trans σ)) []))) (2*n^3+4*n^2+4*n+2) := by
+  have h := TournamentTM2RankCompose.permutation_in_time (m:=0) π σ [] Fin.elim0
+  simp only [List.append_nil] at h
+  have port (x : List Symbol) (j) : bank n tab (rankWord π) (rankWord σ) x [] (composePorts j) =
+      TournamentTM2RankCompose.bank (rankWord π) (rankWord σ) [] 0 0 x (m:=0) Fin.elim0 j := by
+    rcases j with s|z
+    · cases s <;> rfl
+    · exact z.elim0
+  apply TournamentTM2StackInjection.run composePorts composePC (TournamentTM2RankCompose.code 0 id) program .flip .done rfl
+    (by intro q avoid; cases q <;> first | rfl | contradiction) false false _ _ _ _ (port []) (port _) ?_ h
+  intro s avoid
+  cases s <;> first | rfl | exact (avoid (.inl .output) rfl).elim
+
+private def writeBinary {n : ℕ} (π σ : Rank n) (tab : List Symbol) :
+    let ρ := π.trans σ
+    StateTransition.EvalsToInTime machine.step (cfg (.emit .flip) (bank n tab (rankWord π) (rankWord σ) (rankWord ρ) []))
+      (some (cfg .clearTable (bank n tab (rankWord π) (rankWord σ) (rankWord ρ) (binary ρ)))) (7*n^2+2) := by
+  let ρ := π.trans σ
+  have h := TournamentTM2EncodeRanking.permutation_in_time (m:=0) ρ [] (fun _ => [])
+  simp only [List.append_nil] at h
+  have port (x : List Symbol) (j) : bank n tab (rankWord π) (rankWord σ) (rankWord ρ) x (encodePorts j) =
+      TournamentTM2EncodeRanking.bank 0 (rankWord ρ) [] x (m:=0) (fun _ => []) j := by
+    rcases j with _|(_|(_|(_|z))) <;> try rfl
+    fin_cases z <;> rfl
+  apply TournamentTM2StackInjection.run encodePorts encodePC (TournamentTM2EncodeRanking.code 0 id) program .flip .done rfl
+    (by intro q avoid; cases q <;> first | rfl | contradiction) false false _ _ _ _ (port []) (port _) ?_ h
+  intro s avoid
+  cases s <;> first | rfl | exact (avoid TournamentTM2EncodeRanking.output rfl).elim
+
+def todo : List (Slot×Stage) :=
+  [(.table,.clearTable),(.size,.clearSize),(.initialRank,.clearInitial),(.rootRank,.clearRoot),(.composed,.clearComposed)]
+
+private def tidy {n : ℕ} (π σ : Rank n) (tab bytes : List Symbol) :
+    StateTransition.EvalsToInTime machine.step
+      (cfg Stage.clearTable (bank n tab (rankWord π) (rankWord σ) (rankWord (π.trans σ)) bytes))
+      (some (cfg .done (output bytes))) (tab.length+n+3*n^2+5) := by
+  let b := bank n tab (rankWord π) (rankWord σ) (rankWord (π.trans σ)) bytes
+  have plan : TournamentTM2Cleanup.Plan program .done todo := ⟨rfl,rfl,rfl,rfl,rfl,trivial⟩
+  have run := TournamentTM2Cleanup.plan_exact program .done todo plan b
+  have finish : TournamentTM2Cleanup.cleaned todo b=output bytes := by funext i; cases i <;> rfl
+  rw [finish] at run
+  refine ⟨⟨_,run⟩,(TournamentTM2Cleanup.elapsed_le_budget todo b).trans ?_⟩
+  simp only [TournamentTM2Cleanup.budget,todo,List.map_cons,List.map_nil,List.sum_cons,List.sum_nil,b,bank,unary,List.length_replicate]
+  have h1 := TournamentUnaryRecordStorage.rank_length π
+  have h2 := TournamentUnaryRecordStorage.rank_length σ
+  have h3 := TournamentUnaryRecordStorage.rank_length (π.trans σ)
+  simp only [rankWord]
+  omega
+
+def budget (n L : ℕ) := 9*L+2*n^3+14*n^2+5*n+13
+
+/-- Read the full-width interval at start zero, then emit σ(π(v)) for vertices v
+in the original order. All twelve local banks except the output are empty. -/
+def hit_in_time {n : ℕ} (table : Table) (π σ : Rank n) (found : lookup? 0 n table=some σ) :
+    StateTransition.EvalsToInTime machine.step (cfg (.lookup .copy) (input table π))
+      (some (cfg .done (output (binary (π.trans σ))))) (budget n (tableWord table).length) := by
+  let a := readRoot table π σ found
+  let b := StateTransition.EvalsToInTime.trans machine.step _ _ _ _ _ a (combine π σ _)
+  let c := StateTransition.EvalsToInTime.trans machine.step _ _ _ _ _ b (writeBinary π σ _)
+  let all := StateTransition.EvalsToInTime.trans machine.step _ _ _ _ _ c (tidy π σ _ _)
+  refine ⟨⟨_,all.evals_in_steps⟩,all.steps_le_m.trans ?_⟩
+  unfold budget
+  omega
+
+def fullBudget (n : ℕ) := budget n ((n+2)^4)
+
+def full_in_time {n : ℕ} (A : Adjacency n) (oracle : Oracle n) (π : Rank n) :
+    let t := build A oracle (n+1) le_rfl
+    StateTransition.EvalsToInTime machine.step (cfg (.lookup .copy) (input t π))
+      (some (cfg .done (output (binary (π.trans (root A oracle)))))) (fullBudget n) := by
+  let t := build A oracle (n+1) le_rfl
+  have hit : lookup? 0 n t=some (root A oracle) := by
+    rw [TournamentIntervalMemo.root_eq_solve]
+    exact TournamentIntervalMemo.lookup_build A oracle (n+1) le_rfl 0 n (by omega) (by omega)
+  let run := hit_in_time t π (root A oracle) hit
+  refine ⟨⟨_,run.evals_in_steps⟩,run.steps_le_m.trans ?_⟩
+  unfold fullBudget budget
+  have h := TournamentUnaryRecordStorage.full_table_length A oracle
+  dsimp only [t]
+  omega
+
+def caller_hit {K L : Type} [DecidableEq K] (ports : Slot ↪ K) (pc : Stage → L) (M : L → Command K L)
+    (code : ∀ q,q≠.done → M (pc q)=TournamentTM2StackInjection.statement ports pc (program q))
+    {n : ℕ} (table : Table) (π σ : Rank n) (found : lookup? 0 n table=some σ) (x y : K → List Symbol)
+    (hx : ∀ j,x (ports j)=input table π j) (hy : ∀ j,y (ports j)=output (binary (π.trans σ)) j)
+    (keep : ∀ i,(∀ j,ports j≠i) → y i=x i) :
+    StateTransition.EvalsToInTime (TM2.step M) (cfg (pc (.lookup .copy)) x) (some (cfg (pc .done) y)) (budget n (tableWord table).length) :=
+  TournamentTM2StackInjection.run ports pc program M (.lookup .copy) .done rfl code false false _ _ x y hx hy keep (hit_in_time table π σ found)
+
+/-- The final instruction constructs the canonical TM2 halted configuration.
+This component begins with its three named input banks already populated. -/
+def hit_halt {n : ℕ} (table : Table) (π σ : Rank n) (found : lookup? 0 n table=some σ) :
+    StateTransition.EvalsToInTime machine.step (cfg entry (input table π))
+      (some (haltList machine (binary (π.trans σ)))) (budget n (tableWord table).length+1) := by
+  let w := binary (π.trans σ)
+  let run := hit_in_time table π σ found
+  have one : machine.step (cfg doneLabel (output w))=some (haltList machine w) := by
+    change some (⟨none,false,output w⟩ : machine.Cfg)=_
+    congr 1
+    unfold haltList
+    congr 1
+    funext i; cases i <;> rfl
+  let stop : StateTransition.EvalsToInTime machine.step (cfg doneLabel (output w)) (some (haltList machine w)) 1 :=
+    ⟨⟨1,one⟩,le_rfl⟩
+  let both := StateTransition.EvalsToInTime.trans machine.step _ _ _ _ _ run stop
+  exact ⟨⟨_,both.evals_in_steps⟩,both.steps_le_m.trans (by omega)⟩
+
+noncomputable def polynomial : Polynomial ℕ :=
+  let x := Polynomial.X (R:=ℕ)
+  9*(x+2)^4+2*x^3+14*x^2+5*x+13
+
+theorem eval_polynomial (n : ℕ) : polynomial.eval n=fullBudget n := by simp [polynomial,fullBudget,budget]
+
+theorem encoded_bound (a b : ℕ) {n N : ℕ} (adj : Adjacency N) (hn : n≤N) :
+    fullBudget n≤polynomial.eval (TournamentInputLength.word a b adj).length := by
+  rw [← eval_polynomial]
+  exact TournamentInputLength.eval_mono _ (hn.trans (TournamentInputLength.vertex_count_le_word a b adj))
+
+open OMA.S_opg_ptas_for_feedback_arc_set_in_tournaments (Tolerance Input)
+open TournamentNaturalAdditiveAlgorithm (denseNumerator denseDenominator)
+
+def relabeled (g : Input) : Adjacency g.1 :=
+  let π := TournamentLocal.localRank g
+  fun i j => g.2 (π.symm i) (π.symm j)
+
+def oracleOn (a b : ℕ) (g : Input) : Oracle g.1 := fun start width h =>
+  TournamentNaturalAdditiveAlgorithm.algorithm (denseNumerator a) (denseDenominator b)
+    (TournamentIntervalDP.slice (relabeled g) start width h)
+
+def completed (a b : ℕ) (g : Input) := build (relabeled g) (oracleOn a b g) (g.1+1) le_rfl
+
+/-- Specialization to the local preprocessor and the completed natural-parameter
+memo table of the approximation algorithm. The resulting word is the exact
+binary serialization of NaturalAnswer.originalAnswer. -/
+def original_in_time (ε : Tolerance) (g : Input) :
+    let table := completed ε.val.num.natAbs ε.val.den g
+    StateTransition.EvalsToInTime machine.step
+      (cfg entry (inputBank g.1 (tableWord table) (record (TournamentLocal.localAnswer g))))
+      (some (cfg doneLabel (outputBank ((TournamentNaturalAnswer.originalAnswer ε g).flatMap encodeNatural)))) (fullBudget g.1) := by
+  let a := ε.val.num.natAbs
+  let b := ε.val.den
+  let π := TournamentLocal.localRank g
+  let h := full_in_time (relabeled g) (oracleOn a b g) π
+  change StateTransition.EvalsToInTime machine.step (cfg entry (input (completed a b g) π))
+    (some (cfg doneLabel (output (binary (TournamentNaturalAdditiveAlgorithm.memoAlgorithm a b g))))) (fullBudget g.1) at h
+  have eq : binary (TournamentNaturalAdditiveAlgorithm.memoAlgorithm a b g) =
+      (TournamentNaturalAnswer.originalAnswer ε g).flatMap encodeNatural := by
+    rw [binary,TournamentNaturalAdditiveAlgorithm.memo_eq_encoded,TournamentNaturalAnswer.originalAnswer,
+      TournamentNaturalAnswer.answerNat_encoded]
+  rw [eq] at h
+  exact h
+
+end TournamentTM2FinalMemoOutput
+
+end
+
+
+-- Source module: TournamentTM2MasterMachine
+section
+
+set_option synthInstance.maxSize 4096
+
+namespace TournamentTM2MasterMachine
+
+open Computability Turing
+open TournamentTM2UnaryDouble (Symbol Command)
+open TournamentTM2Arithmetic (AddPorts cfg)
+
+abbrev PreStack := TournamentTM2ParsedRelabeledMatrix.Stack
+abbrev TabStack := TournamentTM2TableBuild.Stack
+abbrev OutStack := TournamentTM2FinalMemoOutput.Stack
+abbrev Stack := PreStack ⊕ (TabStack ⊕ (OutStack ⊕ Unit))
+abbrev PrePC := TournamentTM2ParsedRelabeledMatrix.Label
+abbrev TabPC := TournamentTM2TableBuild.Label
+abbrev OutPC := TournamentTM2FinalMemoOutput.Stage
+
+def prePorts : PreStack ↪ Stack := ⟨Sum.inl,Sum.inl_injective⟩
+def tabPorts : TabStack ↪ Stack := ⟨fun i => .inr (.inl i),by intro i j h; exact Sum.inl.inj (Sum.inr.inj h)⟩
+def outPorts : OutStack ↪ Stack := ⟨fun i => .inr (.inr (.inl i)),by intro i j h; exact Sum.inl.inj (Sum.inr.inj (Sum.inr.inj h))⟩
+abbrev scratch : Stack := .inr (.inr (.inr ()))
+abbrev outputPort : Stack := outPorts TournamentTM2FinalMemoOutput.binaryPort
+
+inductive Transfer where | size | graph | buckets | scale | table | initialRank | finalSize
+  deriving DecidableEq
+instance : Fintype Transfer where
+  elems := {.size,.graph,.buckets,.scale,.table,.initialRank,.finalSize}
+  complete := by intro x; cases x <;> simp
+
+inductive Clean where | pre (i : Fin 11) | table (i : Fin 5)
+  deriving DecidableEq,Fintype
+
+inductive Label where
+  | pre (q : PrePC) | transfer (p : Transfer) (back : Bool)
+  | table (q : TabPC) | output (q : OutPC) | clean (i : Clean) | halt
+  deriving DecidableEq,Fintype
+
+def prePC (q : PrePC) : Label :=
+  if q=TournamentTM2ParsedRelabeledMatrix.done then .transfer .size false else .pre q
+def tabPC (q : TabPC) : Label := if q=.done then .transfer .table false else .table q
+def outPC (q : OutPC) : Label := if q=.done then .clean (.pre 0) else .output q
+
+def source : Transfer → Stack
+  | .size => prePorts (TournamentTM2ParsedLocalSearch.header none)
+  | .graph => prePorts TournamentTM2ParsedRelabeledMatrix.reorderedStack
+  | .buckets => prePorts (TournamentTM2ParsedLocalSearch.acc 3)
+  | .scale => prePorts (TournamentTM2ParsedLocalSearch.acc 4)
+  | .table => tabPorts TournamentTM2TableBuild.tablePort
+  | .initialRank => prePorts TournamentTM2ParsedLocalSearch.rankingStack
+  | .finalSize => prePorts (TournamentTM2ParsedLocalSearch.header none)
+
+def destination : Transfer → Stack
+  | .size => tabPorts TournamentTM2TableBuild.sizePort
+  | .graph => tabPorts TournamentTM2TableBuild.graphPort
+  | .buckets => tabPorts TournamentTM2TableBuild.bucketPort
+  | .scale => tabPorts TournamentTM2TableBuild.scalePort
+  | .table => outPorts TournamentTM2FinalMemoOutput.tablePort
+  | .initialRank => outPorts TournamentTM2FinalMemoOutput.initialRankPort
+  | .finalSize => outPorts TournamentTM2FinalMemoOutput.sizePort
+
+def ports (p : Transfer) : AddPorts Stack :=
+  ⟨source p,destination p,scratch,by cases p <;> decide,
+    by cases p <;> decide,by cases p <;> decide⟩
+
+def after : Transfer → Label
+  | .size => .transfer .graph false | .graph => .transfer .buckets false
+  | .buckets => .transfer .scale false | .scale => .table .copyN
+  | .table => .transfer .initialRank false | .initialRank => .transfer .finalSize false
+  | .finalSize => .output TournamentTM2FinalMemoOutput.entry
+
+def preClean : Fin 11 → PreStack :=
+  ![TournamentTM2ParsedLocalSearch.matrixStack,TournamentTM2ParsedRelabeledMatrix.reorderedStack,
+    TournamentTM2ParsedLocalSearch.rankingStack,TournamentTM2ParsedLocalSearch.degreeStack,
+    TournamentTM2ParsedLocalSearch.header none,
+    TournamentTM2ParsedLocalSearch.header TournamentTM2NumericHeader.numeratorStack,
+    TournamentTM2ParsedLocalSearch.header TournamentTM2NumericHeader.denominatorStack,
+    TournamentTM2ParsedLocalSearch.acc 0,TournamentTM2ParsedLocalSearch.acc 1,
+    TournamentTM2ParsedLocalSearch.acc 3,TournamentTM2ParsedLocalSearch.acc 4]
+
+def tableClean : Fin 5 → TabStack :=
+  ![TournamentTM2TableBuild.sizePort,TournamentTM2TableBuild.graphPort,TournamentTM2TableBuild.bucketPort,
+    TournamentTM2TableBuild.scalePort,TournamentTM2TableBuild.tablePort]
+
+def cleanPort : Clean → Stack | .pre i => prePorts (preClean i) | .table i => tabPorts (tableClean i)
+def cleanNext : Clean → Label
+  | .pre i => if h : i.val+1<11 then .clean (.pre ⟨i.val+1,h⟩) else .clean (.table 0)
+  | .table i => if h : i.val+1<5 then .clean (.table ⟨i.val+1,h⟩) else .halt
+
+def program : Label → Command Stack Label
+  | .pre q => TournamentTM2StackInjection.statement prePorts prePC (TournamentTM2ParsedRelabeledMatrix.program q)
+  | .table q => TournamentTM2StackInjection.statement tabPorts tabPC (TournamentTM2TableBuild.program q)
+  | .output q => TournamentTM2StackInjection.statement outPorts outPC (TournamentTM2FinalMemoOutput.program q)
+  | .transfer p false => TournamentTM2RecordCopy.forwardStmt (ports p) (.transfer p false) (.transfer p true)
+  | .transfer p true => TournamentTM2RecordCopy.backStmt (ports p) (.transfer p true) (after p)
+  | .clean i => TournamentTM2Cleanup.clearStatement (cleanPort i) (.clean i) (cleanNext i)
+  | .halt => .halt
+
+abbrev machine : FinTM2 where
+  K := Stack
+  k₀ := prePorts TournamentTM2ParsedRelabeledMatrix.machine.k₀
+  k₁ := outputPort
+  Γ _ := Symbol
+  Λ := Label
+  main := .pre TournamentTM2ParsedRelabeledMatrix.machine.main
+  σ := Bool
+  initialState := false
+  m := program
+
+def bank (pre : PreStack → List Symbol) (tab : TabStack → List Symbol)
+    (out : OutStack → List Symbol) (tmp : List Symbol) : Stack → List Symbol
+  | .inl i => pre i | .inr (.inl i) => tab i | .inr (.inr (.inl i)) => out i
+  | .inr (.inr (.inr _)) => tmp
+
+def transfer_in_time (p : Transfer) (base : Stack → List Symbol) (word : List Symbol) :
+    StateTransition.EvalsToInTime machine.step
+      (cfg (.transfer p false) ((ports p).frame base word [] []))
+      (some (cfg (after p) ((ports p).frame base word word []))) (2*word.length+2) := by
+  have h := TournamentTM2RecordCopy.word_exact program (ports p) (.transfer p false) (.transfer p true)
+    (after p) rfl rfl base word []
+  rw [List.append_nil] at h
+  exact ⟨⟨_,h⟩,le_rfl⟩
+
+def cleanup : List (Stack × Label) :=
+  (List.ofFn fun i : Fin 11 => (prePorts (preClean i),Label.clean (.pre i))) ++
+  (List.ofFn fun i : Fin 5 => (tabPorts (tableClean i),Label.clean (.table i)))
+
+theorem cleanup_code : TournamentTM2Cleanup.Plan program .halt cleanup := by
+  repeat' constructor
+
+end TournamentTM2MasterMachine
+
+end
+
+
+-- Source module: TournamentTM2MasterTransfers
+section
+
+namespace TournamentTM2MasterTransfers
+
+open Turing Computability
+open TournamentTM2UnaryDouble (Symbol unary)
+open TournamentTM2Arithmetic (cfg)
+open TournamentTM2MasterMachine (Stack PreStack TabStack OutStack Label Transfer machine bank after source destination ports tabPorts outPorts scratch)
+open TournamentTM2LocalCandidate (followed bounded)
+open TournamentTM2ParsedRelabeledMatrix (result)
+open TournamentIntervalDP (Adjacency)
+open TournamentInputLength (matrixWord)
+open TournamentNaturalAdditiveAlgorithm (denseNumerator denseDenominator)
+open TournamentAccuracyNatural (bucketCount sampleScale)
+open TournamentTM2UnaryRecordRead (record)
+
+local instance : DecidableEq Stack := machine.kDecidableEq
+local instance : DecidableEq TabStack := TournamentTM2TableBuild.machine.kDecidableEq
+
+def buckets (a b : ℕ) := bucketCount (denseNumerator a) (denseDenominator b)
+def scale (a b : ℕ) := sampleScale (denseNumerator a) (denseDenominator b)
+
+abbrev Run (p : Label) (x : Stack → List Symbol) (q : Label) (y : Stack → List Symbol) (T : ℕ) :=
+  StateTransition.EvalsToInTime machine.step (cfg p x) (some (cfg q y)) T
+
+private def copyAt (p : Transfer) (b : Stack → List Symbol) (w : List Symbol)
+    (hs : b (source p)=w) (hd : b (destination p)=[]) (ht : b scratch=[]) :
+    Run (.transfer p false) b (after p) (Function.update b (destination p) w) (2*w.length+2) := by
+  let z := ports p
+  have base : z.frame b w [] []=b := by
+    funext j
+    by_cases s : j=z.src
+    · subst j; simp [show b z.src=w from hs]
+    by_cases d : j=z.dst
+    · subst j; simp [show b z.dst=[] from hd]
+    by_cases h : j=z.tmp
+    · subst j; simp [show b z.tmp=[] from ht]
+    exact TournamentTM2Arithmetic.frame_outside z b _ _ _ s d h
+  have out : z.frame b w w []=Function.update b z.dst w := by
+    conv_rhs => rw [←base]
+    simp
+  have run := TournamentTM2MasterMachine.transfer_in_time p b w
+  change Run _ (z.frame b w [] []) _ (z.frame b w w []) _ at run
+  rw [base,out] at run
+  exact run
+
+private theorem putTab (P : PreStack → List Symbol) (T : TabStack → List Symbol) (O : OutStack → List Symbol)
+    (i : TabStack) (w : List Symbol) :
+    Function.update (bank P T O []) (tabPorts i) w = bank P (Function.update T i w) O [] := by
+  change Function.update (bank P T O []) (.inr (.inl i)) w=bank P (Function.update T i w) O []
+  funext q
+  rcases q with p | j | o | u
+  · rfl
+  · by_cases h : j=i
+    · subst j; simp [bank]
+    · simp [bank,Function.update,h]
+  · rfl
+  · rfl
+
+private theorem putOut (P : PreStack → List Symbol) (T : TabStack → List Symbol) (O : OutStack → List Symbol)
+    (i : OutStack) (w : List Symbol) :
+    Function.update (bank P T O []) (outPorts i) w = bank P T (Function.update O i w) [] := by
+  change Function.update (bank P T O []) (.inr (.inr (.inl i))) w=bank P T (Function.update O i w) []
+  funext q
+  rcases q with p | j | o | u
+  · rfl
+  · rfl
+  · by_cases h : o=i
+    · subst o; simp [bank]
+    · simp [bank,Function.update,h]
+  · rfl
+
+private def copyTab (p : Transfer) (i : TabStack) (j : destination p=tabPorts i)
+    (P : PreStack → List Symbol) (T : TabStack → List Symbol) (O : OutStack → List Symbol) (w : List Symbol)
+    (hs : bank P T O [] (source p)=w) (hd : T i=[]) :
+    Run (.transfer p false) (bank P T O []) (after p) (bank P (Function.update T i w) O []) (2*w.length+2) := by
+  have run := copyAt p (bank P T O []) w hs (by rw [j]; exact hd) rfl
+  rw [j,putTab] at run
+  exact run
+
+private def copyOut (p : Transfer) (i : OutStack) (j : destination p=outPorts i)
+    (P : PreStack → List Symbol) (T : TabStack → List Symbol) (O : OutStack → List Symbol) (w : List Symbol)
+    (hs : bank P T O [] (source p)=w) (hd : O i=[]) :
+    Run (.transfer p false) (bank P T O []) (after p) (bank P T (Function.update O i w) []) (2*w.length+2) := by
+  have run := copyAt p (bank P T O []) w hs (by rw [j]; exact hd) rfl
+  rw [j,putOut] at run
+  exact run
+
+private theorem tabReady {n : ℕ} (A : Adjacency n) (k t : ℕ) :
+    Function.update (Function.update (Function.update (Function.update (fun _ : TabStack => [])
+      TournamentTM2TableBuild.sizePort (unary n)) TournamentTM2TableBuild.graphPort (matrixWord A))
+      TournamentTM2TableBuild.bucketPort (unary k)) TournamentTM2TableBuild.scalePort (unary t) =
+      TournamentTM2TableBuild.bank A k t [] := by
+  funext q
+  rcases q with (s|e)|u
+  · cases s <;> rfl
+  · cases e <;> rfl
+  · rfl
+
+private theorem outReady (n : ℕ) (table ranks : List Symbol) :
+    Function.update (Function.update (Function.update (fun _ : OutStack => []) TournamentTM2FinalMemoOutput.tablePort table)
+      TournamentTM2FinalMemoOutput.initialRankPort ranks) TournamentTM2FinalMemoOutput.sizePort (unary n) =
+      TournamentTM2FinalMemoOutput.inputBank n table ranks := by
+  funext q; cases q <;> rfl
+
+def to_table (a b : ℕ) {n : ℕ} (adj : Adjacency n) :
+    let P := (result a b adj).stk
+    let A := TournamentTM2FinalMemoOutput.relabeled ⟨n,adj⟩
+    let k := buckets a b
+    let t := scale a b
+    Run (.transfer .size false) (bank P (fun _=>[]) (fun _=>[]) []) (.table .copyN)
+      (bank P (TournamentTM2TableBuild.bank A k t []) (fun _=>[]) []) (2*n^2+2*n+2*k+2*t+8) := by
+  let P := (result a b adj).stk
+  let A := TournamentTM2FinalMemoOutput.relabeled ⟨n,adj⟩
+  let k := buckets a b
+  let t := scale a b
+  let O := fun _ : OutStack => ([] : List Symbol)
+  let z := fun _ : TabStack => ([] : List Symbol)
+  let q₁ := Function.update z TournamentTM2TableBuild.sizePort (unary n)
+  let q₂ := Function.update q₁ TournamentTM2TableBuild.graphPort (matrixWord A)
+  let q₃ := Function.update q₂ TournamentTM2TableBuild.bucketPort (unary k)
+  have s₁ := copyTab .size _ rfl P z O (unary n) rfl rfl
+  have s₂ := copyTab .graph _ rfl P q₁ O (matrixWord A) rfl rfl
+  have s₃ := copyTab .buckets _ rfl P q₂ O (unary k) rfl rfl
+  have s₄ := copyTab .scale _ rfl P q₃ O (unary t) rfl rfl
+  have endBank : Function.update q₃ TournamentTM2TableBuild.scalePort (unary t) = TournamentTM2TableBuild.bank A k t [] :=
+    tabReady A k t
+  rw [endBank] at s₄
+  apply bounded (followed (followed (followed s₁ s₂) s₃) s₄)
+  simp only [unary,List.length_replicate,TournamentInputLength.matrix_length]
+  omega
+
+def to_output (a b : ℕ) {n : ℕ} (adj : Adjacency n) (tab : List Symbol) :
+    let P := (result a b adj).stk
+    let A := TournamentTM2FinalMemoOutput.relabeled ⟨n,adj⟩
+    let T := TournamentTM2TableBuild.bank A (buckets a b) (scale a b) tab
+    let ranks := record (TournamentLocal.localAnswer ⟨n,adj⟩)
+    Run (.transfer .table false) (bank P T (fun _=>[]) []) (.output TournamentTM2FinalMemoOutput.entry)
+      (bank P T (TournamentTM2FinalMemoOutput.inputBank n tab ranks) []) (2*tab.length+2*n^2+2*n+6) := by
+  let P := (result a b adj).stk
+  let A := TournamentTM2FinalMemoOutput.relabeled ⟨n,adj⟩
+  let T := TournamentTM2TableBuild.bank A (buckets a b) (scale a b) tab
+  let ranks := record (TournamentLocal.localAnswer ⟨n,adj⟩)
+  let z := fun _ : OutStack => ([] : List Symbol)
+  let q₁ := Function.update z TournamentTM2FinalMemoOutput.tablePort tab
+  let q₂ := Function.update q₁ TournamentTM2FinalMemoOutput.initialRankPort ranks
+  have s₁ := copyOut .table _ rfl P T z tab rfl rfl
+  have s₂ := copyOut .initialRank _ rfl P T q₁ ranks rfl rfl
+  have s₃ := copyOut .finalSize _ rfl P T q₂ (unary n) rfl rfl
+  have endBank : Function.update q₂ TournamentTM2FinalMemoOutput.sizePort (unary n) =
+      TournamentTM2FinalMemoOutput.inputBank n tab ranks := outReady n tab ranks
+  rw [endBank] at s₃
+  apply bounded (followed (followed s₁ s₂) s₃)
+  have hr : ranks.length≤n^2 := TournamentUnaryRecordStorage.rank_length (TournamentLocal.localRank ⟨n,adj⟩)
+  simp only [unary,List.length_replicate]
+  omega
+
+
+end TournamentTM2MasterTransfers
+
+end
+
+
+-- Source module: TournamentTM2ParsedPreludeSupport
+section
+
+namespace TournamentTM2ParsedPreludeSupport
+
+open TournamentTM2UnaryDouble (Symbol unary)
+open TournamentTM2ParsedLocalSearch (matrixStack rankingStack degreeStack header acc)
+open TournamentTM2ParsedRelabeledMatrix (Stack reorderedStack bank result graph)
+open TournamentTM2NumericHeader (numeratorStack denominatorStack)
+open TournamentTM2UnaryRecordRead (record)
+open TournamentRankingEncoding (encode)
+open TournamentInputLength (matrixWord)
+open TournamentNaturalAdditiveAlgorithm (denseNumerator denseDenominator)
+open TournamentAccuracyNatural (bucketCount sampleScale)
+
+def selected : List Stack := [matrixStack,reorderedStack,rankingStack,degreeStack,header none,
+  header numeratorStack,header denominatorStack,acc 0,acc 1,acc 3,acc 4]
+
+theorem selected_length : selected.length=11 := rfl
+theorem selected_nodup : selected.Nodup := by decide
+
+/-- The physical support depends only on the fixed layout of 25 tapes. -/
+private theorem outside_bank (mat : List Symbol) (n a b x y k t : ℕ) (deg ranks sorted : List Symbol)
+    (p : Stack) (hp : p ∉ selected) : bank mat n a b x y k t deg ranks sorted p=[] := by
+  simp only [selected,List.mem_cons,List.not_mem_nil,or_false] at hp
+  rcases p with ((q|i)|j)|e
+  · rcases q with _|(_|i)
+    · exact (hp (by repeat first | exact Or.inl rfl | apply Or.inr | rfl)).elim
+    · rfl
+    · fin_cases i <;> first | rfl | exact (hp (by repeat first | exact Or.inl rfl | apply Or.inr | rfl)).elim
+  · fin_cases i <;> first | rfl | exact (hp (by repeat first | exact Or.inl rfl | apply Or.inr | rfl)).elim
+  · fin_cases j <;> first | rfl | exact (hp (by repeat first | exact Or.inl rfl | apply Or.inr | rfl)).elim
+  · fin_cases e <;> rfl
+
+theorem outside_empty (a b : ℕ) {n : ℕ} (adj : Fin n → Fin n → Bool) (p : Stack) (hp : p ∉ selected) :
+    (result a b adj).stk p=[] := outside_bank _ _ _ _ _ _ _ _ _ _ _ p hp
+
+def parameterSize (a b : ℕ) : ℕ :=
+  let x := denseNumerator a
+  let y := denseDenominator b
+  a+b+x+y+bucketCount x y+sampleScale x y
+
+theorem selected_words (a b : ℕ) {n : ℕ} (adj : Fin n → Fin n → Bool) :
+    let x := denseNumerator a
+    let y := denseDenominator b
+    selected.map (result a b adj).stk =
+      [matrixWord adj,matrixWord (graph adj),record (encode (TournamentLocal.localRank ⟨n,adj⟩)),
+       record (TournamentTM2DegreeRecord.degrees adj),unary n,unary a,unary b,unary x,unary y,
+       unary (bucketCount x y),unary (sampleScale x y)] := rfl
+
+def size (s : Stack → List Symbol) := (selected.map fun p => (s p).length).sum
+
+theorem size_bound (a b : ℕ) {n : ℕ} (adj : Fin n → Fin n → Bool) :
+    size (result a b adj).stk ≤ 4*n^2+2*n+parameterSize a b := by
+  have hr := TournamentUnaryRecordStorage.rank_length (TournamentLocal.localRank ⟨n,adj⟩)
+  have hd := TournamentTM2DegreeRecord.record_length_le adj
+  have words := selected_words a b adj
+  change ((selected.map (result a b adj).stk).map List.length).sum ≤ _
+  rw [words]
+  simp only [List.map_cons,List.map_nil,List.sum_cons,List.sum_nil,TournamentInputLength.matrix_length,
+    unary,List.length_replicate,parameterSize]
+  nlinarith
+
+open OMA.S_opg_ptas_for_feedback_arc_set_in_tournaments in
+theorem original_outside (ε : Tolerance) (input : Input) (p : Stack) (hp : p ∉ selected) :
+    (result ε.val.num.natAbs ε.val.den input.2).stk p=[] := outside_empty _ _ _ _ hp
+
+open OMA.S_opg_ptas_for_feedback_arc_set_in_tournaments in
+theorem original_size_bound (ε : Tolerance) (input : Input) :
+    let a := ε.val.num.natAbs
+    let b := ε.val.den
+    let N := (encodeInput ε input).length
+    size (result a b input.2).stk ≤ 4*N^2+2*N+parameterSize a b := by
+  dsimp only
+  have hn : input.1 ≤ (encodeInput ε input).length :=
+    TournamentInputLength.vertex_count_le_word ε.val.num.natAbs ε.val.den input.2
+  exact (size_bound _ _ _).trans (by gcongr)
+
+
+end TournamentTM2ParsedPreludeSupport
+
+end
+
+
+-- Source module: TournamentTM2MasterCleanup
+section
+
+set_option synthInstance.maxSize 4096
+
+namespace TournamentTM2MasterCleanup
+
+open Computability Turing
+open TournamentTM2UnaryDouble (Symbol unary)
+open TournamentTM2Arithmetic (cfg)
+open TournamentTM2MasterMachine
+open TournamentTM2ParsedRelabeledMatrix (result)
+open TournamentTM2ParsedPreludeSupport (selected size parameterSize)
+open TournamentTM2Cleanup (elapsed cleaned plan_then_halt)
+open TournamentIntervalDP (Adjacency)
+
+def tableSelected : List TabStack := [TournamentTM2TableBuild.sizePort,TournamentTM2TableBuild.graphPort,
+  TournamentTM2TableBuild.bucketPort,TournamentTM2TableBuild.scalePort,TournamentTM2TableBuild.tablePort]
+
+theorem keys : cleanup.map Prod.fst=selected.map prePorts ++ tableSelected.map tabPorts := rfl
+theorem keys_nodup : (cleanup.map Prod.fst).Nodup := by decide
+
+private theorem mem_pre {p : PreStack} (hp : p∈selected) : prePorts p∈cleanup.map Prod.fst := by
+  rw [keys]
+  exact List.mem_append_left _ (List.mem_map.mpr ⟨p,hp,rfl⟩)
+
+private theorem mem_table {p : TabStack} (hp : p∈tableSelected) : tabPorts p∈cleanup.map Prod.fst := by
+  rw [keys]
+  exact List.mem_append_right _ (List.mem_map.mpr ⟨p,hp,rfl⟩)
+
+private theorem outside_final (j : OutStack ⊕ Unit) : (Sum.inr (Sum.inr j) : Stack)∉cleanup.map Prod.fst := by
+  rw [keys]
+  intro h
+  rcases List.mem_append.mp h with h|h <;> obtain ⟨i,_,eq⟩ := List.mem_map.mp h <;> cases eq
+
+def state {n : ℕ} (a b : ℕ) (adj A : Adjacency n) (k t : ℕ) (tab bytes : List Symbol) :=
+  bank (result a b adj).stk (TournamentTM2TableBuild.bank A k t tab) (TournamentTM2FinalMemoOutput.outputBank bytes) []
+
+theorem cleaned_halt {n : ℕ} (a b : ℕ) (adj A : Adjacency n) (k t : ℕ) (tab bytes : List Symbol) :
+    (⟨none,false,cleaned cleanup (state a b adj A k t tab bytes)⟩ : machine.Cfg)=haltList machine bytes := by
+  congr 1
+  funext j
+  rw [TournamentTM2Cleanup.cleaned_eq]
+  rcases j with p|p
+  · split
+    · rfl
+    · rename_i h
+      exact TournamentTM2ParsedPreludeSupport.outside_empty a b adj p (fun hp => h (mem_pre hp))
+  rcases p with p|p
+  · split
+    · rfl
+    · rename_i h
+      apply TournamentTM2TableBuild.bank_other A k t tab p <;> intro eq <;> subst p <;>
+        exact h (mem_table (by simp [tableSelected]))
+  rcases p with p|u
+  · rw [if_neg (outside_final (.inl p))]
+    cases p <;> rfl
+  · cases u
+    rw [if_neg (outside_final (.inr ()))]
+    rfl
+
+private theorem budget_list {K L : Type} (todo : List (K×L)) (base : K → List Symbol) :
+    TournamentTM2Cleanup.budget todo base =
+      ((todo.map Prod.fst).map fun i => (base i).length).sum+todo.length := by
+  induction todo with
+  | nil => rfl
+  | cons p rest ih =>
+    change (base p.1).length+1+TournamentTM2Cleanup.budget rest base=_
+    simp only [ih,List.map_cons,List.sum_cons,List.length_cons]
+    omega
+
+private theorem elapsed_eq {K L : Type} [DecidableEq K] (todo : List (K×L)) (base : K → List Symbol)
+    (distinct : (todo.map Prod.fst).Nodup) : elapsed todo base=TournamentTM2Cleanup.budget todo base := by
+  induction todo generalizing base with
+  | nil => rfl
+  | cons p rest ih =>
+    rcases p with ⟨j,l⟩
+    rw [List.map_cons,List.nodup_cons] at distinct
+    rw [elapsed,ih _ distinct.2]
+    change _+TournamentTM2Cleanup.budget rest (Function.update base j []) = _+TournamentTM2Cleanup.budget rest base
+    congr 1
+    unfold TournamentTM2Cleanup.budget
+    apply congrArg List.sum
+    apply List.map_congr_left
+    intro q hq
+    have h : q.1≠j := fun eq => distinct.1 (eq ▸ List.mem_map.mpr ⟨q,hq,rfl⟩)
+    rw [Function.update_of_ne h]
+
+def ticks {n : ℕ} (a b : ℕ) (adj : Adjacency n) (k t : ℕ) (tab : List Symbol) :=
+  size (result a b adj).stk+n+n^2+k+t+tab.length+17
+
+theorem budget_eq {n : ℕ} (a b : ℕ) (adj A : Adjacency n) (k t : ℕ) (tab bytes : List Symbol) :
+    TournamentTM2Cleanup.budget cleanup (state a b adj A k t tab bytes)+1=ticks a b adj k t tab := by
+  rw [budget_list,keys,List.map_append,List.sum_append]
+  have pre : ((selected.map prePorts).map (fun j => (state a b adj A k t tab bytes j).length)).sum=
+      size (result a b adj).stk := by rw [List.map_map]; rfl
+  rw [pre]
+  change _+((unary n).length+((TournamentInputLength.matrixWord A).length+
+    ((unary k).length+((unary t).length+(tab.length+0)))))+16+1=_
+  simp only [unary,List.length_replicate,TournamentInputLength.matrix_length,ticks]
+  omega
+
+theorem clean_exact {n : ℕ} (a b : ℕ) (adj A : Adjacency n) (k t : ℕ) (tab bytes : List Symbol) :
+    (TournamentTimedTransfer.next machine.step)^[ticks a b adj k t tab]
+      (some (cfg (.clean (.pre 0)) (state a b adj A k t tab bytes)))=some (haltList machine bytes) := by
+  have h := (plan_then_halt program .halt cleanup cleanup_code rfl (state a b adj A k t tab bytes)).evals_in_steps
+  change (TournamentTimedTransfer.next machine.step)^[elapsed cleanup _+1] (some (cfg (.clean (.pre 0)) _))=_ at h
+  rw [elapsed_eq _ _ keys_nodup,budget_eq,cleaned_halt] at h
+  exact h
+
+def clean_in_time {n : ℕ} (a b : ℕ) (adj A : Adjacency n) (k t : ℕ) (tab bytes : List Symbol) :
+    StateTransition.EvalsToInTime machine.step (cfg (.clean (.pre 0)) (state a b adj A k t tab bytes))
+      (some (haltList machine bytes)) (ticks a b adj k t tab) :=
+  ⟨⟨_,clean_exact a b adj A k t tab bytes⟩,le_rfl⟩
+
+def bound (n a b k t len : ℕ) := 4*n^2+2*n+parameterSize a b+n+n^2+k+t+len+17
+
+theorem ticks_le {n : ℕ} (a b : ℕ) (adj : Adjacency n) (k t : ℕ) (tab : List Symbol) :
+    ticks a b adj k t tab ≤ bound n a b k t tab.length := by
+  have h := TournamentTM2ParsedPreludeSupport.size_bound a b adj
+  unfold ticks bound
+  omega
+
+theorem full_table_bound {n k : ℕ} [NeZero k] (a b : ℕ) (adj A : Adjacency n) (t : ℕ) :
+    ticks a b adj k t (TournamentUnaryRecordStorage.tableWord (TournamentTM2TableBuild.table (k:=k) A t))
+      ≤ bound n a b k t ((n+2)^4) := by
+  apply (ticks_le a b adj k t _).trans
+  unfold bound
+  gcongr
+  exact TournamentUnaryRecordStorage.full_table_length A _
+
+end TournamentTM2MasterCleanup
+
+end
+
+
+-- Source module: TournamentTM2MasterStages
+section
+
+set_option synthInstance.maxSize 4096
+
+namespace TournamentTM2MasterStages
+
+open Computability Turing
+open TournamentTM2UnaryDouble (Symbol)
+open TournamentTM2Arithmetic (cfg)
+open TournamentTM2MasterMachine
+open TournamentTM2ParsedRelabeledMatrix (result)
+open TournamentTM2MasterTransfers (buckets scale)
+open TournamentIntervalDP (Adjacency)
+open TournamentUnaryRecordStorage (tableWord)
+
+theorem initial (s : List Symbol) : initList machine s =
+    cfg (prePC TournamentTM2ParsedRelabeledMatrix.machine.main)
+      (bank (initList TournamentTM2ParsedRelabeledMatrix.machine s).stk (fun _=>[]) (fun _=>[]) []) := by
+  classical
+  change (⟨some machine.main,false,(initList machine s).stk⟩ : machine.Cfg)=
+    ⟨some machine.main,false,bank (initList TournamentTM2ParsedRelabeledMatrix.machine s).stk (fun _=>[]) (fun _=>[]) []⟩
+  congr 1
+  funext j
+  rcases j with p | p | p | u
+  · by_cases h : p=TournamentTM2ParsedLocalSearch.matrixStack
+    · subst p
+      simp [initList,bank,machine,prePorts,TournamentTM2ParsedRelabeledMatrix.machine]
+      rfl
+    · simp [initList,bank,machine,prePorts,TournamentTM2ParsedRelabeledMatrix.machine,h]
+  · rfl
+  · rfl
+  · rfl
+
+noncomputable def prelude (a b : ℕ) {n : ℕ} (adj : Adjacency n) :
+    StateTransition.EvalsToInTime machine.step (initList machine (TournamentInputLength.word a b adj))
+      (some (cfg (.transfer .size false) (bank (result a b adj).stk (fun _=>[]) (fun _=>[]) [])))
+      (TournamentTM2ParsedRelabeledMatrix.rawBudget a b adj) := by
+  have code (q : PrePC) (hq : q≠TournamentTM2ParsedRelabeledMatrix.done) :
+      program (prePC q)=TournamentTM2StackInjection.statement prePorts prePC (TournamentTM2ParsedRelabeledMatrix.program q) := by
+    simp only [prePC,if_neg hq,program]
+  have h := TournamentTM2StackInjection.run prePorts prePC TournamentTM2ParsedRelabeledMatrix.program program
+    TournamentTM2ParsedRelabeledMatrix.machine.main TournamentTM2ParsedRelabeledMatrix.done rfl code false false
+    (initList TournamentTM2ParsedRelabeledMatrix.machine (TournamentInputLength.word a b adj)).stk (result a b adj).stk
+    (bank (initList TournamentTM2ParsedRelabeledMatrix.machine (TournamentInputLength.word a b adj)).stk (fun _=>[]) (fun _=>[]) [])
+    (bank (result a b adj).stk (fun _=>[]) (fun _=>[]) []) (fun _=>rfl) (fun _=>rfl)
+    (by intro j hj; rcases j with p|p|p|u; exact False.elim (hj p rfl); rfl; rfl; rfl)
+    (TournamentTM2ParsedRelabeledMatrix.run_in_time a b adj)
+  rw [initial]
+  exact h
+
+def tableStage {n k : ℕ} [NeZero k] (A : Adjacency n) (t : ℕ) (P : PreStack → List Symbol) :
+    StateTransition.EvalsToInTime machine.step
+      (cfg (.table .copyN) (bank P (TournamentTM2TableBuild.bank A k t []) (fun _=>[]) []))
+      (some (cfg (.transfer .table false)
+        (bank P (TournamentTM2TableBuild.bank A k t (tableWord (TournamentTM2TableBuild.table (k:=k) A t))) (fun _=>[]) [])))
+      (TournamentTM2TableBuild.budget n k t) := by
+  have code (q : TabPC) (hq : q≠.done) :
+      program (tabPC q)=TournamentTM2StackInjection.statement tabPorts tabPC (TournamentTM2TableBuild.program q) := by
+    simp only [tabPC,if_neg hq,program]
+  exact TournamentTM2TableBuild.caller_table_in_time tabPorts tabPC program code A t _ _
+    (fun _=>rfl) (fun _=>rfl)
+    (by intro j hj; rcases j with p|p|p|u; rfl; exact False.elim (hj p rfl); rfl; rfl)
+
+open OMA.S_opg_ptas_for_feedback_arc_set_in_tournaments in
+def outputStage (ε : Tolerance) (g : Input) (P : PreStack → List Symbol) (T : TabStack → List Symbol) :
+    let tab := tableWord (TournamentTM2FinalMemoOutput.completed ε.val.num.natAbs ε.val.den g)
+    let ranks := TournamentTM2UnaryRecordRead.record (TournamentLocal.localAnswer g)
+    let bytes := (TournamentNaturalAnswer.originalAnswer ε g).flatMap encodeNatural
+    StateTransition.EvalsToInTime machine.step
+      (cfg (.output TournamentTM2FinalMemoOutput.entry) (bank P T (TournamentTM2FinalMemoOutput.inputBank g.1 tab ranks) []))
+      (some (cfg (.clean (.pre 0)) (bank P T (TournamentTM2FinalMemoOutput.outputBank bytes) [])))
+      (TournamentTM2FinalMemoOutput.fullBudget g.1) := by
+  have code (q : OutPC) (hq : q≠.done) :
+      program (outPC q)=TournamentTM2StackInjection.statement outPorts outPC (TournamentTM2FinalMemoOutput.program q) := by
+    simp only [outPC,if_neg hq,program]
+  exact TournamentTM2StackInjection.run outPorts outPC TournamentTM2FinalMemoOutput.program program
+    TournamentTM2FinalMemoOutput.entry .done rfl code false false _ _ _ _ (fun _=>rfl) (fun _=>rfl)
+    (by intro j hj; rcases j with p|p|p|u; rfl; rfl; exact False.elim (hj p rfl); rfl)
+    (TournamentTM2FinalMemoOutput.original_in_time ε g)
+
+end TournamentTM2MasterStages
+
+end
+
+
+-- Source module: TournamentTM2MasterCertificate
+section
+
+set_option synthInstance.maxSize 4096
+
+namespace TournamentTM2MasterCertificate
+
+open Computability Turing
+open TournamentTM2UnaryDouble (Symbol)
+open TournamentTM2MasterMachine (machine bank)
+open TournamentTM2MasterTransfers (buckets scale)
+open TournamentTM2LocalCandidate (followed bounded)
+open TournamentUnaryRecordStorage (tableWord)
+open OMA.S_opg_ptas_for_feedback_arc_set_in_tournaments
+
+def rawBudget (a b : ℕ) (g : Input) :=
+  let n := g.1
+  let k := buckets a b
+  let t := scale a b
+  let tab := tableWord (TournamentTM2FinalMemoOutput.completed a b g)
+  TournamentTM2ParsedRelabeledMatrix.rawBudget a b g.2 + (2*n^2+2*n+2*k+2*t+8) +
+    TournamentTM2TableBuild.budget n k t + (2*tab.length+2*n^2+2*n+6) +
+    TournamentTM2FinalMemoOutput.fullBudget n + TournamentTM2MasterCleanup.ticks a b g.2 k t tab
+
+/-- One fixed finite machine runs every actual stage and reaches the canonical halt configuration. -/
+noncomputable def run (ε : Tolerance) (g : Input) :
+    TM2OutputsInTime machine (encodeInput ε g)
+      (some ((TournamentNaturalAnswer.originalAnswer ε g).flatMap encodeNatural))
+      (rawBudget ε.val.num.natAbs ε.val.den g) := by
+  let a := ε.val.num.natAbs
+  let b := ε.val.den
+  let k := buckets a b
+  let t := scale a b
+  let A := TournamentTM2FinalMemoOutput.relabeled g
+  let P := (TournamentTM2ParsedRelabeledMatrix.result a b g.2).stk
+  let tab := tableWord (TournamentTM2FinalMemoOutput.completed a b g)
+  let T := TournamentTM2TableBuild.bank A k t tab
+  let bytes := (TournamentNaturalAnswer.originalAnswer ε g).flatMap encodeNatural
+  letI : NeZero k := ⟨by simp [k,buckets,TournamentAccuracyNatural.bucketCount]⟩
+  have s₁ := TournamentTM2MasterStages.prelude a b g.2
+  have s₂ := TournamentTM2MasterTransfers.to_table a b g.2
+  have s₃ := TournamentTM2MasterStages.tableStage (k:=k) A t P
+  have s₄ := TournamentTM2MasterTransfers.to_output a b g.2 tab
+  have s₅ := TournamentTM2MasterStages.outputStage ε g P T
+  have s₆ := TournamentTM2MasterCleanup.clean_in_time a b g.2 A k t tab bytes
+  exact followed (followed (followed (followed (followed s₁ s₂) s₃) s₄) s₅) s₆
+
+def extraBound (n a b : ℕ) :=
+  let k := buckets a b
+  let t := scale a b
+  (2*n^2+2*n+2*k+2*t+8) + (2*(n+2)^4+2*n^2+2*n+6) +
+    TournamentTM2FinalMemoOutput.fullBudget n + TournamentTM2MasterCleanup.bound n a b k t ((n+2)^4)
+
+noncomputable def extraPolynomial (a b : ℕ) : Polynomial ℕ :=
+  let x := Polynomial.X (R:=ℕ)
+  TournamentTM2FinalMemoOutput.polynomial + 9*x^2+7*x+3*(x+2)^4+
+    Polynomial.C (TournamentTM2ParsedPreludeSupport.parameterSize a b+3*buckets a b+3*scale a b+31)
+
+theorem eval_extra (a b n : ℕ) : (extraPolynomial a b).eval n=extraBound n a b := by
+  simp only [extraPolynomial,Polynomial.eval_add,Polynomial.eval_mul,Polynomial.eval_pow,Polynomial.eval_ofNat,
+    Polynomial.eval_X,Polynomial.eval_C,TournamentTM2FinalMemoOutput.eval_polynomial]
+  unfold extraBound TournamentTM2MasterCleanup.bound
+  ring
+
+noncomputable def polynomial (a b : ℕ) : Polynomial ℕ :=
+  TournamentTM2ParsedRelabeledMatrix.polynomial a b + TournamentTM2TableBuild.polynomial (buckets a b) (scale a b) +
+    extraPolynomial a b
+
+theorem budget_le (a b : ℕ) (g : Input) :
+    rawBudget a b g ≤ (polynomial a b).eval (TournamentInputLength.word a b g.2).length := by
+  let n := g.1
+  let k := buckets a b
+  let t := scale a b
+  let N := (TournamentInputLength.word a b g.2).length
+  let tab := tableWord (TournamentTM2FinalMemoOutput.completed a b g)
+  have len : tab.length ≤ (n+2)^4 := TournamentUnaryRecordStorage.full_table_length _ _
+  have clear := TournamentTM2MasterCleanup.ticks_le a b g.2 k t tab
+  have upper : rawBudget a b g ≤ TournamentTM2ParsedRelabeledMatrix.rawBudget a b g.2 +
+      TournamentTM2TableBuild.budget n k t + extraBound n a b := by
+    unfold rawBudget extraBound TournamentTM2MasterCleanup.bound at *
+    dsimp only [n,k,t,tab] at *
+    omega
+  have hn : n≤N := TournamentInputLength.vertex_count_le_word a b g.2
+  have pre := TournamentTM2ParsedRelabeledMatrix.budget_le a b g.2
+  have table : TournamentTM2TableBuild.budget n k t ≤ (TournamentTM2TableBuild.polynomial k t).eval N := by
+    rw [←TournamentTM2TableBuild.eval_polynomial]
+    exact TournamentInputLength.eval_mono _ hn
+  have extra : extraBound n a b ≤ (extraPolynomial a b).eval N := by
+    rw [←eval_extra]
+    exact TournamentInputLength.eval_mono _ hn
+  unfold polynomial
+  simp only [Polynomial.eval_add]
+  exact upper.trans (Nat.add_le_add (Nat.add_le_add pre table) extra)
+
+noncomputable def original_run (ε : Tolerance) (g : Input) :
+    TM2OutputsInTime machine (encodeInput ε g)
+      (some ((TournamentNaturalAnswer.originalAnswer ε g).flatMap encodeNatural))
+      ((polynomial ε.val.num.natAbs ε.val.den).eval (encodeInput ε g).length) :=
+  bounded (run ε g) (budget_le ε.val.num.natAbs ε.val.den g)
+
+def computer : TM2ComputableAux Γ' Γ' := ⟨machine,Equiv.refl _,Equiv.refl _⟩
+
+/-- The complete original problem, including one fixed finite machine and the quality clause. -/
+theorem solution :
+    ∃ (machine : Turing.TM2ComputableAux Computability.Γ' Computability.Γ')
+      (answer : Tolerance → Input → List ℕ),
+      ∀ ε : Tolerance, ∃ bound : Polynomial ℕ,
+        ∀ input : Input,
+          let word := encodeInput ε input
+          let result := (answer ε input).flatMap encodeNatural
+          Nonempty (Turing.TM2OutputsInTime machine.tm
+            (word.map machine.inputAlphabet.symm) (some (result.map machine.outputAlphabet.symm))
+            (bound.eval word.length)) ∧
+          (IsTournament input →
+            ∃ ranking : Equiv.Perm (Fin input.1),
+              answer ε input = List.ofFn (fun v : Fin input.1 => (ranking v).val) ∧
+                ∀ optimumCandidate : Equiv.Perm (Fin input.1),
+                  (cost input.2 ranking : ℚ) ≤ (1 + ε.val) * cost input.2 optimumCandidate) := by
+  refine ⟨computer,TournamentNaturalAnswer.originalAnswer,fun ε => ⟨polynomial ε.val.num.natAbs ε.val.den,fun g => ?_⟩⟩
+  constructor
+  · change Nonempty (TM2OutputsInTime machine ((encodeInput ε g).map id)
+      (some (((TournamentNaturalAnswer.originalAnswer ε g).flatMap encodeNatural).map id)) _)
+    simpa only [List.map_id] using Nonempty.intro (original_run ε g)
+  · exact TournamentNaturalAnswer.original_quality ε g
+
+end TournamentTM2MasterCertificate
+
+end

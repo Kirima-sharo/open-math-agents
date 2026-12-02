@@ -105,5 +105,12 @@ Hint: Omit it from the simp argument list.
   [apply] simp [hxu, hyu, σ_move]
 
 Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+TournamentImplementationResearch.lean:14467:51: warning: This simp argument is unused:
+  Bool.false_eq_true
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [TM2.stepAux, hh, cond_false, cond_true, pushes]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
 
 exit code 0
